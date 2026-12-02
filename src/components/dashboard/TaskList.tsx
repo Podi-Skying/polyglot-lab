@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ChevronRight, CircleDashed, ShieldCheck } from "lucide-react";
 import type { DailyTask, Language } from "@/types";
-import { Card, LanguageDot } from "@/components/ui";
+import { LanguageDot } from "@/components/ui";
 import { Menu } from "@/components/ui/Menu";
 import { fmt, useI18n } from "@/i18n";
 import type { TaskHint } from "@/lib/review/hints";
@@ -32,11 +32,7 @@ export function TaskList({
     .filter((g) => g.items.length > 0);
 
   return (
-    <Card aria-labelledby="tasks-title">
-      <h2 id="tasks-title" className="mb-3 text-lg font-semibold">
-        {t.learn.today.tasks}
-      </h2>
-      <div className="space-y-4">
+    <div className="space-y-4" aria-label={t.learn.today.tasks}>
         {groups.map(({ lang, items }) => (
           <div key={lang.id}>
             <h3 className="mb-1.5 flex items-center gap-2 text-sm font-medium text-muted">
@@ -50,8 +46,7 @@ export function TaskList({
             </ul>
           </div>
         ))}
-      </div>
-    </Card>
+    </div>
   );
 }
 

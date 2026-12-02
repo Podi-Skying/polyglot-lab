@@ -1,51 +1,91 @@
 "use client";
 
 import Link from "next/link";
-import { BookOpen, Layers, Play, Zap } from "lucide-react";
+import { BookOpen, Layers, Play, RotateCcw, Swords, Zap } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
 import type { NextStep } from "@/lib/evidence/start";
+import type { StreakState } from "@/lib/game/progress";
 import { hintText } from "./hintText";
 
-/** The one thing to do now (spec §6.1–6.2): a single primary action, with a five-minute fallback. */
-export function StartCard({ next, quickHref, allDone }: { next: NextStep | null; quickHref: string; allDone: boolean }) {
+const PRIMARY =
+  "mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-lg font-semibold text-white shadow-sm transition-transform hover:opacity-95 active:scale-[0.98] dark:text-slate-900";
+
+/**
+ * Today's main quest (spec §6.1–6.2): one primary action. After a missed day
+ * it turns into a five-minute comeback quest instead of a guilt trip.
+ */
+export function StartCard({ next, quickHref, allDone, streak }: { next: NextStep | null; quickHref: string; allDone: boolean; streak: StreakState }) {
   const { t } = useI18n();
   const T = t.learn.today;
+  const Q = t.learn.quest;
   const what = next ? (next.hint.kind === "cards" ? fmt(T.nextReview, { n: next.hint.n ?? 0 }) : hintText(next.hint, t)) : null;
+  const comeback = streak === "recover" || streak === "new";
+  const eyebrow = streak === "recover" ? Q.recoverQuest : streak === "new" ? Q.welcomeQuest : Q.mainQuest;
+  const body = streak === "recover" ? Q.recoverBody : streak === "new" ? Q.welcomeBody : Q.mainBody;
+
   return (
-    <section aria-label={T.start} className="rounded-2xl bg-primary/5 p-5 ring-1 ring-primary/20 sm:p-6">
+    <section aria-label={eyebrow} className="rounded-2xl bg-primary/5 p-5 ring-1 ring-primary/20 sm:p-6">
+      <p className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-primary uppercase">
+        {comeback ? <RotateCcw className="size-3.5" aria-hidden /> : <Swords className="size-3.5" aria-hidden />}
+        {eyebrow}
+      </p>
       {next ? (
         <>
-          <p className="text-sm text-muted">{fmt(T.next, { what: what ?? "" })}</p>
-          <Link
-            href={next.href}
-            className="mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-lg font-semibold text-white shadow-sm transition-transform hover:opacity-95 active:scale-[0.98] dark:text-slate-900"
-          >
-            <Play className="size-5" aria-hidden />
-            {T.start}
-          </Link>
+          <h2 className="mt-2 text-lg leading-snug font-semibold">{what}</h2>
+          <p className="mt-1 text-sm text-muted">{body}</p>
+          <p className="mt-2 text-xs text-muted">{Q.reward}</p>
+          {comeback ? (
+            <>
+              <Link href={quickHref} className={PRIMARY}>
+                <Zap className="size-5" aria-hidden />
+                {Q.start5}
+              </Link>
+              <Link
+                href={next.href}
+                className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-medium text-primary transition-transform hover:bg-primary/10 active:scale-[0.98]"
+              >
+                <Play className="size-4" aria-hidden />
+                {Q.fullQuest}
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link href={next.href} className={PRIMARY}>
+                <Play className="size-5" aria-hidden />
+                {Q.startQuest}
+              </Link>
+              <QuickLink href={quickHref} label={t.learn.evidence.quick} />
+            </>
+          )}
         </>
       ) : allDone ? (
-        <p className="text-sm">{T.nothingNext}</p>
+        <>
+          <p className="mt-2 text-sm">{T.nothingNext}</p>
+          <QuickLink href={quickHref} label={t.learn.evidence.quick} />
+        </>
       ) : (
         <>
-          <p className="text-sm text-muted">{T.noContentHint}</p>
-          <Link
-            href="/materials/"
-            className="mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-lg font-semibold text-white shadow-sm transition-transform hover:opacity-95 active:scale-[0.98] dark:text-slate-900"
-          >
+          <p className="mt-2 text-sm text-muted">{T.noContentHint}</p>
+          <Link href="/materials/" className={PRIMARY}>
             <BookOpen className="size-5" aria-hidden />
             {T.addMaterial}
           </Link>
+          <QuickLink href={quickHref} label={t.learn.evidence.quick} />
         </>
       )}
-      <Link
-        href={quickHref}
-        className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-medium text-primary transition-transform hover:bg-primary/10 active:scale-[0.98]"
-      >
-        <Zap className="size-4" aria-hidden />
-        {t.learn.evidence.quick}
-      </Link>
     </section>
+  );
+}
+
+function QuickLink({ href, label }: { href: string; label: string }) {
+  return (
+    <Link
+      href={href}
+      className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-medium text-primary transition-transform hover:bg-primary/10 active:scale-[0.98]"
+    >
+      <Zap className="size-4" aria-hidden />
+      {label}
+    </Link>
   );
 }
 
