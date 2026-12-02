@@ -17,14 +17,31 @@ const log = (date: string, grade: ReviewLog["grade"], prev = 0, languageId = "la
 const session = (date: string, s: Partial<StudySession>): StudySession =>
   ({ id: `${date}-${Math.random()}`, date, languageId: "lang-en", method: "chunks", durationMinutes: 10, ...s }) as StudySession;
 const act = (date: string, a: Partial<LearningActivity>): LearningActivity =>
-  ({ id: Math.random().toString(), learningUnitId: "u", materialId: "m", languageId: "lang-en", date, activityType: "read", completedAt: "", ...a }) as LearningActivity;
+  ({
+    id: Math.random().toString(),
+    learningUnitId: "u",
+    materialId: "m",
+    languageId: "lang-en",
+    date,
+    activityType: "read",
+    completedAt: "",
+    ...a,
+  }) as LearningActivity;
 
 describe("EXP", () => {
   it("rewards practice, retention and timed minutes, never self-reports", () => {
     const b = computeExp({
       reviewLogs: [log("2026-12-01", "again"), log("2026-12-02", "good"), log("2026-12-02", "good", 1)],
-      activities: [act("2026-12-02", { activityType: "apply", text: "I think so." }), act("2026-12-02", { activityType: "retrieve", autoVerdict: "correct" }), act("2026-12-02", { activityType: "apply", text: "  " })],
-      sessions: [session("2026-12-02", { source: "timer", activeSeconds: 330 }), session("2026-12-02", { source: "manual", durationMinutes: 60 }), session("2026-12-02", { source: "task" })],
+      activities: [
+        act("2026-12-02", { activityType: "apply", text: "I think so." }),
+        act("2026-12-02", { activityType: "retrieve", autoVerdict: "correct" }),
+        act("2026-12-02", { activityType: "apply", text: "  " }),
+      ],
+      sessions: [
+        session("2026-12-02", { source: "timer", activeSeconds: 330 }),
+        session("2026-12-02", { source: "manual", durationMinutes: 60 }),
+        session("2026-12-02", { source: "task" }),
+      ],
     });
     expect(b).toMatchObject({ answers: 6, remembered: 6, delayed: 5, apply: 5, autoCorrect: 3, minutes: 5 });
     expect(b.total).toBe(30);

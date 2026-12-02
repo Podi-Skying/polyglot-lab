@@ -14,50 +14,19 @@ const PRIMARY =
  * Today's main quest (spec §6.1–6.2): one primary action. After a missed day
  * it turns into a five-minute comeback quest instead of a guilt trip.
  */
-export function StartCard({
-  next,
-  quickHref,
-  allDone,
-  streak,
-}: {
-  next: NextStep | null;
-  quickHref: string;
-  allDone: boolean;
-  streak: StreakState;
-}) {
+export function StartCard({ next, quickHref, allDone, streak }: { next: NextStep | null; quickHref: string; allDone: boolean; streak: StreakState }) {
   const { t } = useI18n();
   const T = t.learn.today;
   const Q = t.learn.quest;
-  const what = next
-    ? next.hint.kind === "cards"
-      ? fmt(T.nextReview, { n: next.hint.n ?? 0 })
-      : hintText(next.hint, t)
-    : null;
+  const what = next ? (next.hint.kind === "cards" ? fmt(T.nextReview, { n: next.hint.n ?? 0 }) : hintText(next.hint, t)) : null;
   const comeback = streak === "recover" || streak === "new";
-  const eyebrow =
-    streak === "recover"
-      ? Q.recoverQuest
-      : streak === "new"
-        ? Q.welcomeQuest
-        : Q.mainQuest;
-  const body =
-    streak === "recover"
-      ? Q.recoverBody
-      : streak === "new"
-        ? Q.welcomeBody
-        : Q.mainBody;
+  const eyebrow = streak === "recover" ? Q.recoverQuest : streak === "new" ? Q.welcomeQuest : Q.mainQuest;
+  const body = streak === "recover" ? Q.recoverBody : streak === "new" ? Q.welcomeBody : Q.mainBody;
 
   return (
-    <section
-      aria-label={eyebrow}
-      className="rounded-2xl bg-primary/5 p-5 ring-1 ring-primary/20 sm:p-6"
-    >
+    <section aria-label={eyebrow} className="rounded-2xl bg-primary/5 p-5 ring-1 ring-primary/20 sm:p-6">
       <p className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-primary uppercase">
-        {comeback ? (
-          <RotateCcw className="size-3.5" aria-hidden />
-        ) : (
-          <Swords className="size-3.5" aria-hidden />
-        )}
+        {comeback ? <RotateCcw className="size-3.5" aria-hidden /> : <Swords className="size-3.5" aria-hidden />}
         {eyebrow}
       </p>
       {next ? (
@@ -133,14 +102,10 @@ export function ReviewPrompt({ due }: { due: number }) {
         <Layers className="size-5" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block font-medium">
-          {fmt(T.reviewDue, { n: due })}
-        </span>
+        <span className="block font-medium">{fmt(T.reviewDue, { n: due })}</span>
         <span className="block text-xs text-muted">{T.reviewDueHint}</span>
       </span>
-      <span className="shrink-0 text-sm font-medium text-primary">
-        {T.startReview}
-      </span>
+      <span className="shrink-0 text-sm font-medium text-primary">{T.startReview}</span>
     </Link>
   );
 }

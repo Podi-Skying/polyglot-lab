@@ -43,13 +43,11 @@ const empty = (): ExpBreakdown => ({
   minutes: 0,
 });
 
-export const isDelayedSuccess = (log: ReviewLog) =>
-  log.grade !== "again" && log.prevIntervalDays >= 1;
+export const isDelayedSuccess = (log: ReviewLog) => log.grade !== "again" && log.prevIntervalDays >= 1;
 
 function activeMinutes(s: StudySession): number {
   if (s.source !== "timer") return 0;
-  const m =
-    s.activeSeconds !== undefined ? s.activeSeconds / 60 : s.durationMinutes;
+  const m = s.activeSeconds !== undefined ? s.activeSeconds / 60 : s.durationMinutes;
   return Math.floor(m);
 }
 
@@ -65,13 +63,9 @@ export interface ExpFilter {
 }
 
 /** EXP earned, optionally only for one language and/or one day. */
-export function computeExp(
-  { sessions, reviewLogs, activities }: ExpInput,
-  filter: ExpFilter = {},
-): ExpBreakdown {
+export function computeExp({ sessions, reviewLogs, activities }: ExpInput, filter: ExpFilter = {}): ExpBreakdown {
   const keep = (r: { languageId: string; date: string }) =>
-    (!filter.languageId || r.languageId === filter.languageId) &&
-    (!filter.date || r.date === filter.date);
+    (!filter.languageId || r.languageId === filter.languageId) && (!filter.date || r.date === filter.date);
   const b = empty();
   for (const log of reviewLogs) {
     if (!keep(log)) continue;
@@ -81,17 +75,14 @@ export function computeExp(
   }
   for (const a of activities) {
     if (!keep(a)) continue;
-    if (a.activityType === "retrieve" && a.autoVerdict === "correct")
-      b.autoCorrect += EXP_RULES.autoCorrect;
-    if (a.activityType === "apply" && a.text?.trim())
-      b.apply += EXP_RULES.apply;
+    if (a.activityType === "retrieve" && a.autoVerdict === "correct") b.autoCorrect += EXP_RULES.autoCorrect;
+    if (a.activityType === "apply" && a.text?.trim()) b.apply += EXP_RULES.apply;
   }
   for (const s of sessions) {
     if (!keep(s)) continue;
     b.minutes += activeMinutes(s) * EXP_RULES.perActiveMinute;
   }
-  b.total =
-    b.answers + b.remembered + b.delayed + b.autoCorrect + b.apply + b.minutes;
+  b.total = b.answers + b.remembered + b.delayed + b.autoCorrect + b.apply + b.minutes;
   return b;
 }
 
@@ -122,13 +113,7 @@ export function levelFor(total: number): LevelInfo {
   };
 }
 
-export const RANKS = [
-  "novice",
-  "explorer",
-  "adventurer",
-  "traveller",
-  "master",
-] as const;
+export const RANKS = ["novice", "explorer", "adventurer", "traveller", "master"] as const;
 export type Rank = (typeof RANKS)[number];
 
 export function rankFor(level: number): Rank {
@@ -140,25 +125,11 @@ export function rankFor(level: number): Rank {
 }
 
 /** Days with real practice: a timed session, an answer, or an application sentence. */
-export function activeDays({
-  sessions,
-  reviewLogs,
-  activities,
-}: ExpInput): Set<string> {
+export function activeDays({ sessions, reviewLogs, activities }: ExpInput): Set<string> {
   const days = new Set<string>();
-  for (const s of sessions)
-    if (
-      s.source === "timer" &&
-      (s.activeSeconds ?? s.durationMinutes * 60) >= 60
-    )
-      days.add(s.date);
+  for (const s of sessions) if (s.source === "timer" && (s.activeSeconds ?? s.durationMinutes * 60) >= 60) days.add(s.date);
   for (const l of reviewLogs) days.add(l.date);
-  for (const a of activities)
-    if (
-      (a.activityType === "apply" && a.text?.trim()) ||
-      a.activityType === "retrieve"
-    )
-      days.add(a.date);
+  for (const a of activities) if ((a.activityType === "apply" && a.text?.trim()) || a.activityType === "retrieve") days.add(a.date);
   return days;
 }
 
@@ -194,12 +165,7 @@ export function streakFor(days: Set<string>, today: string): Streak {
     }
   }
   if (!last) return { days: 0, state: "new", totalDays };
-  const state: StreakState =
-    last === today
-      ? "active"
-      : last === addDays(today, -1)
-        ? "waiting"
-        : "recover";
+  const state: StreakState = last === today ? "active" : last === addDays(today, -1) ? "waiting" : "recover";
   let count = 0;
   let cursor = last;
   while (days.has(cursor)) {
@@ -222,11 +188,7 @@ export interface PlayerProgress {
   delayedTotal: number;
 }
 
-export function playerProgress(
-  input: ExpInput,
-  languageIds: string[],
-  today: string,
-): PlayerProgress {
+export function playerProgress(input: ExpInput, languageIds: string[], today: string): PlayerProgress {
   const exp = computeExp(input);
   const level = levelFor(exp.total);
   return {

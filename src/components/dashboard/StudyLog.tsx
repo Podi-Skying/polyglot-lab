@@ -2,32 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import {
-  LEARNING_METHODS,
-  type Language,
-  type LearningMethod,
-  type StudySession,
-} from "@/types";
+import { LEARNING_METHODS, type Language, type LearningMethod, type StudySession } from "@/types";
 import { Button, Card, Field, LanguageDot, inputClass } from "@/components/ui";
 import { useI18n } from "@/i18n";
 import { deleteStudySession, logStudySession } from "@/lib/db/actions";
 
-export function StudyLog({
-  sessions,
-  languages,
-  date,
-}: {
-  sessions: StudySession[];
-  languages: Language[];
-  date: string;
-}) {
+export function StudyLog({ sessions, languages, date }: { sessions: StudySession[]; languages: Language[]; date: string }) {
   const { t } = useI18n();
   const E = t.learn.evidence;
   const active = languages.filter((l) => l.isActive);
   const [open, setOpen] = useState(false);
-  const [languageId, setLanguageId] = useState(
-    active[0]?.id ?? languages[0]?.id ?? "",
-  );
+  const [languageId, setLanguageId] = useState(active[0]?.id ?? languages[0]?.id ?? "");
   const [method, setMethod] = useState<LearningMethod>("listening");
   const [minutes, setMinutes] = useState(15);
   const [notes, setNotes] = useState("");
@@ -43,21 +28,13 @@ export function StudyLog({
   }, []);
 
   const byId = new Map(languages.map((l) => [l.id, l]));
-  const sorted = [...sessions].sort((a, b) =>
-    b.completedAt.localeCompare(a.completedAt),
-  );
+  const sorted = [...sessions].sort((a, b) => b.completedAt.localeCompare(a.completedAt));
   const valid = languageId && minutes > 0 && minutes <= 600;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!valid) return;
-    await logStudySession({
-      date,
-      languageId,
-      method,
-      durationMinutes: Math.round(minutes),
-      notes: notes.trim() || undefined,
-    });
+    await logStudySession({ date, languageId, method, durationMinutes: Math.round(minutes), notes: notes.trim() || undefined });
     setNotes("");
     setStatus(t.dashboard.extraLogged);
     setOpen(false);
@@ -86,17 +63,9 @@ export function StudyLog({
         )}
 
         {open && (
-          <form
-            onSubmit={submit}
-            className="mb-4 grid gap-3 rounded-xl bg-surface-muted p-4 sm:grid-cols-2"
-          >
+          <form onSubmit={submit} className="mb-4 grid gap-3 rounded-xl bg-surface-muted p-4 sm:grid-cols-2">
             <Field label={t.dashboard.language} htmlFor="log-lang">
-              <select
-                id="log-lang"
-                className={inputClass}
-                value={languageId}
-                onChange={(e) => setLanguageId(e.target.value)}
-              >
+              <select id="log-lang" className={inputClass} value={languageId} onChange={(e) => setLanguageId(e.target.value)}>
                 {languages.map((l) => (
                   <option key={l.id} value={l.id}>
                     {l.name}
@@ -105,12 +74,7 @@ export function StudyLog({
               </select>
             </Field>
             <Field label={t.dashboard.method} htmlFor="log-method">
-              <select
-                id="log-method"
-                className={inputClass}
-                value={method}
-                onChange={(e) => setMethod(e.target.value as LearningMethod)}
-              >
+              <select id="log-method" className={inputClass} value={method} onChange={(e) => setMethod(e.target.value as LearningMethod)}>
                 {LEARNING_METHODS.map((m) => (
                   <option key={m} value={m}>
                     {t.methods[m]}
@@ -131,13 +95,7 @@ export function StudyLog({
               />
             </Field>
             <Field label={t.dashboard.notes} htmlFor="log-notes">
-              <input
-                id="log-notes"
-                maxLength={500}
-                className={inputClass}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-              />
+              <input id="log-notes" maxLength={500} className={inputClass} value={notes} onChange={(e) => setNotes(e.target.value)} />
             </Field>
             <div className="flex gap-2 sm:col-span-2">
               <Button type="submit" variant="primary" disabled={!valid}>
@@ -157,25 +115,16 @@ export function StudyLog({
             {sorted.map((s) => {
               const lang = byId.get(s.languageId);
               return (
-                <li
-                  key={s.id}
-                  className="flex items-center gap-3 rounded-lg px-1 py-1.5 text-sm"
-                >
+                <li key={s.id} className="flex items-center gap-3 rounded-lg px-1 py-1.5 text-sm">
                   <LanguageDot color={lang?.color ?? "#94a3b8"} />
                   <span className="min-w-0 flex-1 truncate">
                     {lang?.name} · {t.methods[s.method]}
-                    {s.notes && (
-                      <span className="text-muted"> — {s.notes}</span>
-                    )}
+                    {s.notes && <span className="text-muted"> — {s.notes}</span>}
                   </span>
                   <span
                     className={`shrink-0 rounded-md px-1.5 py-0.5 text-xs ${s.source === "timer" ? "bg-success/10 text-success" : "bg-surface-muted text-muted"}`}
                   >
-                    {s.source === "timer"
-                      ? s.short
-                        ? `${E.sourceTimer} · ${E.shortSession}`
-                        : E.sourceTimer
-                      : E.sourceSelf}
+                    {s.source === "timer" ? (s.short ? `${E.sourceTimer} · ${E.shortSession}` : E.sourceTimer) : E.sourceSelf}
                   </span>
                   <span className="w-14 shrink-0 text-right tabular-nums text-muted">
                     {Math.round(s.durationMinutes * 10) / 10} {t.min}

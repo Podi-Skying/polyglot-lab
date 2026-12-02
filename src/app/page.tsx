@@ -34,15 +34,7 @@ export default function DashboardPage() {
   const data = useLiveQuery(async () => {
     const db = getDB();
     // All history is needed for EXP and the streak; today's slices are filtered below.
-    const [
-      tasks,
-      allSessions,
-      materials,
-      units,
-      cards,
-      allLogs,
-      allActivities,
-    ] = await Promise.all([
+    const [tasks, allSessions, materials, units, cards, allLogs, allActivities] = await Promise.all([
       db.dailyTasks.where("date").equals(today).toArray(),
       db.studySessions.toArray(),
       db.materials.toArray(),
@@ -77,26 +69,12 @@ export default function DashboardPage() {
   const activeLanguages = languages.filter((l) => l.isActive);
   const activeIds = new Set(activeLanguages.map((l) => l.id));
   const rest = isRestDay(today, settings) && data.tasks.length === 0;
-  const hints = buildTaskHints(
-    languages,
-    data.materials,
-    data.units,
-    data.cards,
-    today,
-    settings.newUnitsPerDay,
-  );
+  const hints = buildTaskHints(languages, data.materials, data.units, data.cards, today, settings.newUnitsPerDay);
   const counts = countEvidence(data.reviewLogs, data.activities, today);
-  const evidence = new Map(
-    data.tasks.map((task) => [
-      task.id,
-      taskEvidence(task, data.sessions, counts),
-    ]),
-  );
+  const evidence = new Map(data.tasks.map((task) => [task.id, taskEvidence(task, data.sessions, counts)]));
   const planned = data.tasks.filter((x) => x.status !== "skipped");
   const next = nextStep(data.tasks, evidence, hints);
-  const due = data.cards.filter(
-    (c) => activeIds.has(c.languageId) && c.dueDate <= today,
-  ).length;
+  const due = data.cards.filter((c) => activeIds.has(c.languageId) && c.dueDate <= today).length;
   const hasCards = data.cards.some((c) => activeIds.has(c.languageId));
   const player = playerProgress(
     {
@@ -108,13 +86,8 @@ export default function DashboardPage() {
     today,
   );
   // A brand-new learner gets the normal main quest, not a "welcome back".
-  const questState =
-    player.streak.state === "new" && player.streak.totalDays === 0
-      ? "waiting"
-      : player.streak.state;
-  const verified = planned.filter(
-    (x) => evidence.get(x.id)?.state === "verified",
-  ).length;
+  const questState = player.streak.state === "new" && player.streak.totalDays === 0 ? "waiting" : player.streak.state;
+  const verified = planned.filter((x) => evidence.get(x.id)?.state === "verified").length;
   const goal = planned.reduce((sum, x) => sum + x.plannedMinutes, 0);
 
   return (
@@ -122,9 +95,7 @@ export default function DashboardPage() {
       <div className="mb-6 flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <p className="mb-3 text-xs text-muted">{dateLabel}</p>
-          {activeLanguages.length > 0 && (
-            <PlayerCard player={player} languages={activeLanguages} />
-          )}
+          {activeLanguages.length > 0 && <PlayerCard player={player} languages={activeLanguages} />}
         </div>
         <Menu
           label={t.learn.today.pageMenu}
@@ -146,53 +117,28 @@ export default function DashboardPage() {
           title={t.dashboard.noLanguagesTitle}
           body={t.dashboard.noLanguagesBody}
           action={
-            <Link
-              href="/languages/"
-              className="text-sm font-medium text-primary hover:underline"
-            >
+            <Link href="/languages/" className="text-sm font-medium text-primary hover:underline">
               {t.dashboard.goLanguages}
             </Link>
           }
         />
       ) : rest ? (
-        <EmptyState
-          icon={<Coffee className="size-6" aria-hidden />}
-          title={t.dashboard.restDayTitle}
-          body={t.dashboard.restDayBody}
-        />
+        <EmptyState icon={<Coffee className="size-6" aria-hidden />} title={t.dashboard.restDayTitle} body={t.dashboard.restDayBody} />
       ) : (
         <div className="space-y-5">
           <StartCard
             next={next}
             quickHref={quickHref(hasCards, hints)}
-            allDone={planned.every((x) =>
-              ["verified", "self_reported"].includes(
-                evidence.get(x.id)?.state ?? "",
-              ),
-            )}
+            allDone={planned.every((x) => ["verified", "self_reported"].includes(evidence.get(x.id)?.state ?? ""))}
             streak={questState}
           />
           {due > 0 && next?.hint.kind !== "cards" && <ReviewPrompt due={due} />}
-          <QuestStats
-            player={player}
-            verified={verified}
-            total={planned.length}
-          />
+          <QuestStats player={player} verified={verified} total={planned.length} />
           {/* The full plan is still here, just not the first thing a procrastinator sees. */}
           <Disclosure title={fmt(t.learn.quest.fullPlan, { n: goal })}>
             <div className="space-y-4">
-              <TodayProgress
-                goal={goal}
-                sessions={data.sessions}
-                verified={verified}
-                total={planned.length}
-              />
-              <TaskList
-                tasks={data.tasks}
-                languages={languages}
-                hints={hints}
-                evidence={evidence}
-              />
+              <TodayProgress goal={goal} sessions={data.sessions} verified={verified} total={planned.length} />
+              <TaskList tasks={data.tasks} languages={languages} hints={hints} evidence={evidence} />
             </div>
           </Disclosure>
           <Disclosure title={t.learn.quest.howExp}>
@@ -209,22 +155,10 @@ export default function DashboardPage() {
   );
 }
 
-function EmptyState({
-  icon,
-  title,
-  body,
-  action,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  body: string;
-  action?: React.ReactNode;
-}) {
+function EmptyState({ icon, title, body, action }: { icon: React.ReactNode; title: string; body: string; action?: React.ReactNode }) {
   return (
     <Card className="flex flex-col items-center py-10 text-center">
-      <div className="mb-3 flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-        {icon}
-      </div>
+      <div className="mb-3 flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">{icon}</div>
       <h2 className="text-lg font-semibold">{title}</h2>
       <p className="mt-1 max-w-sm text-sm text-muted">{body}</p>
       {action && <div className="mt-4">{action}</div>}

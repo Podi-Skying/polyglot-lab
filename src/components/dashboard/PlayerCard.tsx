@@ -12,13 +12,7 @@ function greeting(hour: number) {
 }
 
 /** Who you are and what you're growing: level, rank, EXP to the next level and per-language skills. */
-export function PlayerCard({
-  player,
-  languages,
-}: {
-  player: PlayerProgress;
-  languages: Language[];
-}) {
+export function PlayerCard({ player, languages }: { player: PlayerProgress; languages: Language[] }) {
   const { t, locale } = useI18n();
   const Q = t.learn.quest;
   const { level, rank, today } = player;
@@ -31,14 +25,7 @@ export function PlayerCard({
     <section className="flex items-center gap-4">
       <div className="relative size-16 shrink-0" aria-hidden>
         <svg viewBox="0 0 60 60" className="size-16 -rotate-90">
-          <circle
-            cx="30"
-            cy="30"
-            r="26"
-            fill="none"
-            stroke="var(--border)"
-            strokeWidth="4"
-          />
+          <circle cx="30" cy="30" r="26" fill="none" stroke="var(--border)" strokeWidth="4" />
           <circle
             cx="30"
             cy="30"
@@ -57,19 +44,11 @@ export function PlayerCard({
         </span>
       </div>
       <div className="min-w-0 flex-1">
-        <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-          {Q[greeting(new Date().getHours())]}
-        </h1>
+        <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{Q[greeting(new Date().getHours())]}</h1>
         <p className="mt-0.5 text-sm">
-          <span className="font-semibold text-primary">
-            {fmt(Q.level, { n: level.level })}
-          </span>
+          <span className="font-semibold text-primary">{fmt(Q.level, { n: level.level })}</span>
           <span className="text-muted"> · {Q.ranks[rank]}</span>
-          {today.total > 0 && (
-            <span className="ml-2 font-medium text-success tabular-nums">
-              {fmt(Q.todayExp, { n: n(today.total) })}
-            </span>
-          )}
+          {today.total > 0 && <span className="ml-2 font-medium text-success tabular-nums">{fmt(Q.todayExp, { n: n(today.total) })}</span>}
         </p>
         <div
           className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-muted"
@@ -79,15 +58,10 @@ export function PlayerCard({
           aria-valuenow={level.into}
           aria-label={fmt(Q.expLine, { into: level.into, need: level.need })}
         >
-          <div
-            className="h-full rounded-full bg-primary transition-[width] duration-700 ease-out motion-reduce:transition-none"
-            style={{ width: `${pct}%` }}
-          />
+          <div className="h-full rounded-full bg-primary transition-[width] duration-700 ease-out motion-reduce:transition-none" style={{ width: `${pct}%` }} />
         </div>
         <p className="mt-1 flex flex-wrap justify-between gap-x-3 text-xs text-muted tabular-nums">
-          <span>
-            {fmt(Q.expLine, { into: n(level.into), need: n(level.need) })}
-          </span>
+          <span>{fmt(Q.expLine, { into: n(level.into), need: n(level.need) })}</span>
           <span>{fmt(Q.toNext, { n: n(level.need - level.into) })}</span>
         </p>
         {player.skills.length > 1 && (
@@ -95,10 +69,7 @@ export function PlayerCard({
             {player.skills.map((s) => {
               const lang = languages.find((l) => l.id === s.languageId);
               return (
-                <span
-                  key={s.languageId}
-                  className="rounded-full bg-surface-muted px-2 py-0.5 text-xs tabular-nums"
-                >
+                <span key={s.languageId} className="rounded-full bg-surface-muted px-2 py-0.5 text-xs tabular-nums">
                   {fmt(Q.skill, {
                     name: lang?.name ?? s.languageId,
                     n: s.level.level,
@@ -114,15 +85,7 @@ export function PlayerCard({
 }
 
 /** Three numbers that matter: today's verified tasks, the forgiving streak, and real retention. */
-export function QuestStats({
-  player,
-  verified,
-  total,
-}: {
-  player: PlayerProgress;
-  verified: number;
-  total: number;
-}) {
+export function QuestStats({ player, verified, total }: { player: PlayerProgress; verified: number; total: number }) {
   const { t } = useI18n();
   const Q = t.learn.quest;
   const tiles = [
@@ -141,15 +104,9 @@ export function QuestStats({
   return (
     <dl className="grid grid-cols-3 gap-2">
       {tiles.map((tile) => (
-        <div
-          key={tile.label}
-          className="flex min-w-0 flex-col-reverse rounded-2xl border border-border bg-surface p-3 text-center"
-          title={tile.hint}
-        >
+        <div key={tile.label} className="flex min-w-0 flex-col-reverse rounded-2xl border border-border bg-surface p-3 text-center" title={tile.hint}>
           <dt className="mt-0.5 truncate text-xs text-muted">{tile.label}</dt>
-          <dd className="text-lg font-semibold tabular-nums sm:text-xl">
-            {tile.value}
-          </dd>
+          <dd className="text-lg font-semibold tabular-nums sm:text-xl">{tile.value}</dd>
         </div>
       ))}
     </dl>

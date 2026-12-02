@@ -28,50 +28,29 @@ export function TaskList({
 }) {
   const { t } = useI18n();
   const groups = languages
-    .map((lang) => ({
-      lang,
-      items: tasks
-        .filter((x) => x.languageId === lang.id)
-        .sort((a, b) => a.order - b.order),
-    }))
+    .map((lang) => ({ lang, items: tasks.filter((x) => x.languageId === lang.id).sort((a, b) => a.order - b.order) }))
     .filter((g) => g.items.length > 0);
 
   return (
     <div className="space-y-4" aria-label={t.learn.today.tasks}>
-      {groups.map(({ lang, items }) => (
-        <div key={lang.id}>
-          <h3 className="mb-1.5 flex items-center gap-2 text-sm font-medium text-muted">
-            <LanguageDot color={lang.color} />
-            {lang.name}
-          </h3>
-          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
-            {items.map((task) => (
-              <TaskRow
-                key={task.id}
-                task={task}
-                color={lang.color}
-                hint={hints?.get(`${task.languageId}:${task.method}`)}
-                evidence={evidence.get(task.id)}
-              />
-            ))}
-          </ul>
-        </div>
-      ))}
+        {groups.map(({ lang, items }) => (
+          <div key={lang.id}>
+            <h3 className="mb-1.5 flex items-center gap-2 text-sm font-medium text-muted">
+              <LanguageDot color={lang.color} />
+              {lang.name}
+            </h3>
+            <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+              {items.map((task) => (
+                <TaskRow key={task.id} task={task} color={lang.color} hint={hints?.get(`${task.languageId}:${task.method}`)} evidence={evidence.get(task.id)} />
+              ))}
+            </ul>
+          </div>
+        ))}
     </div>
   );
 }
 
-function TaskRow({
-  task,
-  color,
-  hint,
-  evidence,
-}: {
-  task: DailyTask;
-  color: string;
-  hint?: TaskHint;
-  evidence?: TaskEvidence;
-}) {
+function TaskRow({ task, color, hint, evidence }: { task: DailyTask; color: string; hint?: TaskHint; evidence?: TaskEvidence }) {
   const { t } = useI18n();
   const E = t.learn.evidence;
   const state = evidence?.state ?? "planned";
@@ -88,68 +67,34 @@ function TaskRow({
   else if (selfReported) detail = E.selfReportNote;
   else if (evidence && req && (state === "in_progress" || verified)) {
     const parts: string[] = [];
-    if (req.minutes)
-      parts.push(
-        fmt(E.progressMinutes, {
-          n: Math.round(evidence.activeMinutes * 10) / 10,
-          target: req.minutes,
-        }),
-      );
-    if (req.attempts)
-      parts.push(
-        fmt(E.progressAttempts, { n: evidence.attempts, target: req.attempts }),
-      );
+    if (req.minutes) parts.push(fmt(E.progressMinutes, { n: Math.round(evidence.activeMinutes * 10) / 10, target: req.minutes }));
+    if (req.attempts) parts.push(fmt(E.progressAttempts, { n: evidence.attempts, target: req.attempts }));
     detail = parts.join(" · ");
   } else if (req) {
     const parts: string[] = [];
     if (req.minutes) parts.push(fmt(E.needMinutes, { n: req.minutes }));
     const key = task.method as keyof typeof E.needAttempts;
-    if (req.attempts && E.needAttempts[key])
-      parts.push(fmt(E.needAttempts[key], { n: req.attempts }));
+    if (req.attempts && E.needAttempts[key]) parts.push(fmt(E.needAttempts[key], { n: req.attempts }));
     detail = parts.join(" + ");
   }
 
   const icon = verified ? (
-    <span
-      className="flex size-6 items-center justify-center rounded-full text-white"
-      style={{ background: color }}
-    >
+    <span className="flex size-6 items-center justify-center rounded-full text-white" style={{ background: color }}>
       <ShieldCheck className="size-4" strokeWidth={2.5} aria-hidden />
     </span>
   ) : state === "in_progress" ? (
     <CircleDashed className="size-6" style={{ color }} aria-hidden />
   ) : (
-    <span
-      className={`size-6 rounded-full border-2 ${selfReported ? "border-dashed border-warning" : "border-border"}`}
-      aria-hidden
-    />
+    <span className={`size-6 rounded-full border-2 ${selfReported ? "border-dashed border-warning" : "border-border"}`} aria-hidden />
   );
 
   const body = (
     <>
-      <span className="flex size-6 shrink-0 items-center justify-center">
-        {icon}
-      </span>
+      <span className="flex size-6 shrink-0 items-center justify-center">{icon}</span>
       <span className="min-w-0 flex-1">
-        <span
-          className={`block truncate text-sm font-medium ${skipped ? "text-muted line-through" : ""}`}
-        >
-          {label}
-        </span>
+        <span className={`block truncate text-sm font-medium ${skipped ? "text-muted line-through" : ""}`}>{label}</span>
         <span className="block truncate text-xs text-muted">
-          <span
-            className={
-              verified
-                ? "text-success"
-                : state === "in_progress"
-                  ? "text-primary"
-                  : selfReported
-                    ? "text-warning"
-                    : ""
-            }
-          >
-            {E.states[state]}
-          </span>
+          <span className={verified ? "text-success" : state === "in_progress" ? "text-primary" : selfReported ? "text-warning" : ""}>{E.states[state]}</span>
           {detail && ` · ${detail}`}
         </span>
       </span>
@@ -162,20 +107,9 @@ function TaskRow({
   const menu = [
     verified
       ? null
-      : {
-          label: selfReported ? E.undoSelfReport : E.selfReport,
-          onSelect: () =>
-            setTaskStatus(task, selfReported ? "pending" : "done"),
-        },
-    verified || selfReported
-      ? null
-      : {
-          label: skipped ? t.dashboard.unskip : t.dashboard.skip,
-          onSelect: () => setTaskStatus(task, skipped ? "pending" : "skipped"),
-        },
-  ].filter(
-    (x): x is { label: string; onSelect: () => Promise<void> } => x !== null,
-  );
+      : { label: selfReported ? E.undoSelfReport : E.selfReport, onSelect: () => setTaskStatus(task, selfReported ? "pending" : "done") },
+    verified || selfReported ? null : { label: skipped ? t.dashboard.unskip : t.dashboard.skip, onSelect: () => setTaskStatus(task, skipped ? "pending" : "skipped") },
+  ].filter((x): x is { label: string; onSelect: () => Promise<void> } => x !== null);
 
   return (
     <li className={`flex items-center ${skipped ? "opacity-60" : ""}`}>
@@ -188,15 +122,9 @@ function TaskRow({
           <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
         </Link>
       ) : (
-        <div className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 pl-3 sm:pl-4">
-          {body}
-        </div>
+        <div className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 pl-3 sm:pl-4">{body}</div>
       )}
-      {menu.length > 0 ? (
-        <Menu label={`${t.learn.today.taskMenu}: ${label}`} items={menu} />
-      ) : (
-        <span className="size-11 shrink-0" aria-hidden />
-      )}
+      {menu.length > 0 ? <Menu label={`${t.learn.today.taskMenu}: ${label}`} items={menu} /> : <span className="size-11 shrink-0" aria-hidden />}
     </li>
   );
 }

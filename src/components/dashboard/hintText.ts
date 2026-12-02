@@ -27,8 +27,6 @@ export function hintText(hint: TaskHint, t: Dictionary): string {
     case "material":
       return fmt(H.material, { title: hint.title ?? "" });
     case "noMaterial":
-      return fmt(H.noMaterial, {
-        type: hint.materialType ? t.learn.materialTypes[hint.materialType] : "",
-      });
+      return fmt(H.noMaterial, { type: hint.materialType ? t.learn.materialTypes[hint.materialType] : "" });
   }
 }
