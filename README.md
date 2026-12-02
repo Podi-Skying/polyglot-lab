@@ -31,6 +31,8 @@ npm run build      # static site in out/
 - [Learning methods research](docs/LEARNING_METHODS.md)
 - [Learning Materials System](docs/LEARNING_MATERIALS_SYSTEM.md)
 - [Data model](docs/DATA_MODEL.md)
+- [Evidence-based learning](docs/EVIDENCE_BASED_LEARNING.md)
+- [Interface principles](docs/INTERFACE.md)
 - [Technical architecture](docs/TECHNICAL_ARCHITECTURE.md)
 - [Roadmap](docs/DEVELOPMENT_ROADMAP.md)
 

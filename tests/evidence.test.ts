@@ -3,7 +3,7 @@ import type { DailyTask, LearningActivity, ReviewLog, StudySession } from "@/typ
 import { scoreRecall, tokenize } from "@/lib/evidence/recall";
 import { IDLE_AFTER_MS, MAX_STEP_MS, activeMinutes, input, setPaused, startTimer, tick, timerStatus } from "@/lib/evidence/timer";
 import { countEvidence, requirementFor, taskEvidence } from "@/lib/evidence/tasks";
-import { quickHref, startHref } from "@/lib/evidence/start";
+import { nextStep, quickHref } from "@/lib/evidence/start";
 import type { TaskHint } from "@/lib/review/hints";
 
 describe("scoreRecall", () => {
@@ -156,9 +156,9 @@ describe("task evidence", () => {
       ["en:vocabulary", { kind: "cards", n: 4, href: "/review/?lang=en" }],
     ]);
     const ev = new Map(tasks.map((t) => [t.id, taskEvidence(t, [], new Map())]));
-    expect(startHref(tasks, ev, hints)).toBe("/review/?lang=en&start=due");
+    expect(nextStep(tasks, ev, hints)?.href).toBe("/review/?lang=en&start=due");
     hints.set("en:vocabulary", { kind: "cards", n: 0, href: "/review/?lang=en" });
-    expect(startHref(tasks, ev, hints)).toBe("/materials/unit/?id=u1");
+    expect(nextStep(tasks, ev, hints)).toMatchObject({ href: "/materials/unit/?id=u1", task: { method: "chunks" } });
     expect(quickHref(true, hints)).toBe("/review/?start=quick");
     expect(quickHref(false, hints)).toBe("/materials/unit/?id=u1");
   });

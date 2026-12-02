@@ -1,96 +1,109 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Coffee, Languages as LanguagesIcon } from "lucide-react";
 import { useAppData } from "@/components/layout/AppProvider";
 import { Card, PageHeader } from "@/components/ui";
-import { DailyProgress } from "@/components/dashboard/DailyProgress";
+import { Menu } from "@/components/ui/Menu";
 import { TaskList } from "@/components/dashboard/TaskList";
-import { StudyLog } from "@/components/dashboard/StudyLog";
-import { WeekSummary } from "@/components/dashboard/WeekSummary";
+import { ReviewPrompt, StartCard } from "@/components/dashboard/StartCard";
+import { TodayProgress } from "@/components/dashboard/TodayProgress";
 import { useI18n } from "@/i18n";
 import { getDB } from "@/lib/db";
-import { parseDateKey, weekOf } from "@/lib/dates";
-import { computeWeeklyStats, currentStreak } from "@/lib/analytics/stats";
+import { regenerateDailyPlan } from "@/lib/db/actions";
+import { parseDateKey } from "@/lib/dates";
 import { isRestDay } from "@/lib/scheduling/plan";
 import { buildTaskHints } from "@/lib/review/hints";
 import { countEvidence, taskEvidence } from "@/lib/evidence/tasks";
-import { quickHref, startHref } from "@/lib/evidence/start";
-import { StartCard } from "@/components/dashboard/StartCard";
+import { nextStep, quickHref } from "@/lib/evidence/start";
 
+/**
+ * Today answers one question: what should I do now? One primary action, a
+ * review prompt only when something is due, a one-line progress, and the tasks.
+ * Weekly charts and the study log live on the Progress page.
+ */
 export default function DashboardPage() {
   const { t, locale } = useI18n();
   const { settings, languages, today } = useAppData();
-  const week = weekOf(today);
+  const router = useRouter();
 
   const data = useLiveQuery(async () => {
     const db = getDB();
-    const [tasks, weekTasks, weekSessions, allSessions, materials, units, cards, reviewLogs, activities] = await Promise.all([
+    const [tasks, sessions, materials, units, cards, reviewLogs, activities] = await Promise.all([
       db.dailyTasks.where("date").equals(today).toArray(),
-      db.dailyTasks.where("date").between(week[0], week[6], true, true).toArray(),
-      db.studySessions.where("date").between(week[0], week[6], true, true).toArray(),
-      settings.showStreak ? db.studySessions.toArray() : Promise.resolve([]),
+      db.studySessions.where("date").equals(today).toArray(),
       db.materials.toArray(),
       db.learningUnits.toArray(),
       db.reviewCards.toArray(),
       db.reviewLogs.where("date").equals(today).toArray(),
       db.learningActivities.where("date").equals(today).toArray(),
     ]);
-    return { tasks, weekTasks, weekSessions, allSessions, materials, units, cards, reviewLogs, activities };
-  }, [today, settings.showStreak]);
+    return { tasks, sessions, materials, units, cards, reviewLogs, activities };
+  }, [today]);
 
-  const dateLabel = parseDateKey(today).toLocaleDateString(locale, {
-    month: "long",
-    day: "numeric",
-    weekday: "long",
-  });
+  const dateLabel = parseDateKey(today).toLocaleDateString(locale, { month: "long", day: "numeric", weekday: "long" });
 
   if (!data) return <p className="text-sm text-muted">{t.loading}</p>;
 
-  const todaySessions = data.weekSessions.filter((s) => s.date === today);
-  const stats = computeWeeklyStats(week, data.weekSessions, data.weekTasks, today);
-  const streak = settings.showStreak ? currentStreak(data.allSessions, today) : null;
   const activeLanguages = languages.filter((l) => l.isActive);
+  const activeIds = new Set(activeLanguages.map((l) => l.id));
   const rest = isRestDay(today, settings) && data.tasks.length === 0;
   const hints = buildTaskHints(languages, data.materials, data.units, data.cards, today, settings.newUnitsPerDay);
   const counts = countEvidence(data.reviewLogs, data.activities, today);
-  const evidence = new Map(data.tasks.map((task) => [task.id, taskEvidence(task, todaySessions, counts)]));
-  const activeIds = new Set(activeLanguages.map((l) => l.id));
+  const evidence = new Map(data.tasks.map((task) => [task.id, taskEvidence(task, data.sessions, counts)]));
+  const planned = data.tasks.filter((x) => x.status !== "skipped");
+  const next = nextStep(data.tasks, evidence, hints);
+  const due = data.cards.filter((c) => activeIds.has(c.languageId) && c.dueDate <= today).length;
   const hasCards = data.cards.some((c) => activeIds.has(c.languageId));
 
   return (
-    <>
-      <PageHeader title={t.dashboard.title} subtitle={dateLabel} />
-      <div className="grid gap-5 lg:grid-cols-5">
-        <div className="min-w-0 space-y-5 lg:col-span-3">
-          {activeLanguages.length === 0 ? (
-            <EmptyState
-              icon={<LanguagesIcon className="size-6" aria-hidden />}
-              title={t.dashboard.noLanguagesTitle}
-              body={t.dashboard.noLanguagesBody}
-              action={
-                <Link href="/languages/" className="text-sm font-medium text-primary hover:underline">
-                  {t.dashboard.goLanguages}
-                </Link>
-              }
-            />
-          ) : rest ? (
-            <EmptyState icon={<Coffee className="size-6" aria-hidden />} title={t.dashboard.restDayTitle} body={t.dashboard.restDayBody} />
-          ) : (
-            <>
-              <StartCard startHref={startHref(data.tasks, evidence, hints)} quickHref={quickHref(hasCards, hints)} />
-              <DailyProgress tasks={data.tasks.filter((x) => x.status !== "skipped")} sessions={todaySessions} languages={languages} evidence={evidence} />
-              <TaskList tasks={data.tasks} languages={languages} date={today} hints={hints} evidence={evidence} />
-            </>
-          )}
+    <div className="mx-auto max-w-2xl">
+      <PageHeader
+        title={t.dashboard.title}
+        subtitle={dateLabel}
+        actions={
+          <Menu
+            label={t.learn.today.pageMenu}
+            items={[
+              { label: t.dashboard.regenerate, onSelect: () => void regenerateDailyPlan(today) },
+              { label: t.dashboard.logExtra, onSelect: () => router.push("/stats/?log=1") },
+            ]}
+          />
+        }
+      />
+      {activeLanguages.length === 0 ? (
+        <EmptyState
+          icon={<LanguagesIcon className="size-6" aria-hidden />}
+          title={t.dashboard.noLanguagesTitle}
+          body={t.dashboard.noLanguagesBody}
+          action={
+            <Link href="/languages/" className="text-sm font-medium text-primary hover:underline">
+              {t.dashboard.goLanguages}
+            </Link>
+          }
+        />
+      ) : rest ? (
+        <EmptyState icon={<Coffee className="size-6" aria-hidden />} title={t.dashboard.restDayTitle} body={t.dashboard.restDayBody} />
+      ) : (
+        <div className="space-y-5">
+          <StartCard
+            next={next}
+            quickHref={quickHref(hasCards, hints)}
+            allDone={planned.every((x) => ["verified", "self_reported"].includes(evidence.get(x.id)?.state ?? ""))}
+          />
+          {due > 0 && next?.hint.kind !== "cards" && <ReviewPrompt due={due} />}
+          <TodayProgress
+            goal={planned.reduce((s, x) => s + x.plannedMinutes, 0)}
+            sessions={data.sessions}
+            verified={planned.filter((x) => evidence.get(x.id)?.state === "verified").length}
+            total={planned.length}
+          />
+          <TaskList tasks={data.tasks} languages={languages} hints={hints} evidence={evidence} />
         </div>
-        <div className="min-w-0 space-y-5 lg:col-span-2">
-          <WeekSummary stats={stats} languages={languages} target={settings.dailyTargetMinutes} today={today} streak={streak} />
-          <StudyLog sessions={todaySessions} languages={languages} date={today} />
-        </div>
-      </div>
-    </>
+      )}
+    </div>
   );
 }
 
