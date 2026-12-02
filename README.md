@@ -26,6 +26,7 @@ npm run build      # static site in out/
 
 - [Product requirements](docs/PRD.md)
 - [Learning methods research](docs/LEARNING_METHODS.md)
+- [Learning Materials System (next phase)](docs/LEARNING_MATERIALS_SYSTEM.md)
 - [Data model](docs/DATA_MODEL.md)
 - [Technical architecture](docs/TECHNICAL_ARCHITECTURE.md)
 - [Roadmap](docs/DEVELOPMENT_ROADMAP.md)
