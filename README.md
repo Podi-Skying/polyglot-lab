@@ -1,36 +1,35 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Polyglot Lab
 
-## Getting Started
+**Learn More. Speak Naturally. Think Globally.**
 
-First, run the development server:
+A free, local-first personal language learning platform. English and Japanese first, built to support any language. No account, no subscription, no paid APIs: your data stays in your browser.
+
+Milestone 1 (this version) is the **Personal Learning Dashboard**: open it and you know what to study today.
+
+- Daily plan generated automatically from your language split (default 120 min: English 70% / Japanese 30%)
+- Tick off tasks, skip them, or log extra study
+- Adjust daily time, language shares, levels, goals and the method mix (Chunks · 100LS · SSS · Vocabulary · Speaking)
+- Weekly stats by day, language and method
+- JSON backup and restore
+- Works on phone, tablet and desktop; Traditional Chinese UI (English available)
+
+## Run locally
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev        # http://localhost:3000
+npm test           # unit tests
+npm run build      # static site in out/
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Docs
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- [Product requirements](docs/PRD.md)
+- [Learning methods research](docs/LEARNING_METHODS.md)
+- [Data model](docs/DATA_MODEL.md)
+- [Technical architecture](docs/TECHNICAL_ARCHITECTURE.md)
+- [Roadmap](docs/DEVELOPMENT_ROADMAP.md)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Your data
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Everything is stored in this browser's IndexedDB. Clearing site data deletes it, and it does not sync between devices. Export a backup from **設定 → 資料與備份** at least once a month.
