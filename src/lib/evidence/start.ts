@@ -7,7 +7,13 @@ import type { TaskEvidence } from "./tasks";
  * to practise. Due reviews come first, then the current course, then the rest
  * of the plan in order.
  */
-export function startHref(tasks: DailyTask[], evidence: Map<string, TaskEvidence>, hints: Map<string, TaskHint>): string | null {
+export interface NextStep {
+  href: string;
+  task: DailyTask;
+  hint: TaskHint;
+}
+
+export function nextStep(tasks: DailyTask[], evidence: Map<string, TaskEvidence>, hints: Map<string, TaskHint>): NextStep | null {
   const open = tasks
     .filter((t) => {
       const s = evidence.get(t.id)?.state;
@@ -19,12 +25,17 @@ export function startHref(tasks: DailyTask[], evidence: Map<string, TaskEvidence
     const h = hintOf(t);
     return h?.kind === "cards" && (h.n ?? 0) > 0;
   });
-  if (reviews) return withStart(hintOf(reviews)!.href, "due");
-  const course = open.find((t) => hintOf(t)?.kind === "course");
-  if (course) return hintOf(course)!.href;
-  const material = open.find((t) => hintOf(t)?.kind === "material");
-  if (material) return hintOf(material)!.href;
+  if (reviews) return { href: withStart(hintOf(reviews)!.href, "due"), task: reviews, hint: hintOf(reviews)! };
+  for (const kind of ["course", "material"] as const) {
+    const task = open.find((t) => hintOf(t)?.kind === kind);
+    if (task) return { href: hintOf(task)!.href, task, hint: hintOf(task)! };
+  }
   return null;
+}
+
+/** Where tapping a task row goes: review tasks start the review right away. */
+export function taskHref(hint: TaskHint): string {
+  return hint.kind === "cards" && (hint.n ?? 0) > 0 ? withStart(hint.href, "due") : hint.href;
 }
 
 /** Five-minute session (spec §6.2): a quick timed review if there are cards, else one course sentence. */

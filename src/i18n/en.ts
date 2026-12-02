@@ -5,7 +5,7 @@ export const en: Dictionary = {
   appName: "Polyglot Lab",
   tagline: "Learn More. Speak Naturally. Think Globally.",
   loading: "Loading…",
-  nav: { today: "Today", materials: "Materials", review: "Review", library: "Library", languages: "Languages", stats: "Stats", settings: "Settings" },
+  nav: { today: "Today", learn: "Learn", progress: "Progress", materials: "Materials", review: "Review", library: "Library", languages: "Languages", stats: "Stats", settings: "Settings" },
   learn: learnEn,
   methods: {
     chunks: "Chunks",
@@ -89,7 +89,7 @@ export const en: Dictionary = {
     pausedNote: "Paused languages are left out of daily tasks. Their records are kept.",
   },
   stats: {
-    title: "Stats",
+    title: "Progress",
     subtitle: "Actual logged study time. Study time is not the same as proficiency.",
     weekOf: "{start} – {end}",
     prevWeek: "Previous week",

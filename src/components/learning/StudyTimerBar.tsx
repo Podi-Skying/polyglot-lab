@@ -18,14 +18,14 @@ export function StudyTimerBar({ activeMs, status, onPause }: { activeMs: number;
   const E = t.learn.evidence;
   const message = status === "idle" ? E.timerIdle : status === "hidden" ? E.timerHidden : status === "paused" ? E.timerPaused : E.timerActive;
   return (
-    <div className="mb-4 rounded-xl border border-border bg-surface px-3 py-2 text-sm" role="status" aria-live="polite">
+    <div className="mb-4 rounded-xl border border-border bg-surface px-3 py-1.5 text-sm" role="status" aria-live="polite" title={E.timerNote}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="flex items-center gap-1.5 font-medium">
           <Timer className={`size-4 ${status === "active" ? "text-success" : "text-muted"}`} aria-hidden />
           {E.timer}
           <span className="tabular-nums">{clock(activeMs)}</span>
         </span>
-        <span className={`min-w-0 flex-1 text-xs ${status === "active" ? "text-muted" : "text-warning"}`}>{message}</span>
+        <span className={`min-w-0 flex-1 text-xs ${status === "active" ? "text-muted" : "text-warning"}`}>{status === "active" ? "" : message}</span>
         <button
           type="button"
           onClick={() => onPause(status !== "paused")}
@@ -35,7 +35,7 @@ export function StudyTimerBar({ activeMs, status, onPause }: { activeMs: number;
           {status === "paused" ? E.resume : E.pause}
         </button>
       </div>
-      <p className="mt-0.5 text-xs text-muted">{E.timerNote}</p>
+      <p className="sr-only">{E.timerNote}</p>
     </div>
   );
 }
