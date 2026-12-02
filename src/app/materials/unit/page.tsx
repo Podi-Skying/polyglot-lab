@@ -14,6 +14,11 @@ import { getDB } from "@/lib/db";
 import { recordActivity, recordRecall, updateUnit } from "@/lib/db/learning";
 import { isUnitReady } from "@/lib/scheduling/units";
 import { previewIntervals } from "@/lib/scheduling/srs";
+import { scoreRecall } from "@/lib/evidence/recall";
+import { IDLE_AFTER_MS } from "@/lib/evidence/timer";
+import { useStudyTimer } from "@/hooks/useStudyTimer";
+import { StudyTimerBar } from "@/components/learning/StudyTimerBar";
+import { RecallFeedback } from "@/components/learning/RecallFeedback";
 
 export default function UnitPage() {
   return (
@@ -44,6 +49,20 @@ function UnitView() {
     ]);
     return { unit, material, siblings, card, activities, chunks, words };
   }, [id]);
+
+  const loaded = data?.unit ? data : null;
+  const timer = useStudyTimer(
+    loaded?.unit
+      ? {
+          languageId: loaded.unit.languageId,
+          method: loaded.material?.learningMethods[0] ?? "chunks",
+          materialId: loaded.unit.materialId,
+          learningUnitId: loaded.unit.id,
+        }
+      : null,
+    today,
+    IDLE_AFTER_MS.recall,
+  );
 
   if (!data) return <p className="text-sm text-muted">{t.loading}</p>;
   if (!data.unit) return <Card><p className="text-sm">{L.unit.notFound}</p></Card>;
@@ -84,6 +103,7 @@ function UnitView() {
         <Badge tone={unit.status === "mastered" ? "success" : unit.status === "new" ? "muted" : "primary"}>{L.unitStatuses[unit.status]}</Badge>
         <span className="text-sm text-muted">{card ? fmt(L.unit.nextReview, { date: card.dueDate }) : L.unit.notScheduled}</span>
       </header>
+      <StudyTimerBar activeMs={timer.activeMs} status={timer.status} onPause={timer.pause} />
 
       <div className="grid gap-5 lg:grid-cols-5">
         <div className="space-y-5 lg:col-span-3">
@@ -291,6 +311,7 @@ function Recall({ unit, card, langCode }: { unit: LearningUnit; card?: ReviewCar
   const [revealed, setRevealed] = useState(false);
   const [graded, setGraded] = useState<ReviewGrade | null>(null);
   const intervals = previewIntervals(card ?? { step: 0 }, settings.reviewIntervals);
+  const score = revealed && answer.trim() && unit.content ? scoreRecall(answer, unit.content) : null;
 
   async function grade(g: ReviewGrade) {
     await recordRecall(unit, answer, g, today, settings.reviewIntervals);
@@ -320,8 +341,9 @@ function Recall({ unit, card, langCode }: { unit: LearningUnit; card?: ReviewCar
             <p className="text-xs text-muted">{L.review.reference}</p>
             <p lang={langCode} className="font-medium">{unit.content}</p>
           </div>
-          <p className="mt-2 text-xs text-muted">{L.review.altOk}</p>
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {score && <RecallFeedback score={score} />}
+          <p className="mt-3 text-xs font-medium">{L.evidence.selfRating}</p>
+          <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {REVIEW_GRADES.map((g) => (
               <Button key={g} variant="secondary" className="h-auto min-h-12 flex-col gap-0 py-1.5" onClick={() => grade(g)} title={L.gradeHelp[g]}>
                 {L.grades[g]}

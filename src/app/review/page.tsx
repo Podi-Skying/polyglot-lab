@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -30,13 +30,23 @@ function Review() {
   const { languages, settings, today } = useAppData();
   const params = useSearchParams();
   const [lang, setLang] = useState(params.get("lang") ?? "all");
-  const [session, setSession] = useState<{ items: ReviewItem[]; deadlineMs?: number } | null>(null);
+  const [session, setSession] = useState<{ items: ReviewItem[]; deadlineMs?: number; short?: boolean } | null>(null);
+  const autoStart = params.get("start");
+  const autoStarted = useRef(false);
 
   const data = useLiveQuery(async () => {
     const all = await getDB().reviewCards.toArray();
     const resolved = await resolveCards(all);
     return resolved;
   }, []);
+
+  // One-click start from the dashboard: ?start=due or ?start=quick (5-minute session).
+  useEffect(() => {
+    if (!data || !autoStart || autoStarted.current) return;
+    autoStarted.current = true;
+    start(autoStart === "quick" ? 300 : undefined, autoStart === "quick");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, autoStart]);
 
   if (!data) return <p className="text-sm text-muted">{t.loading}</p>;
 
@@ -45,14 +55,17 @@ function Review() {
   const weekEnd = addDays(today, 7);
   const upcoming = inLang.filter((r) => r.card.dueDate > today && r.card.dueDate <= weekEnd);
 
-  function start(deadlineSeconds?: number) {
+  function start(deadlineSeconds?: number, short = false) {
+    if (!data) return;
+    const inLang = data.filter((r) => lang === "all" || r.card.languageId === lang);
+    const due = inLang.filter((r) => r.card.dueDate <= today);
     const sortByDue = (a: ReviewItem, b: ReviewItem) => a.card.dueDate.localeCompare(b.card.dueDate);
     let items = interleave([...due].sort(sortByDue));
     if (deadlineSeconds && items.length === 0) {
       // Hidden Moments with nothing due: review the soonest-due cards early.
       items = interleave([...inLang].sort(sortByDue).slice(0, 30));
     }
-    if (items.length) setSession({ items, deadlineMs: deadlineSeconds ? deadlineSeconds * 1000 : undefined });
+    if (items.length) setSession({ items, deadlineMs: deadlineSeconds ? deadlineSeconds * 1000 : undefined, short });
   }
 
   if (session) {
@@ -65,6 +78,7 @@ function Review() {
           today={today}
           ladder={settings.reviewIntervals}
           deadlineMs={session.deadlineMs}
+          short={session.short}
           onExit={() => setSession(null)}
         />
       </>

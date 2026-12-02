@@ -9,6 +9,7 @@ import { deleteStudySession, logStudySession } from "@/lib/db/actions";
 
 export function StudyLog({ sessions, languages, date }: { sessions: StudySession[]; languages: Language[]; date: string }) {
   const { t } = useI18n();
+  const E = t.learn.evidence;
   const active = languages.filter((l) => l.isActive);
   const [open, setOpen] = useState(false);
   const [languageId, setLanguageId] = useState(active[0]?.id ?? languages[0]?.id ?? "");
@@ -110,11 +111,13 @@ export function StudyLog({ sessions, languages, date }: { sessions: StudySession
                   {lang?.name} · {t.methods[s.method]}
                   {s.notes && <span className="text-muted"> — {s.notes}</span>}
                 </span>
-                <span className="shrink-0 rounded-md bg-surface-muted px-1.5 py-0.5 text-xs text-muted">
-                  {s.taskId ? t.dashboard.planned : t.dashboard.extra}
+                <span
+                  className={`shrink-0 rounded-md px-1.5 py-0.5 text-xs ${s.source === "timer" ? "bg-success/10 text-success" : "bg-surface-muted text-muted"}`}
+                >
+                  {s.source === "timer" ? (s.short ? `${E.sourceTimer} · ${E.shortSession}` : E.sourceTimer) : E.sourceSelf}
                 </span>
                 <span className="w-14 shrink-0 text-right tabular-nums text-muted">
-                  {s.durationMinutes} {t.min}
+                  {Math.round(s.durationMinutes * 10) / 10} {t.min}
                 </span>
                 <button
                   type="button"

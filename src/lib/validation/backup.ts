@@ -6,6 +6,7 @@ import {
   MATERIAL_STATUSES,
   MATERIAL_TYPES,
   MISTAKE_CATEGORIES,
+  RECALL_VERDICTS,
   REVIEW_GRADES,
   REVIEW_ITEM_TYPES,
   UNIT_STATUSES,
@@ -77,9 +78,17 @@ export const studySessionSchema = z.object({
   date: isoDate,
   languageId: id,
   method,
-  durationMinutes: minutes,
+  // Timer sessions store active minutes to one decimal.
+  durationMinutes: z.number().min(0).max(24 * 60),
+  source: z.enum(["timer", "task", "manual"]).optional(),
   taskId: id.optional(),
   materialId: id.optional(),
+  learningUnitId: id.optional(),
+  startedAt: timestamp.optional(),
+  lastActiveAt: timestamp.optional(),
+  activeSeconds: z.number().int().min(0).max(24 * 3600).optional(),
+  idleSeconds: z.number().int().min(0).max(24 * 3600).optional(),
+  short: z.boolean().optional(),
   notes: text(2000).optional(),
   completedAt: timestamp,
 });
@@ -147,6 +156,8 @@ export const learningActivitySchema = z.object({
   activityType: z.enum(ACTIVITY_TYPES),
   answer: text(5000).optional(),
   grade: z.enum(REVIEW_GRADES).optional(),
+  autoScore: z.number().min(0).max(1).optional(),
+  autoVerdict: z.enum(RECALL_VERDICTS).optional(),
   scores: z
     .object({
       understanding: scoreValue.optional(),

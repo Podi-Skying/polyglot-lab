@@ -7,7 +7,7 @@ Source of truth: [`src/types/index.ts`](../src/types/index.ts). Storage: Indexed
 | `settings` | `AppSettings` | Daily target (default 120 min), rest days, streak toggle, interface/translation language | Milestone 1 |
 | `languages` | `Language` | One learning profile per language: priority %, levels, goal, active/paused, start date, colour, per-method weights | Milestone 1 |
 | `dailyTasks` | `DailyTask` | The auto-generated plan for a date: language × method × planned minutes, status `pending`/`done`/`skipped` | Milestone 1 |
-| `studySessions` | `StudySession` | Actual study time. Completing a task writes one; extra study can be logged by hand | Milestone 1 |
+| `studySessions` | `StudySession` | Study time. `source: "timer"` rows are measured by the study timer (active/idle seconds, unit, start time); `task` / `manual` rows are self-reported and never count as evidence | Milestone 1, timer in Milestone 3 |
 | `materials` | `Material` | Books, courses, channels, articles, personal sets. Type, status, favourite, optional `courseKey` for built-in course frames | Milestone 2 |
 | `learningUnits` | `LearningUnit` | One practisable piece of a material (e.g. one of 100 sentences): `prompt` (recall cue), `content` (reference answer), notes. Status is derived | Milestone 2 |
 | `learningActivities` | `LearningActivity` | What was done with a unit: understand, retrieve (with typed answer + grade), apply, assess (0–5 self-assessment) … | Milestone 2 |
@@ -42,6 +42,10 @@ The plan is created the first time a day is opened. When settings change, today'
 [`src/lib/scheduling/srs.ts`](../src/lib/scheduling/srs.ts). Cards climb a ladder of intervals (`settings.reviewIntervals`, default 0 / 1 / 3 / 7 / 14 / 30 days; past the end, intervals double up to 365). Again → step 0 (a lapse once the card has been reviewed), Hard → stay, Good → +1, Easy → +2.
 
 A unit's status is derived, never set by hand ([`src/lib/scheduling/units.ts`](../src/lib/scheduling/units.ts)): `new` → `learning` (some activity) → `practising` (step ≥ 1) → `reviewing` (step ≥ 3) → `mastered` only when the card reached step 5 without a failed last review **and** the learner has applied the sentence (an Apply activity or an application self-score ≥ 4).
+
+## Evidence-based task status
+
+See [EVIDENCE_BASED_LEARNING.md](./EVIDENCE_BASED_LEARNING.md). A task's state (planned / in progress / verified / self-reported / skipped) is derived, never stored: timer sessions for that language and method, plus today's review logs and apply activities ([`src/lib/evidence/tasks.ts`](../src/lib/evidence/tasks.ts)). Typed recalls carry an automatic `autoScore` / `autoVerdict` next to the learner's own `grade`.
 
 ## Material in the daily plan
 

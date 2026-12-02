@@ -15,6 +15,9 @@ import { parseDateKey, weekOf } from "@/lib/dates";
 import { computeWeeklyStats, currentStreak } from "@/lib/analytics/stats";
 import { isRestDay } from "@/lib/scheduling/plan";
 import { buildTaskHints } from "@/lib/review/hints";
+import { countEvidence, taskEvidence } from "@/lib/evidence/tasks";
+import { quickHref, startHref } from "@/lib/evidence/start";
+import { StartCard } from "@/components/dashboard/StartCard";
 
 export default function DashboardPage() {
   const { t, locale } = useI18n();
@@ -23,7 +26,7 @@ export default function DashboardPage() {
 
   const data = useLiveQuery(async () => {
     const db = getDB();
-    const [tasks, weekTasks, weekSessions, allSessions, materials, units, cards] = await Promise.all([
+    const [tasks, weekTasks, weekSessions, allSessions, materials, units, cards, reviewLogs, activities] = await Promise.all([
       db.dailyTasks.where("date").equals(today).toArray(),
       db.dailyTasks.where("date").between(week[0], week[6], true, true).toArray(),
       db.studySessions.where("date").between(week[0], week[6], true, true).toArray(),
@@ -31,8 +34,10 @@ export default function DashboardPage() {
       db.materials.toArray(),
       db.learningUnits.toArray(),
       db.reviewCards.toArray(),
+      db.reviewLogs.where("date").equals(today).toArray(),
+      db.learningActivities.where("date").equals(today).toArray(),
     ]);
-    return { tasks, weekTasks, weekSessions, allSessions, materials, units, cards };
+    return { tasks, weekTasks, weekSessions, allSessions, materials, units, cards, reviewLogs, activities };
   }, [today, settings.showStreak]);
 
   const dateLabel = parseDateKey(today).toLocaleDateString(locale, {
@@ -49,6 +54,10 @@ export default function DashboardPage() {
   const activeLanguages = languages.filter((l) => l.isActive);
   const rest = isRestDay(today, settings) && data.tasks.length === 0;
   const hints = buildTaskHints(languages, data.materials, data.units, data.cards, today, settings.newUnitsPerDay);
+  const counts = countEvidence(data.reviewLogs, data.activities, today);
+  const evidence = new Map(data.tasks.map((task) => [task.id, taskEvidence(task, todaySessions, counts)]));
+  const activeIds = new Set(activeLanguages.map((l) => l.id));
+  const hasCards = data.cards.some((c) => activeIds.has(c.languageId));
 
   return (
     <>
@@ -70,8 +79,9 @@ export default function DashboardPage() {
             <EmptyState icon={<Coffee className="size-6" aria-hidden />} title={t.dashboard.restDayTitle} body={t.dashboard.restDayBody} />
           ) : (
             <>
-              <DailyProgress tasks={data.tasks.filter((x) => x.status !== "skipped")} sessions={todaySessions} languages={languages} />
-              <TaskList tasks={data.tasks} languages={languages} date={today} hints={hints} />
+              <StartCard startHref={startHref(data.tasks, evidence, hints)} quickHref={quickHref(hasCards, hints)} />
+              <DailyProgress tasks={data.tasks.filter((x) => x.status !== "skipped")} sessions={todaySessions} languages={languages} evidence={evidence} />
+              <TaskList tasks={data.tasks} languages={languages} date={today} hints={hints} evidence={evidence} />
             </>
           )}
         </div>

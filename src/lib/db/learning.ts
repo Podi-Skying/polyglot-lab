@@ -1,7 +1,6 @@
 import { getDB, type PolyglotDB } from "./index";
 import type {
   ActivityType,
-  AssessmentDimension,
   Chunk,
   LearningActivity,
   LearningUnit,
@@ -16,6 +15,7 @@ import { newId } from "@/lib/id";
 import { applyReview } from "@/lib/scheduling/srs";
 import { deriveUnitStatus, isUnitReady } from "@/lib/scheduling/units";
 import type { CourseFrame } from "@/data/courses";
+import { scoreRecall } from "@/lib/evidence/recall";
 
 const nowIso = () => new Date().toISOString();
 
@@ -370,7 +370,7 @@ export async function recordActivity(
   unit: LearningUnit,
   activityType: ActivityType,
   today: string,
-  payload: { answer?: string; grade?: ReviewGrade; text?: string; notes?: string; scores?: Partial<Record<AssessmentDimension, number>> } = {},
+  payload: Partial<Pick<LearningActivity, "answer" | "grade" | "autoScore" | "autoVerdict" | "text" | "notes" | "scores">> = {},
   db: PolyglotDB = getDB(),
 ): Promise<LearningActivity> {
   const activity: LearningActivity = {
@@ -400,7 +400,14 @@ export async function recordRecall(
   ladder: number[],
   db: PolyglotDB = getDB(),
 ) {
-  await recordActivity(unit, "retrieve", today, { answer: answer.slice(0, 5000), grade }, db);
+  const auto = unit.content && answer.trim() ? scoreRecall(answer, unit.content) : undefined;
+  await recordActivity(
+    unit,
+    "retrieve",
+    today,
+    auto ? { answer: answer.slice(0, 5000), grade, autoScore: auto.score, autoVerdict: auto.verdict } : { answer: answer.slice(0, 5000), grade },
+    db,
+  );
   const card = await ensureCard("unit", unit.id, unit.languageId, today, db);
   return reviewCard(card.id, grade, today, ladder, db);
 }

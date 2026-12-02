@@ -8,8 +8,12 @@ import { fmt, useI18n } from "@/i18n";
 import type { ReviewItem } from "@/lib/review/queue";
 import { previewIntervals } from "@/lib/scheduling/srs";
 import { recordRecall, reviewCard, saveMistake } from "@/lib/db/learning";
-import { logStudySession } from "@/lib/db/actions";
-import { allocateMinutes } from "@/lib/scheduling/allocate";
+import { methodForReview } from "@/lib/evidence/tasks";
+import { scoreRecall } from "@/lib/evidence/recall";
+import { IDLE_AFTER_MS } from "@/lib/evidence/timer";
+import { useStudyTimer } from "@/hooks/useStudyTimer";
+import { StudyTimerBar } from "@/components/learning/StudyTimerBar";
+import { RecallFeedback } from "@/components/learning/RecallFeedback";
 import { MISTAKE_CATEGORIES, type MistakeCategory } from "@/types";
 
 export function ReviewSession({
@@ -18,6 +22,7 @@ export function ReviewSession({
   today,
   ladder,
   deadlineMs,
+  short,
   onExit,
 }: {
   items: ReviewItem[];
@@ -26,6 +31,8 @@ export function ReviewSession({
   ladder: number[];
   /** Hidden Moments: session length in ms. */
   deadlineMs?: number;
+  /** Started from "5-minute session": recorded as its own short session. */
+  short?: boolean;
   onExit: () => void;
 }) {
   const { t } = useI18n();
@@ -37,7 +44,6 @@ export function ReviewSession({
   const [busy, setBusy] = useState(false);
   const [mistakeCat, setMistakeCat] = useState<MistakeCategory>("grammar");
   const [mistakeSaved, setMistakeSaved] = useState(false);
-  const [logged, setLogged] = useState(false);
   const startedAt = useRef(Date.now());
   const [now, setNow] = useState(Date.now());
 
@@ -52,6 +58,19 @@ export function ReviewSession({
   const finished = index >= items.length || (timeUp && !revealed);
   const current = finished ? undefined : items[index];
   const lang = current ? languages.find((l) => l.id === current.card.languageId) : undefined;
+  const timer = useStudyTimer(
+    current
+      ? {
+          languageId: current.card.languageId,
+          method: methodForReview(current.card.itemType),
+          materialId: current.kind === "unit" ? current.item.materialId : undefined,
+          short,
+        }
+      : null,
+    today,
+    current?.kind === "unit" ? IDLE_AFTER_MS.recall : IDLE_AFTER_MS.flashcards,
+  );
+  const score = revealed && current?.kind === "unit" && answer.trim() && current.item.content ? scoreRecall(answer, current.item.content) : null;
 
   const grade = useCallback(
     async (g: ReviewGrade) => {
@@ -88,18 +107,8 @@ export function ReviewSession({
     return () => window.removeEventListener("keydown", onKey);
   }, [current, revealed, grade]);
 
-  async function logTime(minutes: number) {
-    const counts: Record<string, number> = {};
-    reviewed.forEach((r) => (counts[r.card.languageId] = (counts[r.card.languageId] ?? 0) + 1));
-    const split = allocateMinutes(minutes, counts);
-    for (const [languageId, m] of Object.entries(split)) {
-      if (m > 0) await logStudySession({ date: today, languageId, method: "vocabulary", durationMinutes: m, notes: `${L.review.title} · ${counts[languageId]}` });
-    }
-    setLogged(true);
-  }
-
   if (finished || !current) {
-    const minutes = Math.max(1, Math.round((Date.now() - startedAt.current) / 60_000));
+    const minutes = Math.round(timer.activeMs / 6_000) / 10;
     return (
       <Card className="mx-auto max-w-xl py-10 text-center">
         <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-success/10 text-success">
@@ -107,13 +116,13 @@ export function ReviewSession({
         </div>
         <h2 className="text-xl font-semibold">{timeUp ? L.review.timeUp : L.review.doneTitle}</h2>
         <p className="mt-1 text-sm text-muted">{fmt(L.review.doneBody, { n: reviewed.length })}</p>
+        {short && timeUp && <p className="mt-1 text-sm text-muted">{L.evidence.quickDone}</p>}
+        {minutes > 0 && (
+          <p className="mt-2 text-sm text-success" role="status">
+            {fmt(L.review.timedLogged, { n: minutes })}
+          </p>
+        )}
         <div className="mt-6 flex flex-wrap justify-center gap-2">
-          {reviewed.length > 0 && !logged && (
-            <Button variant="primary" onClick={() => logTime(minutes)}>
-              {fmt(L.review.logTime, { n: minutes })}
-            </Button>
-          )}
-          {logged && <p className="w-full text-sm text-success" role="status">{L.review.logged}</p>}
           <Button variant="secondary" onClick={onExit}>
             {L.review.backToReview}
           </Button>
@@ -157,6 +166,7 @@ export function ReviewSession({
         </Button>
       </div>
       <ProgressBar value={index} max={items.length} label={L.review.title} className="mb-4" />
+      <StudyTimerBar activeMs={timer.activeMs} status={timer.status} onPause={timer.pause} />
 
       <Card>
         <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">
@@ -201,7 +211,7 @@ export function ReviewSession({
               <Back item={current} />
               {current.kind === "unit" && (
                 <>
-                  <p className="mt-3 text-xs text-muted">{L.review.altOk}</p>
+                  {score && <RecallFeedback score={score} />}
                   {answer.trim() && (
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                       {mistakeSaved ? (
@@ -227,7 +237,8 @@ export function ReviewSession({
                 </>
               )}
             </div>
-            <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <p className="mt-5 text-xs font-medium">{L.evidence.selfRating}</p>
+            <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {REVIEW_GRADES.map((g, i) => (
                 <button
                   key={g}

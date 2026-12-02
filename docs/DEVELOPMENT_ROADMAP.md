@@ -27,7 +27,16 @@ Designed together because units link to chunks, vocabulary and review cards. Cov
 - Review session with keyboard shortcuts and **Hidden Moments** timed quick review
 - Daily plan tasks link to concrete material: due reviews first, then 2–3 new units, fewer when reviews pile up
 
-## Milestone 3: Materials, continued
+## Milestone 3: Evidence-based learning (in progress)
+
+See [EVIDENCE_BASED_LEARNING.md](./EVIDENCE_BASED_LEARNING.md) (direction set 2026-12-02).
+
+- ✅ Phase A: automatic study timer with active / idle detection
+- Phase B: auto-checked recall (done for 中翻英), tasks verified from evidence (done), typed answers for flashcards
+- Phase D: one-click start and 5-minute session (done), resume, missed-day recovery
+- Phase E: evidence dashboard and weekly report
+
+## Materials, continued
 
 - TXT/Markdown/JSON import for other material types; OCR notice → OCR for scanned PDFs
 - Validate the shared unit model with one Japanese material

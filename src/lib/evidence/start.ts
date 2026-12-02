@@ -1,0 +1,39 @@
+import type { DailyTask } from "@/types";
+import type { TaskHint } from "@/lib/review/hints";
+import type { TaskEvidence } from "./tasks";
+
+/**
+ * One-click start (spec §6.1): the first open task that has something concrete
+ * to practise. Due reviews come first, then the current course, then the rest
+ * of the plan in order.
+ */
+export function startHref(tasks: DailyTask[], evidence: Map<string, TaskEvidence>, hints: Map<string, TaskHint>): string | null {
+  const open = tasks
+    .filter((t) => {
+      const s = evidence.get(t.id)?.state;
+      return s === "planned" || s === "in_progress";
+    })
+    .sort((a, b) => a.order - b.order);
+  const hintOf = (t: DailyTask) => hints.get(`${t.languageId}:${t.method}`);
+  const reviews = open.find((t) => {
+    const h = hintOf(t);
+    return h?.kind === "cards" && (h.n ?? 0) > 0;
+  });
+  if (reviews) return withStart(hintOf(reviews)!.href, "due");
+  const course = open.find((t) => hintOf(t)?.kind === "course");
+  if (course) return hintOf(course)!.href;
+  const material = open.find((t) => hintOf(t)?.kind === "material");
+  if (material) return hintOf(material)!.href;
+  return null;
+}
+
+/** Five-minute session (spec §6.2): a quick timed review if there are cards, else one course sentence. */
+export function quickHref(hasCards: boolean, hints: Map<string, TaskHint>): string {
+  if (hasCards) return "/review/?start=quick";
+  const course = [...hints.values()].find((h) => h.kind === "course");
+  return course?.href ?? "/materials/";
+}
+
+function withStart(href: string, start: string): string {
+  return `${href}${href.includes("?") ? "&" : "?"}start=${start}`;
+}

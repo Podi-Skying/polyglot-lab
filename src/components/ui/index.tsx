@@ -112,7 +112,8 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "success" 
   );
 }
 
-export function formatMinutes(min: number, t: { hoursShort: string; minShort: string }): string {
+export function formatMinutes(raw: number, t: { hoursShort: string; minShort: string }): string {
+  const min = Math.round(raw);
   if (min < 60) return `${min} ${t.minShort}`;
   const h = Math.floor(min / 60);
   const m = min % 60;

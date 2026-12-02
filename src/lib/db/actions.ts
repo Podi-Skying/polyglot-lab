@@ -38,7 +38,7 @@ export async function regenerateDailyPlan(date: string, db: PolyglotDB = getDB()
   });
 }
 
-/** Mark a task done (records a study session) or undo it. */
+/** Self-report a task as done (records its planned minutes as a self-reported session) or undo it. */
 export async function setTaskStatus(
   task: DailyTask,
   status: DailyTask["status"],
@@ -54,6 +54,7 @@ export async function setTaskStatus(
         languageId: task.languageId,
         method: task.method,
         durationMinutes: task.plannedMinutes,
+        source: "task",
         taskId: task.id,
         completedAt: now,
       });
@@ -70,7 +71,7 @@ export async function logStudySession(
   input: { date: string; languageId: string; method: LearningMethod; durationMinutes: number; notes?: string },
   db: PolyglotDB = getDB(),
 ): Promise<StudySession> {
-  const session: StudySession = { id: newId(), completedAt: new Date().toISOString(), ...input };
+  const session: StudySession = { id: newId(), completedAt: new Date().toISOString(), source: "manual", ...input };
   await db.studySessions.add(session);
   return session;
 }
