@@ -154,7 +154,7 @@ function MaterialView() {
             {next && (
               <Link
                 href={`/materials/unit/?id=${next.id}`}
-                className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-white hover:opacity-90 dark:text-slate-900"
+                className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-on-primary hover:opacity-90"
               >
                 <Play className="size-4" aria-hidden />
                 {L.materials.startNext} ({next.title})

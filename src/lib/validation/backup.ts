@@ -1,6 +1,9 @@
 import { z } from "zod";
 import {
   ACTIVITY_TYPES,
+  BATTLE_STATUSES,
+  CARD_ACTIVITIES,
+  CARD_SKILLS,
   CHUNK_CATEGORIES,
   LEARNING_METHODS,
   MATERIAL_STATUSES,
@@ -202,6 +205,7 @@ export const vocabularySchema = z.object({
   source: text(300).optional(),
   materialId: id.optional(),
   learningUnitId: id.optional(),
+  themeIds: z.array(id).max(50).optional(),
   createdAt: timestamp,
   updatedAt: timestamp,
 });
@@ -245,6 +249,64 @@ export const realLifeUseSchema = z.object({
   createdAt: timestamp,
 });
 
+export const cardAttemptSchema = z.object({
+  id,
+  cardId: id,
+  languageId: id,
+  date: isoDate,
+  activityType: z.enum(CARD_ACTIVITIES),
+  skill: z.enum(CARD_SKILLS),
+  isCorrect: z.boolean(),
+  hintUsed: z.boolean(),
+  answerRevealed: z.boolean(),
+  questionId: id.optional(),
+  answer: text(2000).optional(),
+  responseDurationMs: z.number().min(0).max(86_400_000).optional(),
+  battleRunId: id.optional(),
+  attemptedAt: timestamp,
+});
+
+export const deckSchema = z.object({
+  id,
+  languageId: id,
+  name: text(100),
+  themeId: id,
+  cardIds: z.array(id).max(200),
+  createdAt: timestamp,
+  updatedAt: timestamp,
+});
+
+export const battleRunSchema = z.object({
+  id,
+  bossId: id,
+  deckId: id.optional(),
+  languageId: id,
+  date: isoDate,
+  status: z.enum(BATTLE_STATUSES),
+  questionIds: z.array(id).max(100),
+  cursor: z.number().int().min(0),
+  currentPhase: z.number().int().min(0).max(20),
+  currentBossHp: z.number().min(0).max(100_000),
+  maxHp: z.number().min(1).max(100_000),
+  startedAt: timestamp,
+  completedAt: timestamp.optional(),
+  earnedExp: z.number().int().min(0),
+});
+
+export const battleEventSchema = z.object({
+  id,
+  battleRunId: id,
+  languageId: id,
+  questionId: id,
+  cardId: id,
+  phase: z.number().int().min(0).max(20),
+  answer: text(2000),
+  answerCorrect: z.boolean(),
+  hintUsed: z.boolean(),
+  damageDealt: z.number().min(0).max(100_000),
+  createdAt: timestamp,
+});
+
 export const backupSchema = z.object({
   app: z.literal("polyglot-lab"),
   schemaVersion: z.number().int().min(1),
@@ -264,6 +326,11 @@ export const backupSchema = z.object({
     vocabulary: z.array(vocabularySchema).default([]),
     reviewCards: z.array(reviewCardSchema).default([]),
     reviewLogs: z.array(reviewLogSchema).default([]),
+    // Schema v3 (card game); absent from older backups.
+    cardAttempts: z.array(cardAttemptSchema).default([]),
+    decks: z.array(deckSchema).default([]),
+    battleRuns: z.array(battleRunSchema).default([]),
+    battleEvents: z.array(battleEventSchema).default([]),
   }),
 });
 
@@ -298,6 +365,10 @@ export function parseBackup(raw: string, currentSchemaVersion: number): ParseRes
     ...d.chunks,
     ...d.vocabulary,
     ...d.reviewCards,
+    ...d.cardAttempts,
+    ...d.decks,
+    ...d.battleRuns,
+    ...d.battleEvents,
   ];
   const orphan = withLanguage.find((r) => !langIds.has(r.languageId));
   if (orphan) return { ok: false, error: `unknown languageId "${orphan.languageId}"` };
@@ -309,6 +380,16 @@ export function parseBackup(raw: string, currentSchemaVersion: number): ParseRes
     const key = `${c.itemType}:${c.itemId}`;
     if (cardKeys.has(key)) return { ok: false, error: `duplicate review card for ${key}` };
     cardKeys.add(key);
+  }
+  const runIds = new Set(d.battleRuns.map((r) => r.id));
+  const orphanEvent = d.battleEvents.find((e) => !runIds.has(e.battleRunId));
+  if (orphanEvent) return { ok: false, error: `unknown battleRunId "${orphanEvent.battleRunId}"` };
+  for (const table of ["cardAttempts", "decks", "battleRuns", "battleEvents"] as const) {
+    const seen = new Set<string>();
+    for (const r of d[table]) {
+      if (seen.has(r.id)) return { ok: false, error: `duplicate id "${r.id}" in ${table}` };
+      seen.add(r.id);
+    }
   }
   return { ok: true, backup: result.data };
 }

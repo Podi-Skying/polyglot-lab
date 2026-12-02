@@ -321,7 +321,7 @@ function Recall({ unit, card, langCode, nextHref }: { unit: LearningUnit; card?:
         <p className="text-sm text-success" role="status">{L.grades[graded]} ✓</p>
         <Button size="sm" variant="ghost" onClick={() => { setGraded(null); setRevealed(false); setAnswer(""); }}>{L.review.again}</Button>
         {nextHref && (
-          <Link href={nextHref} className="ml-auto inline-flex h-11 items-center gap-1 rounded-xl bg-primary px-4 text-sm font-medium text-white transition-transform active:scale-[0.97] dark:text-slate-900">
+          <Link href={nextHref} className="ml-auto inline-flex h-11 items-center gap-1 rounded-xl bg-primary px-4 text-sm font-medium text-on-primary transition-transform active:scale-[0.97]">
             {L.unit.nextSentence}
             <ChevronRight className="size-4" aria-hidden />
           </Link>
@@ -428,7 +428,7 @@ function Assess({ unit, last }: { unit: LearningUnit; last?: Partial<Record<Asse
                 role="radio"
                 aria-checked={scores[d] === n}
                 onClick={() => { setScores({ ...scores, [d]: n }); setSaved(false); }}
-                className={`size-9 rounded-lg border text-sm tabular-nums ${scores[d] === n ? "border-primary bg-primary text-white dark:text-slate-900" : "border-border hover:bg-surface-muted"}`}
+                className={`size-9 rounded-lg border text-sm tabular-nums ${scores[d] === n ? "border-primary bg-primary text-on-primary" : "border-border hover:bg-surface-muted"}`}
               >
                 {n}
               </button>

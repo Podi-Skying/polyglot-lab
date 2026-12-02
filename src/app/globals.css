@@ -3,33 +3,23 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --primary: #2563eb;
-  --secondary: #d68a9e;
-  --bg: #f8fafc;
-  --surface: #ffffff;
-  --surface-muted: #f1f5f9;
-  --border: #e2e8f0;
-  --text: #1e293b;
-  --text-muted: #64748b;
-  --success: #16a34a;
-  --warning: #d97706;
-  --error: #dc2626;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --primary: #60a5fa;
-    --secondary: #e8a5b7;
-    --bg: #0f172a;
-    --surface: #1e293b;
-    --surface-muted: #273449;
-    --border: #334155;
-    --text: #e2e8f0;
-    --text-muted: #94a3b8;
-    --success: #4ade80;
-    --warning: #fbbf24;
-    --error: #f87171;
-  }
+  /* Palette from the design board: cave blue, rock, slate, ivory, dark gold, lake teal, lavender, coral. Always dark. */
+  color-scheme: dark;
+  --primary: #ebc98f;
+  --on-primary: #1a1408;
+  --secondary: #c6b3f0;
+  --bg: #0e1522;
+  --surface: #162231;
+  --surface-muted: #1c2a3a;
+  --border: #2c3b4c;
+  --text: #f4ebdd;
+  --text-muted: #a3acb6;
+  --success: #8dc5c6;
+  --warning: #ebc98f;
+  --error: #e39a9a;
+  --gold: #ebc98f;
+  --mist: #9cc3e0;
+  --lavender: #c6b3f0;
 }
 
 @theme inline {
@@ -44,6 +34,9 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-error: var(--error);
+  --color-on-primary: var(--on-primary);
+  --color-gold: var(--gold);
+  --color-mist: var(--mist);
   --font-sans: ui-sans-serif, system-ui, -apple-system, "PingFang TC", "Hiragino Sans", "Noto Sans TC",
     "Noto Sans JP", "Microsoft JhengHei", "Segoe UI", sans-serif;
 }
@@ -53,7 +46,11 @@ html {
 }
 
 body {
-  background: var(--bg);
+  background:
+    radial-gradient(120% 50% at 50% -10%, rgba(156, 195, 224, 0.1), transparent 60%),
+    radial-gradient(70% 40% at 0% 100%, rgba(141, 197, 198, 0.06), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
   color: var(--text);
   font-family: var(--font-sans);
 }
@@ -73,5 +70,55 @@ body {
   /* Keep press feedback as colour only, no movement. */
   [class*="active:scale"]:active {
     scale: none !important;
+  }
+}
+
+/* ---------- Realm: the card game's dark fantasy surface (original art, docs/CARD_BOSS_SYSTEM.md §13) ---------- */
+.realm {
+  /* Game screens share the palette; gold stays the one primary action. */
+  color: var(--text);
+  background:
+    radial-gradient(120% 60% at 50% -10%, rgba(156, 195, 224, 0.12), transparent 60%),
+    linear-gradient(180deg, rgba(22, 34, 49, 0.6) 0%, rgba(14, 21, 34, 0.2) 100%);
+}
+.realm h1,
+.realm h2 {
+  letter-spacing: -0.01em;
+}
+.realm-glow {
+  box-shadow: 0 0 0 1px rgba(217, 180, 95, 0.35), 0 0 24px -6px rgba(217, 180, 95, 0.45);
+}
+.realm-mist {
+  box-shadow: 0 0 0 1px rgba(156, 195, 224, 0.3), 0 0 22px -8px rgba(156, 195, 224, 0.5);
+}
+@keyframes realm-hit {
+  0% { transform: translateX(0); filter: brightness(1); }
+  20% { transform: translateX(-6px); filter: brightness(1.8); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  100% { transform: translateX(0); filter: brightness(1); }
+}
+.realm-hit {
+  animation: realm-hit 380ms ease-out;
+}
+@keyframes realm-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.realm-rise {
+  animation: realm-rise 260ms ease-out both;
+}
+@keyframes realm-drift {
+  from { transform: translateX(-4%); }
+  to { transform: translateX(4%); }
+}
+.realm-drift {
+  animation: realm-drift 18s ease-in-out infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) {
+  .realm-hit,
+  .realm-rise,
+  .realm-drift {
+    animation: none;
   }
 }

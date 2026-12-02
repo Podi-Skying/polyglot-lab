@@ -5,7 +5,7 @@ export const en: Dictionary = {
   appName: "Polyglot Lab",
   tagline: "Learn More. Speak Naturally. Think Globally.",
   loading: "Loading…",
-  nav: { today: "Today", learn: "Learn", progress: "Progress", materials: "Materials", review: "Review", library: "Library", languages: "Languages", stats: "Stats", settings: "Settings" },
+  nav: { adventure: "Adventure", world: "World", collection: "Collection", today: "Today", learn: "Learn", progress: "Progress", materials: "Materials", review: "Review", library: "Library", languages: "Languages", stats: "Stats", settings: "Settings" },
   learn: learnEn,
   methods: {
     chunks: "Chunks",

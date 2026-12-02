@@ -8,9 +8,12 @@ import { useAppData } from "@/components/layout/AppProvider";
 import { Card, Disclosure } from "@/components/ui";
 import { Menu } from "@/components/ui/Menu";
 import { TaskList } from "@/components/dashboard/TaskList";
-import { ReviewPrompt, StartCard } from "@/components/dashboard/StartCard";
 import { TodayProgress } from "@/components/dashboard/TodayProgress";
-import { PlayerCard, QuestStats } from "@/components/dashboard/PlayerCard";
+import { BossPanel, Hero, QuestCard, RecentCards, TodayTile, WorldMini, type Quest } from "@/components/dashboard/Adventure";
+import { hintText } from "@/components/dashboard/hintText";
+import { bossById, DISCOVERY_BATCH, REGIONS, themeById, TRAINING_ROUND } from "@/data/realms";
+import { masteryMap } from "@/lib/cards/mastery";
+import { regionState } from "@/lib/cards/region";
 import { playerProgress } from "@/lib/game/progress";
 import { fmt, useI18n } from "@/i18n";
 import { getDB } from "@/lib/db";
@@ -34,7 +37,7 @@ export default function DashboardPage() {
   const data = useLiveQuery(async () => {
     const db = getDB();
     // All history is needed for EXP and the streak; today's slices are filtered below.
-    const [tasks, allSessions, materials, units, cards, allLogs, allActivities] = await Promise.all([
+    const [tasks, allSessions, materials, units, cards, allLogs, allActivities, vocabulary, cardAttempts, battleRuns, decks, openMistakes] = await Promise.all([
       db.dailyTasks.where("date").equals(today).toArray(),
       db.studySessions.toArray(),
       db.materials.toArray(),
@@ -42,6 +45,11 @@ export default function DashboardPage() {
       db.reviewCards.toArray(),
       db.reviewLogs.toArray(),
       db.learningActivities.toArray(),
+      db.vocabulary.toArray(),
+      db.cardAttempts.toArray(),
+      db.battleRuns.toArray(),
+      db.decks.toArray(),
+      db.mistakes.filter((m) => !m.resolved).toArray(),
     ]);
     const isToday = (r: { date: string }) => r.date === today;
     return {
@@ -55,6 +63,16 @@ export default function DashboardPage() {
       sessions: allSessions.filter(isToday),
       reviewLogs: allLogs.filter(isToday),
       activities: allActivities.filter(isToday),
+      vocabulary,
+      cardAttempts,
+      battleRuns,
+      decks,
+      openMistakes,
+      mastery: masteryMap(
+        vocabulary.map((v) => v.id),
+        cardAttempts,
+        allLogs.filter((l) => l.itemType === "vocabulary"),
+      ),
     };
   }, [today]);
 
@@ -70,7 +88,7 @@ export default function DashboardPage() {
   const activeIds = new Set(activeLanguages.map((l) => l.id));
   const rest = isRestDay(today, settings) && data.tasks.length === 0;
   const hints = buildTaskHints(languages, data.materials, data.units, data.cards, today, settings.newUnitsPerDay);
-  const counts = countEvidence(data.reviewLogs, data.activities, today);
+  const counts = countEvidence(data.reviewLogs, data.activities, today, data.cardAttempts);
   const evidence = new Map(data.tasks.map((task) => [task.id, taskEvidence(task, data.sessions, counts)]));
   const planned = data.tasks.filter((x) => x.status !== "skipped");
   const next = nextStep(data.tasks, evidence, hints);
@@ -81,6 +99,8 @@ export default function DashboardPage() {
       sessions: data.allSessions,
       reviewLogs: data.allLogs,
       activities: data.allActivities,
+      cardAttempts: data.cardAttempts,
+      battleRuns: data.battleRuns,
     },
     activeLanguages.map((l) => l.id),
     today,
@@ -90,28 +110,51 @@ export default function DashboardPage() {
   const verified = planned.filter((x) => evidence.get(x.id)?.state === "verified").length;
   const goal = planned.reduce((sum, x) => sum + x.plannedMinutes, 0);
 
-  return (
-    <div className="mx-auto max-w-2xl">
-      <div className="mb-6 flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <p className="mb-3 text-xs text-muted">{dateLabel}</p>
-          {activeLanguages.length > 0 && <PlayerCard player={player} languages={activeLanguages} />}
-        </div>
-        <Menu
-          label={t.learn.today.pageMenu}
-          items={[
-            {
-              label: t.dashboard.regenerate,
-              onSelect: () => void regenerateDailyPlan(today),
-            },
-            {
-              label: t.dashboard.logExtra,
-              onSelect: () => router.push("/stats/?log=1"),
-            },
-          ]}
-        />
-      </div>
-      {activeLanguages.length === 0 ? (
+  // The region quest (cards and boss) and the daily plan feed one main quest (spec §12.3).
+  const region = REGIONS.find((r) => r.available && r.themeId && r.bossId)!;
+  const theme = themeById(region.themeId!)!;
+  const boss = bossById(region.bossId!)!;
+  const dueIds = new Set(data.cards.filter((c) => c.itemType === "vocabulary" && c.dueDate <= today).map((c) => c.itemId));
+  const rs = regionState(theme, boss, data, dueIds);
+  const Q = t.learn.quest;
+  const planNext = next && next.hint.kind !== "cards" ? { href: next.href, label: `${Q.otherQuest}：${hintText(next.hint, t)}` } : undefined;
+  const eyebrow: Quest["eyebrow"] = questState === "recover" ? "recover" : questState === "new" ? "welcome" : "main";
+  const regionName = `${region.name} · ${region.nameEn}`;
+  let quest: Quest | null = null;
+  if (due > 0)
+    quest = { eyebrow, title: fmt(Q.questRest, { n: due }), body: Q.questRestBody, href: "/review/?start=due", minutes: Math.max(2, Math.min(15, Math.ceil(due / 3))), secondary: planNext };
+  else if (rs.recommended === "training" && (rs.weak.length > 0 || rs.belowSkilled.length > 0))
+    quest = {
+      eyebrow,
+      regionName,
+      title: fmt(Q.questTrain, { theme: theme.name, n: Math.min(TRAINING_ROUND, (rs.weak.length || rs.belowSkilled.length)) }),
+      body: fmt(Q.questTrainBody, { boss: boss.nameZh }),
+      href: `/train/?theme=${theme.id}`,
+      minutes: 5,
+      secondary: planNext,
+    };
+  else if (rs.recommended === "discovery" && rs.undiscovered > 0)
+    quest = { eyebrow, regionName, title: fmt(Q.questDiscover, { theme: theme.name, n: Math.min(DISCOVERY_BATCH, rs.undiscovered) }), body: Q.questDiscoverBody, href: "/world/", minutes: 3, secondary: planNext };
+  else if (rs.gate.open && !rs.cleared)
+    quest = { eyebrow, regionName, title: fmt(Q.questGate, { boss: boss.nameZh }), body: Q.questGateBody, href: `/boss/?id=${boss.id}`, minutes: 8, secondary: planNext };
+  else if (next) quest = { eyebrow, title: hintText(next.hint, t), body: Q.mainBody, href: next.href, minutes: 5 };
+
+  const recent = [...data.vocabulary]
+    .sort((a, b) => (data.mastery.get(b.id)?.lastPractisedAt ?? b.createdAt).localeCompare(data.mastery.get(a.id)?.lastPractisedAt ?? a.createdAt))
+    .slice(0, 4);
+  const menu = (
+    <Menu
+      label={t.learn.today.pageMenu}
+      items={[
+        { label: t.dashboard.regenerate, onSelect: () => void regenerateDailyPlan(today) },
+        { label: t.dashboard.logExtra, onSelect: () => router.push("/stats/?log=1") },
+      ]}
+    />
+  );
+
+  if (activeLanguages.length === 0)
+    return (
+      <div className="mx-auto max-w-2xl">
         <EmptyState
           icon={<LanguagesIcon className="size-6" aria-hidden />}
           title={t.dashboard.noLanguagesTitle}
@@ -122,35 +165,46 @@ export default function DashboardPage() {
             </Link>
           }
         />
-      ) : rest ? (
-        <EmptyState icon={<Coffee className="size-6" aria-hidden />} title={t.dashboard.restDayTitle} body={t.dashboard.restDayBody} />
-      ) : (
-        <div className="space-y-5">
-          <StartCard
-            next={next}
-            quickHref={quickHref(hasCards, hints)}
-            allDone={planned.every((x) => ["verified", "self_reported"].includes(evidence.get(x.id)?.state ?? ""))}
-            streak={questState}
-          />
-          {due > 0 && next?.hint.kind !== "cards" && <ReviewPrompt due={due} />}
-          <QuestStats player={player} verified={verified} total={planned.length} />
-          {/* The full plan is still here, just not the first thing a procrastinator sees. */}
-          <Disclosure title={fmt(t.learn.quest.fullPlan, { n: goal })}>
-            <div className="space-y-4">
-              <TodayProgress goal={goal} sessions={data.sessions} verified={verified} total={planned.length} />
-              <TaskList tasks={data.tasks} languages={languages} hints={hints} evidence={evidence} />
-            </div>
-          </Disclosure>
-          <Disclosure title={t.learn.quest.howExp}>
-            <p className="text-sm text-muted">{t.learn.quest.howExpBody}</p>
-            <ul className="mt-3 space-y-1 text-sm">
-              {t.learn.quest.rules.map((r) => (
-                <li key={r}>· {r}</li>
-              ))}
-            </ul>
-          </Disclosure>
+      </div>
+    );
+
+  return (
+    <div className="mx-auto max-w-5xl">
+      <p className="sr-only">{dateLabel}</p>
+      <Hero player={player} languages={activeLanguages} menu={menu} />
+      {rest && (
+        <div className="mt-4">
+          <EmptyState icon={<Coffee className="size-6" aria-hidden />} title={t.dashboard.restDayTitle} body={t.dashboard.restDayBody} />
         </div>
       )}
+      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0 space-y-5">
+          <QuestCard quest={quest} quickHref={quickHref(hasCards, hints)} />
+          <RecentCards cards={recent} mastery={data.mastery} />
+          <TodayTile verified={verified} total={planned.length} due={due} />
+        </div>
+        <div className="min-w-0 space-y-5">
+          <WorldMini cleared={new Set(data.battleRuns.filter((r) => r.status === "victory").map((r) => r.bossId))} />
+          <BossPanel boss={boss} theme={theme} region={rs} />
+        </div>
+      </div>
+      <div className="mt-5 space-y-3">
+        {/* The full plan is still here, just not the first thing a procrastinator sees. */}
+        <Disclosure title={fmt(Q.fullPlan, { n: goal })}>
+          <div className="space-y-4">
+            <TodayProgress goal={goal} sessions={data.sessions} verified={verified} total={planned.length} />
+            <TaskList tasks={data.tasks} languages={languages} hints={hints} evidence={evidence} />
+          </div>
+        </Disclosure>
+        <Disclosure title={Q.howExp}>
+          <p className="text-sm text-muted">{Q.howExpBody}</p>
+          <ul className="mt-3 space-y-1 text-sm">
+            {Q.rules.map((r) => (
+              <li key={r}>· {r}</li>
+            ))}
+          </ul>
+        </Disclosure>
+      </div>
     </div>
   );
 }

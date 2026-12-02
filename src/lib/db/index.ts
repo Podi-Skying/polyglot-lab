@@ -1,7 +1,11 @@
 import Dexie, { type EntityTable } from "dexie";
 import type {
   AppSettings,
+  BattleEvent,
+  BattleRun,
+  CardAttempt,
   Chunk,
+  Deck,
   DailyTask,
   Language,
   LearningActivity,
@@ -19,7 +23,7 @@ import { todayKey } from "@/lib/dates";
 import { DEFAULT_REVIEW_INTERVALS } from "@/lib/scheduling/srs";
 
 /** Bump when the shape of stored data changes; add a Dexie .version() step too. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export class PolyglotDB extends Dexie {
   languages!: EntityTable<Language, "id">;
@@ -35,6 +39,10 @@ export class PolyglotDB extends Dexie {
   vocabulary!: EntityTable<Vocabulary, "id">;
   reviewCards!: EntityTable<ReviewCard, "id">;
   reviewLogs!: EntityTable<ReviewLog, "id">;
+  cardAttempts!: EntityTable<CardAttempt, "id">;
+  decks!: EntityTable<Deck, "id">;
+  battleRuns!: EntityTable<BattleRun, "id">;
+  battleEvents!: EntityTable<BattleEvent, "id">;
 
   constructor(name = "polyglot-lab") {
     super(name);
@@ -68,6 +76,14 @@ export class PolyglotDB extends Dexie {
             s.newUnitsPerDay ??= 2;
           });
       });
+
+    // v3: card game. Vocabulary rows are the cards; these hold evidence and battles.
+    this.version(3).stores({
+      cardAttempts: "id, cardId, languageId, date, skill, battleRunId",
+      decks: "id, languageId, themeId",
+      battleRuns: "id, bossId, languageId, status, date",
+      battleEvents: "id, battleRunId, languageId, cardId",
+    });
   }
 }
 
@@ -105,5 +121,9 @@ export function allTables(db: PolyglotDB = getDB()) {
     db.vocabulary,
     db.reviewCards,
     db.reviewLogs,
+    db.cardAttempts,
+    db.decks,
+    db.battleRuns,
+    db.battleEvents,
   ];
 }

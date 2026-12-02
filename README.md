@@ -13,6 +13,7 @@ Open it and you know what to study today, what to review, and which sentence com
 - **Materials library** with a built-in Dragon English 100 course frame: import your own copy's sentences (paste, text file, or PDF read in the browser) and practise them with 中翻英 active recall
 - **Spaced repetition** for chunks, words, sentences and mistakes (Again / Hard / Good / Easy), plus a timed Hidden Moments quick review
 - Chunks Library, Vocabulary Library and Mistake Bank
+- **Language RPG**: level and EXP from real practice, a world map, word cards that grow from 初遇 to 精通 through evidence, a card collection, and a three-phase theme boss (the Forgotten Guardian, emotions vocabulary)
 - JSON backup and restore
 - Works on phone, tablet and desktop; Traditional Chinese UI (English available)
 
@@ -33,6 +34,7 @@ npm run build      # static site in out/
 - [Data model](docs/DATA_MODEL.md)
 - [Evidence-based learning](docs/EVIDENCE_BASED_LEARNING.md)
 - [Interface principles](docs/INTERFACE.md)
+- [Gamification](docs/GAMIFICATION.md) and [card collection & boss battles](docs/CARD_BOSS_SYSTEM.md)
 - [Technical architecture](docs/TECHNICAL_ARCHITECTURE.md)
 - [Roadmap](docs/DEVELOPMENT_ROADMAP.md)
 

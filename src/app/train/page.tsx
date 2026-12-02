@@ -1,0 +1,303 @@
+"use client";
+
+import { Suspense, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Check, Lightbulb, Volume2 } from "lucide-react";
+import { fmt, useI18n } from "@/i18n";
+import type { MasteryStage } from "@/types";
+import { TRAINING_ROUND } from "@/data/realms";
+import { checkAnswer, fillBlank } from "@/lib/cards/answer";
+import { pickTrainingCards, trainingQuestion, type TrainingQuestion } from "@/lib/cards/training";
+import { atLeast, isClean } from "@/lib/cards/mastery";
+import { recordCardAttempt } from "@/lib/db/cards";
+import { useStudyTimer } from "@/hooks/useStudyTimer";
+import { IDLE_AFTER_MS } from "@/lib/evidence/timer";
+import { StudyTimerBar } from "@/components/learning/StudyTimerBar";
+import { RealmFrame, StageLabel, realmGhost, realmPrimary, realmSecondary } from "@/components/game/ui";
+import { useGameData } from "@/components/game/useGameData";
+import { useSpeech } from "@/hooks/useSpeech";
+
+export default function TrainPage() {
+  return (
+    <Suspense>
+      <Training />
+    </Suspense>
+  );
+}
+
+type Feedback = { verdict: "correct" | "assisted" | "typo" | "wrong" | "revealed"; word: string };
+
+function Training() {
+  const { t } = useI18n();
+  const G = t.learn.game;
+  const params = useSearchParams();
+  const themeId = params.get("theme");
+  const cardParam = params.get("card");
+  const { data, today, dueIds } = useGameData();
+  const { canSpeak, speak } = useSpeech();
+
+  // The round is fixed when it starts, so live updates don't reshuffle the questions mid-way.
+  const [round, setRound] = useState<{ questions: TrainingQuestion[]; startStages: Map<string, MasteryStage> } | null>(null);
+  const [roundKey, setRoundKey] = useState(0);
+  const built = useRef(-1);
+  const [index, setIndex] = useState(0);
+  const [answer, setAnswer] = useState("");
+  const [hint, setHint] = useState(false);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [score, setScore] = useState(0);
+  const startedAt = useRef(Date.now());
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!data || built.current === roundKey) return;
+    built.current = roundKey;
+    const pool = cardParam
+      ? data.vocabulary.filter((v) => v.id === cardParam)
+      : themeId
+        ? data.vocabulary.filter((v) => v.themeIds?.includes(themeId))
+        : data.vocabulary;
+    const cards = pickTrainingCards(pool, data.mastery, cardParam ? 1 : TRAINING_ROUND, dueIds);
+    const distractorPool = themeId ? pool : data.vocabulary;
+    const questions = cards.map((c) => {
+      const m = data.mastery.get(c.id);
+      const lastClean = data.cardAttempts.filter((a) => a.cardId === c.id && a.skill === "recall" && isClean(a)).at(-1);
+      return trainingQuestion(c, m, distractorPool.length >= 4 ? distractorPool : data.vocabulary, {
+        canSpeak,
+        delayed: !!lastClean && lastClean.date < today,
+      });
+    });
+    setRound({ questions, startStages: new Map(cards.map((c) => [c.id, data.mastery.get(c.id)?.stage ?? "encountered"])) });
+    setIndex(0);
+    setScore(0);
+    setFeedback(null);
+    setAnswer("");
+    setHint(false);
+    startedAt.current = Date.now();
+  }, [data, roundKey, cardParam, themeId, dueIds, canSpeak, today]);
+
+  const q = round?.questions[index];
+  const card = q && data?.vocabulary.find((v) => v.id === q.cardId);
+  const timer = useStudyTimer(card ? { languageId: card.languageId, method: "vocabulary" } : null, today, IDLE_AFTER_MS.flashcards);
+
+  useEffect(() => {
+    if (q?.kind === "type" && !feedback) inputRef.current?.focus();
+    if (q?.skill === "listening" && !feedback) speak(q.word ?? "");
+  }, [q, feedback, speak]);
+
+  if (!data || !round) return <RealmFrame backdrop={false}>{t.loading}</RealmFrame>;
+
+  if (round.questions.length === 0)
+    return (
+      <RealmFrame>
+        <h1 className="text-2xl font-semibold">{G.trainingTitle}</h1>
+        <p className="mt-3 text-sm text-muted">{G.nothingToTrain}</p>
+        <Link href="/world/" className={`${realmPrimary} mt-5`}>
+          {G.goWorld}
+        </Link>
+      </RealmFrame>
+    );
+
+  const done = index >= round.questions.length;
+
+  const submit = async (value: string, revealed = false) => {
+    if (!q || !card || feedback) return;
+    const verdict = revealed ? "wrong" : q.kind === "choose" ? (value === q.cardId ? "correct" : "wrong") : checkAnswer(value, q.accepted);
+    const isCorrect = verdict === "correct";
+    await recordCardAttempt({
+      cardId: q.cardId,
+      languageId: card.languageId,
+      date: today,
+      activityType: q.activity,
+      skill: q.skill,
+      isCorrect,
+      hintUsed: hint,
+      answerRevealed: revealed,
+      questionId: q.id,
+      answer: q.kind === "choose" ? (data.vocabulary.find((v) => v.id === value)?.translation ?? value) : value,
+      responseDurationMs: Date.now() - startedAt.current,
+    });
+    if (isCorrect && !hint) setScore((s) => s + 1);
+    setFeedback({ verdict: revealed ? "revealed" : isCorrect ? (hint ? "assisted" : "correct") : verdict === "typo" ? "typo" : "wrong", word: card.word });
+    if (q.kind === "type") speak(card.word);
+  };
+
+  const next = () => {
+    setIndex((i) => i + 1);
+    setFeedback(null);
+    setAnswer("");
+    setHint(false);
+    startedAt.current = Date.now();
+  };
+
+  if (done) {
+    const ups = [...round.startStages].flatMap(([id, before]) => {
+      const now = data.mastery.get(id)?.stage ?? "encountered";
+      const v = data.vocabulary.find((x) => x.id === id);
+      return v && now !== before && atLeast(now, before) ? [{ word: v.word, stage: now }] : [];
+    });
+    return (
+      <RealmFrame>
+        <div className="realm-rise mx-auto max-w-lg text-center">
+          <h1 className="text-2xl font-semibold">{G.roundDone}</h1>
+          <p className="mt-2 text-muted">{fmt(G.roundSummary, { c: score, n: round.questions.length })}</p>
+          {ups.length > 0 && (
+            <ul className="mt-5 space-y-2">
+              {ups.map((u) => (
+                <li key={u.word} className="realm-glow rounded-xl bg-black/30 px-4 py-3 text-sm">
+                  {fmt(G.stageUp, { word: u.word, stage: G.stages[u.stage] })}
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
+            <button type="button" className={realmPrimary} onClick={() => setRoundKey((k) => k + 1)}>
+              {G.trainAgain}
+            </button>
+            <Link href="/world/" className={realmSecondary}>
+              {G.backWorld}
+            </Link>
+          </div>
+        </div>
+      </RealmFrame>
+    );
+  }
+
+  if (!q || !card) return null;
+  const stage = data.mastery.get(card.id)?.stage ?? "encountered";
+  const title =
+    q.skill === "listening" ? G.listenChoose : q.skill === "recognition" ? G.chooseMeaning : q.skill === "application" ? G.fillSentence : G.typeWord;
+
+  return (
+    <RealmFrame backdrop={false}>
+      <div className="mx-auto max-w-lg">
+        <div className="mb-4 flex items-center justify-between gap-3 text-sm text-muted">
+          <span>{G.trainingTitle}</span>
+          <span className="tabular-nums">{fmt(G.trainingOf, { i: index + 1, n: round.questions.length })}</span>
+        </div>
+        <div className="mb-5 h-1 overflow-hidden rounded-full bg-white/10">
+          <div className="h-full bg-[var(--primary)] transition-[width] duration-300" style={{ width: `${(index / round.questions.length) * 100}%` }} />
+        </div>
+        <StudyTimerBar activeMs={timer.activeMs} status={timer.status} onPause={timer.pause} />
+
+        <section key={q.id} className="realm-rise mt-3 rounded-3xl border border-white/10 bg-black/30 p-5 sm:p-6">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm text-muted">{title}</p>
+            <StageLabel stage={stage} />
+          </div>
+
+          {q.skill === "listening" ? (
+            <button type="button" onClick={() => speak(q.word ?? "")} className={`${realmSecondary} mt-4 h-16 w-full text-lg`}>
+              <Volume2 className="size-6" aria-hidden />
+              {G.speak}
+            </button>
+          ) : q.word ? (
+            <p className="mt-3 flex items-center gap-2 text-3xl font-semibold">
+              {q.word}
+              {canSpeak && (
+                <button type="button" onClick={() => speak(q.word ?? "")} aria-label={G.speak} className="rounded-full p-1.5 text-[var(--primary)] hover:bg-white/5">
+                  <Volume2 className="size-5" aria-hidden />
+                </button>
+              )}
+            </p>
+          ) : null}
+          {q.meaning && (
+            <p className="mt-3 text-2xl font-semibold">
+              {q.meaning} {q.partOfSpeech && <span className="text-base font-normal text-muted">{q.partOfSpeech}</span>}
+            </p>
+          )}
+          {q.sentence && (
+            <>
+              <p className="mt-3 text-xl leading-relaxed">{feedback ? fillBlank(q.sentence, card.word) : q.sentence}</p>
+              {q.sentenceTranslation && <p className="mt-1 text-sm text-muted">{q.sentenceTranslation}</p>}
+            </>
+          )}
+
+          {q.kind === "choose" ? (
+            <div className="mt-5 grid gap-2">
+              {q.options?.map((o) => {
+                const isAnswer = o.cardId === q.cardId;
+                const state = feedback ? (isAnswer ? "border-[var(--success)] bg-[var(--success)]/10" : "opacity-50") : "hover:border-[var(--primary)]/60";
+                return (
+                  <button
+                    key={o.cardId}
+                    type="button"
+                    disabled={!!feedback}
+                    onClick={() => void submit(o.cardId)}
+                    className={`min-h-12 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-left transition-transform duration-100 active:scale-[0.98] ${state}`}
+                  >
+                    {o.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <form
+              className="mt-5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void submit(answer);
+              }}
+            >
+              <label className="sr-only" htmlFor="train-answer">
+                {G.yourAnswer}
+              </label>
+              <input
+                id="train-answer"
+                ref={inputRef}
+                value={answer}
+                onChange={(e) => setAnswer(e.target.value)}
+                disabled={!!feedback}
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder={hint ? fmt(G.hintShown, { c: card.word[0] }) : G.yourAnswer}
+                className="h-14 w-full rounded-xl border border-white/15 bg-black/30 px-4 text-xl text-text placeholder:text-muted focus:border-[var(--primary)] focus:outline-none"
+              />
+              {!feedback && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="submit" disabled={!answer.trim()} className={`${realmPrimary} flex-1`}>
+                    <Check className="size-5" aria-hidden />
+                    {G.check}
+                  </button>
+                  {!hint && (
+                    <button type="button" onClick={() => setHint(true)} className={realmGhost}>
+                      <Lightbulb className="size-4" aria-hidden />
+                      {G.hint}
+                    </button>
+                  )}
+                  <button type="button" onClick={() => void submit("", true)} className={realmGhost}>
+                    {G.reveal}
+                  </button>
+                </div>
+              )}
+            </form>
+          )}
+
+          {feedback && (
+            <div className="realm-rise mt-5" aria-live="polite">
+              <p
+                className={`rounded-xl px-4 py-3 text-sm font-medium ${
+                  feedback.verdict === "correct" ? "bg-[var(--success)]/15 text-[var(--success)]" : feedback.verdict === "assisted" ? "bg-white/5 text-text" : "bg-[var(--error)]/10 text-text"
+                }`}
+              >
+                {feedback.verdict === "correct"
+                  ? G.correct
+                  : feedback.verdict === "assisted"
+                    ? G.correctAssisted
+                    : feedback.verdict === "typo"
+                      ? fmt(G.typo, { w: feedback.word })
+                      : feedback.verdict === "revealed"
+                        ? fmt(G.revealed, { w: feedback.word })
+                        : fmt(G.wrong, { w: `${feedback.word}（${card.translation}）` })}
+              </p>
+              <button type="button" onClick={next} className={`${realmPrimary} mt-3 w-full`} autoFocus>
+                {index + 1 >= round.questions.length ? G.finish : G.next}
+              </button>
+            </div>
+          )}
+        </section>
+      </div>
+    </RealmFrame>
+  );
+}

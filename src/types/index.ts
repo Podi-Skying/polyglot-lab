@@ -267,6 +267,8 @@ export interface Vocabulary {
   source?: string;
   materialId?: string;
   learningUnitId?: string;
+  /** Vocabulary themes this card belongs to (card game: docs/CARD_BOSS_SYSTEM.md). */
+  themeIds?: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -350,5 +352,85 @@ export interface RealLifeUse {
   description: string;
   durationMinutes?: number;
   confidence?: 1 | 2 | 3 | 4 | 5;
+  createdAt: string;
+}
+
+/* ---------------------- Card collection & boss battles ---------------------- */
+/* A vocabulary row is the card. Mastery is derived from CardAttempt evidence,  */
+/* never stored, so it can't drift from what actually happened.                 */
+
+export const CARD_SKILLS = ["recognition", "recall", "listening", "application"] as const;
+export type CardSkill = (typeof CARD_SKILLS)[number];
+
+export const CARD_ACTIVITIES = ["recognition", "recall", "listening", "spelling", "sentence_application", "delayed_review", "boss_battle"] as const;
+export type CardActivity = (typeof CARD_ACTIVITIES)[number];
+
+export const MASTERY_STAGES = ["encountered", "learned", "trained", "skilled", "mastered"] as const;
+export type MasteryStage = (typeof MASTERY_STAGES)[number];
+
+/** One answer about one card: the only thing mastery and card EXP are computed from. */
+export interface CardAttempt {
+  id: string;
+  /** Vocabulary id. */
+  cardId: string;
+  languageId: string;
+  date: string; // YYYY-MM-DD
+  activityType: CardActivity;
+  /** Which ability this answer is evidence for. */
+  skill: CardSkill;
+  isCorrect: boolean;
+  hintUsed: boolean;
+  answerRevealed: boolean;
+  /** Identifies the exact question, so one sentence can't be the only proof twice. */
+  questionId?: string;
+  answer?: string;
+  responseDurationMs?: number;
+  battleRunId?: string;
+  attemptedAt: string;
+}
+
+export interface Deck {
+  id: string;
+  languageId: string;
+  name: string;
+  themeId: string;
+  cardIds: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const BATTLE_STATUSES = ["in_progress", "victory", "defeat", "abandoned"] as const;
+export type BattleStatus = (typeof BATTLE_STATUSES)[number];
+
+export interface BattleRun {
+  id: string;
+  bossId: string;
+  deckId?: string;
+  languageId: string;
+  date: string; // YYYY-MM-DD
+  status: BattleStatus;
+  /** Question ids in play order, fixed at the start. */
+  questionIds: string[];
+  /** Index of the next question. */
+  cursor: number;
+  currentPhase: number;
+  currentBossHp: number;
+  maxHp: number;
+  startedAt: string;
+  completedAt?: string;
+  earnedExp: number;
+}
+
+export interface BattleEvent {
+  id: string;
+  battleRunId: string;
+  languageId: string;
+  questionId: string;
+  cardId: string;
+  phase: number;
+  answer: string;
+  answerCorrect: boolean;
+  hintUsed: boolean;
+  damageDealt: number;
   createdAt: string;
 }

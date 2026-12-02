@@ -137,6 +137,10 @@ export async function deleteLanguage(id: string, db: PolyglotDB = getDB()): Prom
       db.vocabulary,
       db.reviewCards,
       db.reviewLogs,
+      db.cardAttempts,
+      db.decks,
+      db.battleRuns,
+      db.battleEvents,
     ]) {
       await table.where("languageId").equals(id).delete();
     }

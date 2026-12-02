@@ -1,4 +1,4 @@
-import type { LearningActivity, ReviewLog, StudySession } from "@/types";
+import type { BattleRun, CardAttempt, LearningActivity, ReviewLog, StudySession } from "@/types";
 import { addDays } from "@/lib/dates";
 
 /**
@@ -23,6 +23,22 @@ export const EXP_RULES = {
   perActiveMinute: 1,
 } as const;
 
+/** Card game EXP (docs/CARD_BOSS_SYSTEM.md §10). Battle rewards live in the boss config. */
+export const CARD_EXP = {
+  /** First clean answer ever about a card. */
+  firstLearned: 5,
+  /** Clean recall (no hint, no peeking). */
+  recall: 3,
+  /** Clean recall on a later day than a previous one. */
+  delayedRecall: 5,
+  /** Clean answer in a sentence or situation. */
+  application: 5,
+  /** Clean recognition or listening answer. */
+  recognition: 1,
+  /** Right only after a hint or the answer was shown. */
+  assisted: 1,
+} as const;
+
 export interface ExpBreakdown {
   total: number;
   answers: number;
@@ -31,9 +47,13 @@ export interface ExpBreakdown {
   autoCorrect: number;
   apply: number;
   minutes: number;
+  cards: number;
+  battles: number;
 }
 
 const empty = (): ExpBreakdown => ({
+  cards: 0,
+  battles: 0,
   total: 0,
   answers: 0,
   remembered: 0,
@@ -55,6 +75,8 @@ export interface ExpInput {
   sessions: StudySession[];
   reviewLogs: ReviewLog[];
   activities: LearningActivity[];
+  cardAttempts?: CardAttempt[];
+  battleRuns?: BattleRun[];
 }
 
 export interface ExpFilter {
@@ -63,7 +85,40 @@ export interface ExpFilter {
 }
 
 /** EXP earned, optionally only for one language and/or one day. */
-export function computeExp({ sessions, reviewLogs, activities }: ExpInput, filter: ExpFilter = {}): ExpBreakdown {
+/**
+ * EXP for each card attempt, in order. One award per card, skill and day, so
+ * answering the same card again and again in one sitting can't farm EXP.
+ */
+export function cardAttemptExp(attempts: CardAttempt[]): Map<string, number> {
+  const out = new Map<string, number>();
+  const awarded = new Set<string>();
+  const learned = new Set<string>();
+  const recallDay = new Map<string, string>();
+  for (const a of [...attempts].sort((x, y) => x.attemptedAt.localeCompare(y.attemptedAt))) {
+    const key = `${a.cardId}|${a.skill}|${a.date}`;
+    if (!a.isCorrect || awarded.has(key)) continue;
+    awarded.add(key);
+    const clean = !a.hintUsed && !a.answerRevealed;
+    let exp = 0;
+    if (!clean) exp = CARD_EXP.assisted;
+    else {
+      if (!learned.has(a.cardId)) {
+        learned.add(a.cardId);
+        exp += CARD_EXP.firstLearned;
+      }
+      if (a.skill === "recall") {
+        const prev = recallDay.get(a.cardId);
+        exp += prev && prev < a.date ? CARD_EXP.delayedRecall : CARD_EXP.recall;
+        recallDay.set(a.cardId, a.date);
+      } else if (a.skill === "application") exp += CARD_EXP.application;
+      else exp += CARD_EXP.recognition;
+    }
+    out.set(a.id, exp);
+  }
+  return out;
+}
+
+export function computeExp({ sessions, reviewLogs, activities, cardAttempts = [], battleRuns = [] }: ExpInput, filter: ExpFilter = {}): ExpBreakdown {
   const keep = (r: { languageId: string; date: string }) =>
     (!filter.languageId || r.languageId === filter.languageId) && (!filter.date || r.date === filter.date);
   const b = empty();
@@ -82,7 +137,10 @@ export function computeExp({ sessions, reviewLogs, activities }: ExpInput, filte
     if (!keep(s)) continue;
     b.minutes += activeMinutes(s) * EXP_RULES.perActiveMinute;
   }
-  b.total = b.answers + b.remembered + b.delayed + b.autoCorrect + b.apply + b.minutes;
+  const perAttempt = cardAttemptExp(cardAttempts);
+  for (const a of cardAttempts) if (keep(a)) b.cards += perAttempt.get(a.id) ?? 0;
+  for (const r of battleRuns) if (keep(r) && (r.status === "victory" || r.status === "defeat")) b.battles += r.earnedExp;
+  b.total = b.answers + b.remembered + b.delayed + b.autoCorrect + b.apply + b.minutes + b.cards + b.battles;
   return b;
 }
 
@@ -125,11 +183,12 @@ export function rankFor(level: number): Rank {
 }
 
 /** Days with real practice: a timed session, an answer, or an application sentence. */
-export function activeDays({ sessions, reviewLogs, activities }: ExpInput): Set<string> {
+export function activeDays({ sessions, reviewLogs, activities, cardAttempts = [] }: ExpInput): Set<string> {
   const days = new Set<string>();
   for (const s of sessions) if (s.source === "timer" && (s.activeSeconds ?? s.durationMinutes * 60) >= 60) days.add(s.date);
   for (const l of reviewLogs) days.add(l.date);
   for (const a of activities) if ((a.activityType === "apply" && a.text?.trim()) || a.activityType === "retrieve") days.add(a.date);
+  for (const a of cardAttempts) days.add(a.date);
   return days;
 }
 
@@ -201,6 +260,19 @@ export function playerProgress(input: ExpInput, languageIds: string[], today: st
       return { languageId, exp: e, level: levelFor(e) };
     }),
     streak: streakFor(activeDays(input), today),
-    delayedTotal: input.reviewLogs.filter(isDelayedSuccess).length,
+    delayedTotal: input.reviewLogs.filter(isDelayedSuccess).length + delayedCardRecalls(input.cardAttempts ?? []),
   };
+}
+
+/** Clean card recalls made on a later day than an earlier clean recall of the same card. */
+export function delayedCardRecalls(attempts: CardAttempt[]): number {
+  const first = new Map<string, string>();
+  let n = 0;
+  for (const a of [...attempts].sort((x, y) => x.attemptedAt.localeCompare(y.attemptedAt))) {
+    if (a.skill !== "recall" || !a.isCorrect || a.hintUsed || a.answerRevealed) continue;
+    const prev = first.get(a.cardId);
+    if (prev && prev < a.date) n++;
+    if (!prev) first.set(a.cardId, a.date);
+  }
+  return n;
 }

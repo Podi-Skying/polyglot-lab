@@ -1,4 +1,4 @@
-import type { DailyTask, LearningActivity, LearningMethod, ReviewItemType, ReviewLog, StudySession } from "@/types";
+import type { CardAttempt, DailyTask, LearningActivity, LearningMethod, ReviewItemType, ReviewLog, StudySession } from "@/types";
 
 /**
  * Task status from practice evidence (spec §2.1, §5.1) instead of a bare
@@ -63,7 +63,12 @@ export function methodForReview(itemType: ReviewItemType): LearningMethod {
 export const evidenceKey = (languageId: string, method: LearningMethod) => `${languageId}:${method}`;
 
 /** Count today's answers per language and method. Unit recalls are counted once, via their review log. */
-export function countEvidence(reviewLogs: ReviewLog[], activities: LearningActivity[], date: string): Map<string, EvidenceCount> {
+export function countEvidence(
+  reviewLogs: ReviewLog[],
+  activities: LearningActivity[],
+  date: string,
+  cardAttempts: CardAttempt[] = [],
+): Map<string, EvidenceCount> {
   const out = new Map<string, EvidenceCount>();
   const get = (key: string) => {
     const c = out.get(key) ?? { attempts: 0, correct: 0, autoChecked: 0, autoCorrect: 0 };
@@ -88,6 +93,13 @@ export function countEvidence(reviewLogs: ReviewLog[], activities: LearningActiv
       c.autoChecked++;
       if (a.autoVerdict === "correct") c.autoCorrect++;
     }
+  }
+  // Word-card training and boss answers are vocabulary practice.
+  for (const a of cardAttempts) {
+    if (a.date !== date) continue;
+    const c = get(evidenceKey(a.languageId, "vocabulary"));
+    c.attempts++;
+    if (a.isCorrect && !a.answerRevealed) c.correct++;
   }
   return out;
 }

@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, BookOpen, CalendarCheck, Settings } from "lucide-react";
+import { BarChart3, BookOpen, CalendarCheck, Compass, Settings } from "lucide-react";
 import { useI18n } from "@/i18n";
 import { BASE_PATH } from "@/lib/basePath";
 
-// Three places, named for what you do there. Review opens from Today; the library sits
+// Four places, named for what you do there. Review opens from Today; the library sits
 // under Learn next to materials; languages and settings share the gear (spec: fewer choices).
 const NAV = [
   { href: "/", key: "today", icon: CalendarCheck, match: ["/", "/review/"] },
+  { href: "/world/", key: "adventure", icon: Compass, match: ["/world/", "/collection/", "/train/", "/boss/", "/battle/"] },
   { href: "/materials/", key: "learn", icon: BookOpen, match: ["/materials/", "/library/"] },
   { href: "/stats/", key: "progress", icon: BarChart3, match: ["/stats/"] },
 ] as const;
@@ -27,7 +28,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh md:flex">
       {/* Sidebar: tablet & desktop */}
-      <aside className="hidden shrink-0 border-r border-border bg-surface md:sticky md:top-0 md:flex md:h-dvh md:w-20 md:flex-col lg:w-60">
+      <aside className="hidden shrink-0 border-r border-border md:sticky md:top-0 md:flex md:h-dvh md:w-20 md:flex-col lg:w-60 md:bg-black/25 md:backdrop-blur">
         <div className="flex h-16 items-center gap-2 px-4 lg:px-6">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={`${BASE_PATH}/icon.svg`} alt="" width={32} height={32} className="rounded-lg" />
@@ -44,7 +45,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 title={t.nav[key]}
                 className={`flex items-center justify-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors active:scale-[0.98] lg:justify-start ${
                   key === "settings" ? "mt-auto mb-4" : ""
-                } ${active ? "bg-primary/10 text-primary" : "text-muted hover:bg-surface-muted hover:text-text"}`}
+                } ${active ? "bg-primary/10 text-primary ring-1 ring-primary/40" : "text-muted hover:bg-surface-muted hover:text-text"}`}
               >
                 <Icon className="size-5 shrink-0" aria-hidden />
                 <span className="sr-only lg:not-sr-only">{t.nav[key]}</span>
@@ -78,7 +79,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Bottom navigation: mobile */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
       >
         {NAV.map(({ href, key, icon: Icon, match }) => {
           const active = isActive(pathname, match);

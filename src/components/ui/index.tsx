@@ -30,7 +30,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
 const variants: Record<ButtonVariant, string> = {
-  primary: "bg-primary text-white hover:opacity-90 dark:text-slate-900",
+  primary: "bg-primary text-on-primary hover:opacity-90",
   secondary: "border border-border bg-surface text-text hover:bg-surface-muted",
   ghost: "text-muted hover:bg-surface-muted hover:text-text",
   danger: "border border-error/40 text-error hover:bg-error/10",

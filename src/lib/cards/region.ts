@@ -1,0 +1,59 @@
+import type { BattleRun, Deck, Mistake, Vocabulary } from "@/types";
+import type { BossDef, ThemeDef } from "@/data/realms";
+import { themeCardId } from "@/data/realms";
+import { atLeast, type CardMastery } from "./mastery";
+import { gateStatus, type GateStatus } from "./battle";
+
+export type RegionNode = "discovery" | "training" | "rest" | "gate";
+
+export interface RegionState {
+  cards: Vocabulary[];
+  undiscovered: number;
+  /** Below trained, or answered wrong last time. */
+  weak: Vocabulary[];
+  belowSkilled: Vocabulary[];
+  due: number;
+  mistakes: number;
+  gate: GateStatus;
+  cleared: boolean;
+  recommended: RegionNode;
+}
+
+/**
+ * Where a region stands and the one node worth doing next (spec §12.3):
+ * due reviews and battle mistakes, then the boss if it's ready, then weak
+ * cards, then new cards, then polishing cards towards skilled.
+ */
+export function regionState(
+  theme: ThemeDef,
+  boss: BossDef,
+  data: { vocabulary: Vocabulary[]; mastery: Map<string, CardMastery>; decks: Deck[]; battleRuns: BattleRun[]; openMistakes: Mistake[] },
+  dueIds: Set<string>,
+): RegionState {
+  const cards = data.vocabulary.filter((v) => v.themeIds?.includes(theme.id));
+  const ids = new Set(cards.map((c) => c.id));
+  const undiscovered = theme.words.filter((w) => !ids.has(themeCardId(theme.id, w.key))).length;
+  const stageOf = (id: string) => data.mastery.get(id)?.stage ?? "encountered";
+  const weak = cards.filter((c) => !atLeast(stageOf(c.id), "trained") || data.mastery.get(c.id)?.shaky);
+  const belowSkilled = cards.filter((c) => !atLeast(stageOf(c.id), "skilled"));
+  const due = cards.filter((c) => dueIds.has(c.id)).length;
+  const mistakes = data.openMistakes.filter((m) => m.context === "boss").length;
+  const deck = data.decks.find((d) => d.themeId === theme.id);
+  const gate = gateStatus(boss, cards, data.mastery, deck?.cardIds.length ?? Math.min(cards.length, boss.recommendedDeckSize));
+  const cleared = data.battleRuns.some((r) => r.bossId === boss.id && r.status === "victory");
+  const recommended: RegionNode =
+    cards.length === 0
+      ? "discovery"
+      : due > 0 || mistakes > 0
+        ? "rest"
+        : gate.open && !cleared
+          ? "gate"
+          : weak.length > 0
+            ? "training"
+            : undiscovered > 0
+              ? "discovery"
+              : belowSkilled.length > 0
+                ? "training"
+                : "gate";
+  return { cards, undiscovered, weak, belowSkilled, due, mistakes, gate, cleared, recommended };
+}

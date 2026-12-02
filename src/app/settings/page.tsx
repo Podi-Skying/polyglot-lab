@@ -103,7 +103,7 @@ export default function SettingsPage() {
                       aria-pressed={on}
                       onClick={() => toggleRestDay(d)}
                       className={`size-11 rounded-full border text-sm font-medium transition-colors ${
-                        on ? "border-primary bg-primary text-white dark:text-slate-900" : "border-border bg-surface hover:bg-surface-muted"
+                        on ? "border-primary bg-primary text-on-primary" : "border-border bg-surface hover:bg-surface-muted"
                       }`}
                     >
                       {t.weekdays[d]}

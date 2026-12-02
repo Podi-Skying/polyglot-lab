@@ -4,8 +4,8 @@
   "description": "免費、本機優先的個人多語言學習平台",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#F8FAFC",
-  "theme_color": "#2563EB",
+  "background_color": "#0E1522",
+  "theme_color": "#0E1522",
   "lang": "zh-Hant",
   "icons": [
     {

@@ -5,6 +5,7 @@ export async function exportBackup(db: PolyglotDB = getDB()): Promise<Backup> {
   const [
     settings, languages, dailyTasks, studySessions, mistakes, realLifeUses,
     materials, learningUnits, learningActivities, chunks, vocabulary, reviewCards, reviewLogs,
+    cardAttempts, decks, battleRuns, battleEvents,
   ] = await Promise.all([
     db.settings.toArray(),
     db.languages.toArray(),
@@ -19,6 +20,10 @@ export async function exportBackup(db: PolyglotDB = getDB()): Promise<Backup> {
     db.vocabulary.toArray(),
     db.reviewCards.toArray(),
     db.reviewLogs.toArray(),
+    db.cardAttempts.toArray(),
+    db.decks.toArray(),
+    db.battleRuns.toArray(),
+    db.battleEvents.toArray(),
   ]);
   return {
     app: "polyglot-lab",
@@ -27,6 +32,7 @@ export async function exportBackup(db: PolyglotDB = getDB()): Promise<Backup> {
     data: {
       settings, languages, dailyTasks, studySessions, mistakes, realLifeUses,
       materials, learningUnits, learningActivities, chunks, vocabulary, reviewCards, reviewLogs,
+      cardAttempts, decks, battleRuns, battleEvents,
     },
   } as Backup;
 }
@@ -50,6 +56,10 @@ export async function restoreBackup(backup: Backup, db: PolyglotDB = getDB()): P
     await db.vocabulary.bulkPut(d.vocabulary);
     await db.reviewCards.bulkPut(d.reviewCards);
     await db.reviewLogs.bulkPut(d.reviewLogs);
+    await db.cardAttempts.bulkPut(d.cardAttempts);
+    await db.decks.bulkPut(d.decks);
+    await db.battleRuns.bulkPut(d.battleRuns);
+    await db.battleEvents.bulkPut(d.battleEvents);
   });
 }
 

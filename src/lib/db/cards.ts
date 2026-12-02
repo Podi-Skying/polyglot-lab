@@ -1,0 +1,217 @@
+import { getDB, type PolyglotDB } from "./index";
+import { ensureCard, saveMistake } from "./learning";
+import type { BattleEvent, BattleRun, CardAttempt, Deck, Vocabulary } from "@/types";
+import { newId } from "@/lib/id";
+import { bossById, DISCOVERY_BATCH, themeById, themeCardId, type BossDef } from "@/data/realms";
+import { advanceRun, buildBattleQuestions, damageFor, judge, skillForQuestion } from "@/lib/cards/battle";
+import { fillBlank } from "@/lib/cards/answer";
+
+const nowIso = () => new Date().toISOString();
+
+/* -------------------------------- discovery -------------------------------- */
+
+/**
+ * Reveal the next few cards of a theme into the collection. Ids are derived
+ * from the theme and word, so running it twice never duplicates a card, and a
+ * word the learner already saved by hand gets the theme tag instead of a copy.
+ */
+export async function discoverCards(themeId: string, languageId: string, today: string, n = DISCOVERY_BATCH, db: PolyglotDB = getDB()): Promise<string[]> {
+  const theme = themeById(themeId);
+  if (!theme) return [];
+  const added: string[] = [];
+  await db.transaction("rw", db.vocabulary, db.reviewCards, async () => {
+    const existing = await db.vocabulary.where("languageId").equals(languageId).toArray();
+    const byWord = new Map(existing.map((v) => [v.word.trim().toLowerCase(), v]));
+    for (const w of theme.words) {
+      if (added.length >= n) break;
+      const id = themeCardId(themeId, w.key);
+      if (existing.some((v) => v.id === id)) continue;
+      const same = byWord.get(w.word.toLowerCase());
+      if (same) {
+        if (!same.themeIds?.includes(themeId)) await db.vocabulary.update(same.id, { themeIds: [...(same.themeIds ?? []), themeId] });
+        continue;
+      }
+      const now = nowIso();
+      const card: Vocabulary = {
+        id,
+        languageId,
+        word: w.word,
+        translation: w.meaning,
+        partOfSpeech: w.partOfSpeech,
+        exampleSentence: w.example,
+        exampleTranslation: w.exampleTranslation,
+        category: "everyday",
+        source: "Polyglot Lab",
+        themeIds: [themeId],
+        createdAt: now,
+        updatedAt: now,
+      };
+      await db.vocabulary.add(card);
+      await ensureCard("vocabulary", id, languageId, today, db);
+      added.push(id);
+    }
+  });
+  return added;
+}
+
+/** Cards of a theme in the collection, including hand-saved words tagged with it. */
+export async function themeCards(themeId: string, db: PolyglotDB = getDB()): Promise<Vocabulary[]> {
+  const all = await db.vocabulary.toArray();
+  return all.filter((v) => v.themeIds?.includes(themeId));
+}
+
+/* --------------------------------- evidence -------------------------------- */
+
+/** Bring a card's review forward to today (a wrong answer means it needs practice soon). */
+async function dueToday(cardId: string, languageId: string, today: string, db: PolyglotDB) {
+  const card = await ensureCard("vocabulary", cardId, languageId, today, db);
+  if (card.dueDate > today) await db.reviewCards.update(card.id, { dueDate: today });
+}
+
+export async function recordCardAttempt(input: Omit<CardAttempt, "id" | "attemptedAt">, db: PolyglotDB = getDB()): Promise<CardAttempt> {
+  const attempt: CardAttempt = { ...input, id: newId(), attemptedAt: nowIso() };
+  await db.transaction("rw", db.cardAttempts, db.reviewCards, async () => {
+    await db.cardAttempts.add(attempt);
+    if (!attempt.isCorrect) await dueToday(attempt.cardId, attempt.languageId, attempt.date, db);
+  });
+  return attempt;
+}
+
+/* ----------------------------------- decks ---------------------------------- */
+
+export async function saveDeck(input: Omit<Deck, "id" | "createdAt" | "updatedAt"> & { id?: string }, db: PolyglotDB = getDB()): Promise<string> {
+  const id = input.id ?? newId();
+  const prev = input.id ? await db.decks.get(input.id) : undefined;
+  const now = nowIso();
+  await db.decks.put({ ...input, id, createdAt: prev?.createdAt ?? now, updatedAt: now });
+  return id;
+}
+
+/* ---------------------------------- battles --------------------------------- */
+
+export async function startBattle(boss: BossDef, deck: Deck, today: string, db: PolyglotDB = getDB()): Promise<string> {
+  const run: BattleRun = {
+    id: newId(),
+    bossId: boss.id,
+    deckId: deck.id,
+    languageId: deck.languageId,
+    date: today,
+    status: "in_progress",
+    questionIds: buildBattleQuestions(boss, deck.cardIds),
+    cursor: 0,
+    currentPhase: 0,
+    currentBossHp: boss.maxHp,
+    maxHp: boss.maxHp,
+    startedAt: nowIso(),
+    earnedExp: 0,
+  };
+  await db.transaction("rw", db.battleRuns, async () => {
+    // Only one battle at a time: leave any unfinished one behind.
+    await db.battleRuns.where("status").equals("in_progress").modify({ status: "abandoned", completedAt: run.startedAt });
+    await db.battleRuns.add(run);
+  });
+  return run.id;
+}
+
+export interface BattleAnswerResult {
+  correct: boolean;
+  typo: boolean;
+  damage: number;
+  run: BattleRun;
+}
+
+/**
+ * Answer the current question. `cursor` guards against a double submit: an
+ * answer for a question that is no longer current is ignored, so one result
+ * can never be scored twice.
+ */
+export async function answerBattle(
+  runId: string,
+  cursor: number,
+  answer: string,
+  hintUsed: boolean,
+  today: string,
+  db: PolyglotDB = getDB(),
+): Promise<BattleAnswerResult | null> {
+  return db.transaction("rw", [db.battleRuns, db.battleEvents, db.cardAttempts, db.reviewCards, db.mistakes, db.reviewLogs], async () => {
+    const run = await db.battleRuns.get(runId);
+    if (!run || run.status !== "in_progress" || run.cursor !== cursor) return null;
+    const boss = bossById(run.bossId);
+    const theme = boss && themeById(boss.themeId);
+    const q = boss?.questions.find((x) => x.id === run.questionIds[cursor]);
+    if (!boss || !theme || !q) return null;
+
+    const verdict = judge(theme, q, answer);
+    const correct = verdict === "correct";
+    const damage = damageFor(boss, q, correct, hintUsed);
+    const cardId = themeCardId(boss.themeId, q.answer);
+    const phase = boss.phases.findIndex((p) => p.type === q.type);
+    const event: BattleEvent = {
+      id: newId(),
+      battleRunId: run.id,
+      languageId: run.languageId,
+      questionId: q.id,
+      cardId,
+      phase,
+      answer,
+      answerCorrect: correct,
+      hintUsed,
+      damageDealt: damage,
+      createdAt: nowIso(),
+    };
+    await db.battleEvents.add(event);
+    await db.cardAttempts.add({
+      id: newId(),
+      cardId,
+      languageId: run.languageId,
+      date: today,
+      activityType: "boss_battle",
+      skill: skillForQuestion(q.type),
+      isCorrect: correct,
+      hintUsed,
+      answerRevealed: false,
+      questionId: q.id,
+      answer,
+      battleRunId: run.id,
+      attemptedAt: event.createdAt,
+    });
+
+    let next = advanceRun(run, boss, damage);
+    if (next.status !== "in_progress") next = await finishBattle(next, boss, today, db);
+    await db.battleRuns.put(next);
+    return { correct, typo: verdict === "typo", damage, run: next };
+  });
+}
+
+/** Rewards and the way back to learning: wrong answers become mistakes and their cards come due today. */
+async function finishBattle(run: BattleRun, boss: BossDef, today: string, db: PolyglotDB): Promise<BattleRun> {
+  const earlierWins = await db.battleRuns.where("bossId").equals(boss.id).filter((r) => r.status === "victory" && r.id !== run.id).count();
+  const exp = boss.rewardConfig.clearExp + (run.status === "victory" && earlierWins === 0 ? boss.rewardConfig.firstClearExp : 0);
+  const theme = themeById(boss.themeId);
+  const events = await db.battleEvents.where("battleRunId").equals(run.id).toArray();
+  const missed = new Map<string, BattleEvent>();
+  for (const e of events) if (!e.answerCorrect && !missed.has(e.cardId)) missed.set(e.cardId, e);
+  for (const e of missed.values()) {
+    const q = boss.questions.find((x) => x.id === e.questionId);
+    const word = theme?.words.find((w) => themeCardId(boss.themeId, w.key) === e.cardId);
+    if (!q || !word) continue;
+    await saveMistake(
+      {
+        languageId: run.languageId,
+        context: "boss",
+        original: fillBlank(q.prompt, e.answer.trim() ? (q.type === "context_selection" ? (theme?.words.find((w) => w.key === e.answer)?.word ?? e.answer) : e.answer) : "…"),
+        correction: fillBlank(q.prompt, word.word),
+        explanation: `${word.word}：${word.meaning}`,
+        category: "vocabulary",
+      },
+      today,
+      db,
+    );
+    await dueToday(e.cardId, run.languageId, today, db);
+  }
+  return { ...run, earnedExp: exp, completedAt: nowIso() };
+}
+
+export async function abandonBattle(runId: string, db: PolyglotDB = getDB()) {
+  await db.battleRuns.update(runId, { status: "abandoned", completedAt: nowIso() });
+}

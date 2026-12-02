@@ -4,16 +4,21 @@ Agreed with Kai on 2026-12-02 after "too many features, users won't use them". T
 
 ## Navigation
 
-Three places plus a gear, named for what you do there:
+Four places plus a gear, named for what you do there (冒險 added 2026-12-02 for the card game):
 
 | Place | Routes | Holds |
 | --- | --- | --- |
 | 今天 Today | `/`, `/review/` | The next action, today's progress, today's tasks. Review opens from here. |
+| 冒險 Adventure | `/world/`, `/collection/`, `/train/`, `/boss/`, `/battle/` | World map, card collection, card training, Boss Gate and battles. |
 | 學習 Learn | `/materials/`, `/library/` | Materials and units; chunks, words and Mistake Bank (switch at the top). |
 | 進度 Progress | `/stats/` | Weekly charts and the study log (incl. logging extra study). |
 | ⚙ Gear | `/settings/`, `/languages/` | Settings and languages (switch at the top). |
 
-Phone: three tabs at the bottom, gear top-right.
+Phone: four tabs at the bottom, gear top-right.
+
+## Look
+
+Dark fantasy palette from Kai's design board (2026-12-02), used everywhere: cave blue `#0E1522`, rock `#1C2A3A`, slate `#3B4A59`, ivory `#F4EBDD`, dark gold `#EBC98F` (the one primary button per screen), lake teal `#8DC5C6`, lavender `#C6B3F0`, coral `#E39A9A`. Art is original inline SVG (`src/components/game/Art.tsx`): the cat explorer, the stone gate, the cave backdrop and the Forgotten Guardian. The guardian deliberately avoids a white horned mask, so it isn't mistaken for an existing game's character. No currencies are shown: numbers on screen must mean something. Gold frames and glow are reserved for the main quest card and mastered cards; other panels use thin borders. Text over art always sits on a dark wash.
 
 ## Rules
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
 import { CheckCircle2, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
@@ -32,6 +32,11 @@ export default function LibraryPage() {
   const L = t.learn;
   const { languages, today } = useAppData();
   const [tab, setTab] = useState<Tab>("chunks");
+  // Deep link from a battle result: /library/?tab=mistakes
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search).get("tab");
+    if (p === "chunks" || p === "vocabulary" || p === "mistakes") setTab(p);
+  }, []);
   const [query, setQuery] = useState("");
   const [lang, setLang] = useState("all");
   const [category, setCategory] = useState("all");

@@ -165,8 +165,8 @@ describe("backup", () => {
       completedAt: "2026-12-02T01:03:10.000Z",
     });
     const backup = await exportBackup(db);
-    expect(backup.schemaVersion).toBe(2);
-    const parsed = parseBackup(JSON.stringify(backup), 2);
+    expect(backup.schemaVersion).toBe(3);
+    const parsed = parseBackup(JSON.stringify(backup), 3);
     expect(parsed.ok).toBe(true);
     if (parsed.ok) {
       expect(parsed.backup.data.learningUnits).toHaveLength(100);
@@ -185,7 +185,7 @@ describe("backup", () => {
       exportedAt: "2026-11-30T00:00:00.000Z",
       data: { settings: [s], languages: defaultLanguages("2026-11-01T00:00:00.000Z", "2026-11-01"), dailyTasks: [], studySessions: [] },
     };
-    const parsed = parseBackup(JSON.stringify(v1), 2);
+    const parsed = parseBackup(JSON.stringify(v1), 3);
     expect(parsed.ok).toBe(true);
     if (parsed.ok) {
       expect(parsed.backup.data.settings[0].reviewIntervals).toEqual([0, 1, 3, 7, 14, 30]);
@@ -197,19 +197,19 @@ describe("backup", () => {
     const m = await dragonCourse();
     const backup = await exportBackup(db);
     const broken = { ...backup, data: { ...backup.data, materials: [] } };
-    expect(parseBackup(JSON.stringify(broken), 2).ok).toBe(false);
+    expect(parseBackup(JSON.stringify(broken), 3).ok).toBe(false);
     void m;
     await saveChunk({ languageId: "lang-en", expression: "a", translation: "b", category: "other", examples: [] }, TODAY, db);
     const b2 = await exportBackup(db);
     const dup = { ...b2, data: { ...b2.data, reviewCards: [...b2.data.reviewCards, { ...b2.data.reviewCards[0], id: "other" }] } };
-    expect(parseBackup(JSON.stringify(dup), 2).ok).toBe(false);
+    expect(parseBackup(JSON.stringify(dup), 3).ok).toBe(false);
   });
 
   it("rejects non-http material URLs", async () => {
     const m = await dragonCourse();
     const backup = await exportBackup(db);
     const evil = { ...backup, data: { ...backup.data, materials: [{ ...backup.data.materials[0], id: m.id, sourceUrl: "javascript:alert(1)" }] } };
-    expect(parseBackup(JSON.stringify(evil), 2).ok).toBe(false);
+    expect(parseBackup(JSON.stringify(evil), 3).ok).toBe(false);
   });
 });
 
