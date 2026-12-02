@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { Download, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { useAppData } from "@/components/layout/AppProvider";
-import { Button, Card, Notice, PageHeader, inputClass } from "@/components/ui";
+import { Button, Card, Field, Notice, PageHeader, inputClass } from "@/components/ui";
 import { fmt, useI18n } from "@/i18n";
 import { ensureSeeded, SCHEMA_VERSION } from "@/lib/db";
 import { ensureDailyPlan, regenerateDailyPlan, requestReplan, updateSettings } from "@/lib/db/actions";
@@ -111,6 +111,8 @@ export default function SettingsPage() {
               </div>
             </fieldset>
 
+            <ReviewSettings />
+
             <label className="flex items-center justify-between gap-3 text-sm font-medium">
               {t.settings.showStreak}
               <input
@@ -142,7 +144,8 @@ export default function SettingsPage() {
           <h2 id="data" className="mb-1 text-lg font-semibold">
             {t.settings.data}
           </h2>
-          <p className="mb-4 text-sm text-muted">{t.settings.dataHint}</p>
+          <p className="mb-2 text-sm text-muted">{t.settings.dataHint}</p>
+          <p className="mb-4 text-xs text-muted">{t.learn.materials.copyright}</p>
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" onClick={onExport}>
               <Download className="size-4" aria-hidden />
@@ -198,5 +201,59 @@ export default function SettingsPage() {
         </Card>
       </div>
     </>
+  );
+}
+
+function ReviewSettings() {
+  const { t } = useI18n();
+  const S = t.learn.settingsExtra;
+  const { settings } = useAppData();
+  const [text, setText] = useState(settings.reviewIntervals.join(", "));
+  const [error, setError] = useState(false);
+
+  async function saveIntervals() {
+    const values = text.split(/[,，\s]+/).filter(Boolean).map(Number);
+    const ok =
+      values.length > 0 &&
+      values.length <= 20 &&
+      values.every((v, i) => Number.isInteger(v) && v >= 0 && v <= 3650 && (i === 0 || v > values[i - 1]));
+    setError(!ok);
+    if (ok) await updateSettings({ reviewIntervals: values });
+  }
+
+  return (
+    <fieldset className="space-y-4 border-t border-border pt-4">
+      <legend className="sr-only">{S.review}</legend>
+      <Field label={S.intervals} htmlFor="intervals" hint={error ? S.intervalsInvalid : S.intervalsHint}>
+        <input
+          id="intervals"
+          inputMode="numeric"
+          className={`${inputClass} tabular-nums`}
+          aria-invalid={error}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={saveIntervals}
+        />
+      </Field>
+      <div className="flex items-center justify-between gap-3">
+        <label htmlFor="new-units" className="text-sm font-medium">
+          {S.newUnits}
+          <span className="block text-xs font-normal text-muted">{S.newUnitsHint}</span>
+        </label>
+        <input
+          id="new-units"
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={20}
+          className={`${inputClass} w-20 text-right tabular-nums`}
+          value={settings.newUnitsPerDay}
+          onChange={(e) => {
+            const v = e.target.valueAsNumber;
+            if (Number.isInteger(v) && v >= 0 && v <= 20) updateSettings({ newUnitsPerDay: v });
+          }}
+        />
+      </div>
+    </fieldset>
   );
 }

@@ -1,10 +1,12 @@
 import type { Dictionary } from "./zh-Hant";
+import { learnEn } from "./learn.en";
 
 export const en: Dictionary = {
   appName: "Polyglot Lab",
   tagline: "Learn More. Speak Naturally. Think Globally.",
   loading: "Loading…",
-  nav: { today: "Today", languages: "Languages", stats: "Stats", settings: "Settings" },
+  nav: { today: "Today", materials: "Materials", review: "Review", library: "Library", languages: "Languages", stats: "Stats", settings: "Settings" },
+  learn: learnEn,
   methods: {
     chunks: "Chunks",
     listening: "100LS Listening",
@@ -130,13 +132,12 @@ export const en: Dictionary = {
     resetDone: "Erased. Default English and Japanese profiles were recreated.",
     roadmap: "Coming next",
     roadmapItems: [
-      "Chunks and vocabulary libraries",
-      "Flashcards with spaced repetition",
-      "Mistake Bank",
-      "100LS listening and SSS reading trackers",
+      "Direct PDF import and more built-in courses",
+      "100LS listening workflow and SSS words-read tracking",
       "Speaking recordings and writing practice",
-      "Real-Life Application Tracker",
       "Weekly assessments, monthly reports, 90-day programme",
+      "Real-Life Application Tracker",
+      "Full offline use",
     ],
     privacy: "No account, no personal data collection, no paid APIs.",
     saved: "Saved",

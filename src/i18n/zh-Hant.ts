@@ -1,9 +1,11 @@
+import { learnZh } from "./learn.zh-Hant";
 /** Interface strings only. Learning content never lives here. */
 export const zhHant = {
   appName: "Polyglot Lab",
   tagline: "Learn More. Speak Naturally. Think Globally.",
   loading: "載入中…",
-  nav: { today: "今日", languages: "我的語言", stats: "統計", settings: "設定" },
+  nav: { today: "今日", materials: "教材", review: "複習", library: "句庫", languages: "我的語言", stats: "統計", settings: "設定" },
+  learn: learnZh,
   methods: {
     chunks: "Chunks 句塊",
     listening: "100LS 聽力跟讀",
@@ -129,13 +131,12 @@ export const zhHant = {
     resetDone: "已清除，並重新建立預設的英文與日文設定。",
     roadmap: "接下來的功能",
     roadmapItems: [
-      "Chunks 句塊庫與單字庫",
-      "閃卡與間隔重複複習",
-      "錯誤資料庫（Mistake Bank）",
-      "100LS 聽力跟讀與 SSS 多讀追蹤",
+      "PDF 直接匯入與更多內建課程",
+      "100LS 聽力跟讀流程與 SSS 閱讀字數追蹤",
       "口說錄音與寫作練習",
-      "真實生活應用追蹤（Real-Life Application Tracker）",
       "每週評量、月報與 90 天計畫",
+      "真實生活應用追蹤（Real-Life Application Tracker）",
+      "完整離線使用",
     ],
     privacy: "不需要帳號、不收集個人資料、不依賴付費 API。",
     saved: "已儲存",

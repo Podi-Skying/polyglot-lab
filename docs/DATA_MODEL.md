@@ -1,6 +1,6 @@
 # Data Model
 
-Source of truth: [`src/types/index.ts`](../src/types/index.ts). Storage: IndexedDB via Dexie ([`src/lib/db/index.ts`](../src/lib/db/index.ts)), database name `polyglot-lab`, schema version 1.
+Source of truth: [`src/types/index.ts`](../src/types/index.ts). Storage: IndexedDB via Dexie ([`src/lib/db/index.ts`](../src/lib/db/index.ts)), database name `polyglot-lab`, schema version 2.
 
 | Table | Entity | Purpose | UI |
 | --- | --- | --- | --- |
@@ -8,7 +8,14 @@ Source of truth: [`src/types/index.ts`](../src/types/index.ts). Storage: Indexed
 | `languages` | `Language` | One learning profile per language: priority %, levels, goal, active/paused, start date, colour, per-method weights | Milestone 1 |
 | `dailyTasks` | `DailyTask` | The auto-generated plan for a date: language × method × planned minutes, status `pending`/`done`/`skipped` | Milestone 1 |
 | `studySessions` | `StudySession` | Actual study time. Completing a task writes one; extra study can be logged by hand | Milestone 1 |
-| `mistakes` | `Mistake` | **Mistake Bank**: original vs correction, category, review schedule | Reserved (Phase 2) |
+| `materials` | `Material` | Books, courses, channels, articles, personal sets. Type, status, favourite, optional `courseKey` for built-in course frames | Milestone 2 |
+| `learningUnits` | `LearningUnit` | One practisable piece of a material (e.g. one of 100 sentences): `prompt` (recall cue), `content` (reference answer), notes. Status is derived | Milestone 2 |
+| `learningActivities` | `LearningActivity` | What was done with a unit: understand, retrieve (with typed answer + grade), apply, assess (0–5 self-assessment) … | Milestone 2 |
+| `chunks` | `Chunk` | Chunks Library: expression, translation, category, examples, optional source unit | Milestone 2 |
+| `vocabulary` | `Vocabulary` | Vocabulary Library with Multiple Track Attack mnemonic field | Milestone 2 |
+| `mistakes` | `Mistake` | **Mistake Bank**: original vs correction, category, linked material/unit; resolved items leave the review queue | Milestone 2 |
+| `reviewCards` | `ReviewCard` | One spaced-repetition card per chunk / word / unit / mistake (unique `[itemType+itemId]`) | Milestone 2 |
+| `reviewLogs` | `ReviewLog` | Every grade given, with previous and next interval | Milestone 2 |
 | `realLifeUses` | `RealLifeUse` | **Real-Life Application Tracker**: real use of a language (work, friends…), optional confidence 1–5 | Reserved (Phase 5) |
 
 ## Differences from the PRD sketch (§10)
@@ -30,15 +37,29 @@ The default weights reproduce PRD §4.1 exactly: English 84 min (Chunks 20 · 10
 
 The plan is created the first time a day is opened. When settings change, today's plan is rebuilt: completed tasks are kept, and each language's remaining minutes are spread over the methods not yet done.
 
+## Spaced repetition
+
+[`src/lib/scheduling/srs.ts`](../src/lib/scheduling/srs.ts). Cards climb a ladder of intervals (`settings.reviewIntervals`, default 0 / 1 / 3 / 7 / 14 / 30 days; past the end, intervals double up to 365). Again → step 0 (a lapse once the card has been reviewed), Hard → stay, Good → +1, Easy → +2.
+
+A unit's status is derived, never set by hand ([`src/lib/scheduling/units.ts`](../src/lib/scheduling/units.ts)): `new` → `learning` (some activity) → `practising` (step ≥ 1) → `reviewing` (step ≥ 3) → `mastered` only when the card reached step 5 without a failed last review **and** the learner has applied the sentence (an Apply activity or an application self-score ≥ 4).
+
+## Material in the daily plan
+
+For each material in progress: due unit reviews first, then 2–3 new units (`settings.newUnitsPerDay`), reduced to 1 when 10+ cards are due and to 0 when 20+ are due. Dashboard tasks link to the concrete material, unit range or review queue.
+
 ## Backup format
 
 ```json
-{ "app": "polyglot-lab", "schemaVersion": 1, "exportedAt": "…",
-  "data": { "settings": [], "languages": [], "dailyTasks": [], "studySessions": [], "mistakes": [], "realLifeUses": [] } }
+{ "app": "polyglot-lab", "schemaVersion": 2, "exportedAt": "…",
+  "data": { "settings": [], "languages": [], "dailyTasks": [], "studySessions": [], "mistakes": [], "realLifeUses": [],
+            "materials": [], "learningUnits": [], "learningActivities": [], "chunks": [], "vocabulary": [],
+            "reviewCards": [], "reviewLogs": [] } }
 ```
 
-Imports are validated with Zod ([`src/lib/validation/backup.ts`](../src/lib/validation/backup.ts)): field types and lengths, valid dates, known methods, no records pointing at unknown languages, and no backups from a newer schema. A valid import replaces all data in one transaction.
+Imports are validated with Zod ([`src/lib/validation/backup.ts`](../src/lib/validation/backup.ts)): field types and lengths, valid dates, known methods, no records pointing at unknown languages, no units pointing at unknown materials, at most one review card per item, http(s)-only source links, and no backups from a newer schema. Version 1 backups still import (new tables default to empty). Backups include imported book text, so they should not be shared publicly. A valid import replaces all data in one transaction.
 
 ## Migrations
+
+v1 → v2 adds the learning tables and fills `reviewIntervals` / `newUnitsPerDay` on existing settings.
 
 Bump `SCHEMA_VERSION`, add `this.version(n).stores({...}).upgrade(tx => …)` in `PolyglotDB`, and teach `parseBackup` to upgrade older backups.

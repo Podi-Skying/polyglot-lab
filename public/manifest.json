@@ -2,10 +2,18 @@
   "name": "Polyglot Lab",
   "short_name": "Polyglot Lab",
   "description": "免費、本機優先的個人多語言學習平台",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#F8FAFC",
   "theme_color": "#2563EB",
   "lang": "zh-Hant",
-  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "scope": "./"
 }

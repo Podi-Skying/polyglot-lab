@@ -98,16 +98,17 @@ export function LanguageDot({ color, className = "" }: { color: string; classNam
   return <span aria-hidden className={`inline-block size-2.5 shrink-0 rounded-full ${className}`} style={{ background: color }} />;
 }
 
-export function Notice({ tone = "info", children }: { tone?: "info" | "success" | "error"; children: React.ReactNode }) {
+export function Notice({ tone = "info", children }: { tone?: "info" | "success" | "warning" | "error"; children: React.ReactNode }) {
   const tones = {
     info: "border-primary/30 bg-primary/5 text-text",
     success: "border-success/30 bg-success/10 text-text",
+    warning: "border-warning/40 bg-warning/10 text-text",
     error: "border-error/30 bg-error/10 text-error",
   };
   return (
-    <p role={tone === "error" ? "alert" : "status"} className={`rounded-xl border px-3 py-2 text-sm ${tones[tone]}`}>
+    <div role={tone === "error" ? "alert" : "status"} className={`rounded-xl border px-3 py-2 text-sm ${tones[tone]}`}>
       {children}
-    </p>
+    </div>
   );
 }
 
@@ -116,4 +117,87 @@ export function formatMinutes(min: number, t: { hoursShort: string; minShort: st
   const h = Math.floor(min / 60);
   const m = min % 60;
   return m ? `${h} ${t.hoursShort} ${m} ${t.minShort}` : `${h} ${t.hoursShort}`;
+}
+
+export const textareaClass =
+  "min-h-24 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-muted focus:border-primary focus:outline-none";
+
+export function Badge({ children, tone = "muted", className = "" }: { children: React.ReactNode; tone?: "muted" | "primary" | "success" | "warning" | "error"; className?: string }) {
+  const tones = {
+    muted: "bg-surface-muted text-muted",
+    primary: "bg-primary/10 text-primary",
+    success: "bg-success/10 text-success",
+    warning: "bg-warning/10 text-warning",
+    error: "bg-error/10 text-error",
+  };
+  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${tones[tone]} ${className}`}>{children}</span>;
+}
+
+export function Tabs<K extends string>({
+  tabs,
+  value,
+  onChange,
+  label,
+}: {
+  tabs: { key: K; label: string; count?: number }[];
+  value: K;
+  onChange: (k: K) => void;
+  label: string;
+}) {
+  return (
+    <div role="tablist" aria-label={label} className="mb-5 flex gap-1 overflow-x-auto rounded-xl bg-surface-muted p-1">
+      {tabs.map((tab) => (
+        <button
+          key={tab.key}
+          type="button"
+          role="tab"
+          aria-selected={value === tab.key}
+          onClick={() => onChange(tab.key)}
+          className={`flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors ${
+            value === tab.key ? "bg-surface text-text shadow-sm" : "text-muted hover:text-text"
+          }`}
+        >
+          {tab.label}
+          {tab.count !== undefined && <span className="tabular-nums text-xs text-muted">{tab.count}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Select<V extends string>({
+  id,
+  value,
+  onChange,
+  options,
+  className = "",
+  ariaLabel,
+}: {
+  id?: string;
+  value: V;
+  onChange: (v: V) => void;
+  options: { value: V; label: string }[];
+  className?: string;
+  ariaLabel?: string;
+}) {
+  return (
+    <select id={id} aria-label={ariaLabel} className={`${inputClass} ${className}`} value={value} onChange={(e) => onChange(e.target.value as V)}>
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** Safe external link: http(s) only, opens in a new tab, marked as external. */
+export function ExternalLink({ href, children, className = "" }: { href: string; children: React.ReactNode; className?: string }) {
+  const safe = /^https?:\/\//i.test(href);
+  if (!safe) return <span className={className}>{children}</span>;
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className={`text-primary hover:underline ${className}`}>
+      {children} <span aria-hidden>↗</span>
+    </a>
+  );
 }

@@ -1,4 +1,5 @@
 import type { AppSettings, Language, MethodWeights } from "@/types";
+import { DEFAULT_REVIEW_INTERVALS } from "@/lib/scheduling/srs";
 
 /**
  * Default method weights. Chosen so that the default 120-minute day
@@ -39,6 +40,8 @@ export function defaultSettings(now: string): AppSettings {
     showStreak: true,
     interfaceLanguage: "zh-Hant",
     translationLanguage: "zh-Hant",
+    reviewIntervals: [...DEFAULT_REVIEW_INTERVALS],
+    newUnitsPerDay: 2,
     updatedAt: now,
   };
 }

@@ -1,17 +1,25 @@
 import Dexie, { type EntityTable } from "dexie";
 import type {
   AppSettings,
+  Chunk,
   DailyTask,
   Language,
+  LearningActivity,
+  LearningUnit,
+  Material,
   Mistake,
   RealLifeUse,
+  ReviewCard,
+  ReviewLog,
   StudySession,
+  Vocabulary,
 } from "@/types";
 import { defaultLanguages, defaultSettings } from "@/data/seed/defaults";
 import { todayKey } from "@/lib/dates";
+import { DEFAULT_REVIEW_INTERVALS } from "@/lib/scheduling/srs";
 
 /** Bump when the shape of stored data changes; add a Dexie .version() step too. */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export class PolyglotDB extends Dexie {
   languages!: EntityTable<Language, "id">;
@@ -20,10 +28,17 @@ export class PolyglotDB extends Dexie {
   studySessions!: EntityTable<StudySession, "id">;
   mistakes!: EntityTable<Mistake, "id">;
   realLifeUses!: EntityTable<RealLifeUse, "id">;
+  materials!: EntityTable<Material, "id">;
+  learningUnits!: EntityTable<LearningUnit, "id">;
+  learningActivities!: EntityTable<LearningActivity, "id">;
+  chunks!: EntityTable<Chunk, "id">;
+  vocabulary!: EntityTable<Vocabulary, "id">;
+  reviewCards!: EntityTable<ReviewCard, "id">;
+  reviewLogs!: EntityTable<ReviewLog, "id">;
 
-  constructor() {
-    super("polyglot-lab");
-    // Only indexed fields are listed. Future migrations: this.version(2).stores({...}).upgrade(...)
+  constructor(name = "polyglot-lab") {
+    super(name);
+    // Only indexed fields are listed.
     this.version(1).stores({
       languages: "id, code, order, isActive",
       settings: "id",
@@ -32,6 +47,27 @@ export class PolyglotDB extends Dexie {
       mistakes: "id, languageId, nextReviewAt, resolved",
       realLifeUses: "id, date, languageId",
     });
+
+    this.version(2)
+      .stores({
+        mistakes: "id, languageId, resolved, category, materialId, learningUnitId",
+        materials: "id, languageId, type, status, courseKey",
+        learningUnits: "id, materialId, languageId, status, [materialId+unitNumber]",
+        learningActivities: "id, learningUnitId, materialId, languageId, date, activityType",
+        chunks: "id, languageId, category, materialId, learningUnitId",
+        vocabulary: "id, languageId, category, materialId, learningUnitId",
+        reviewCards: "id, &[itemType+itemId], itemType, languageId, dueDate",
+        reviewLogs: "id, cardId, languageId, date",
+      })
+      .upgrade(async (tx) => {
+        await tx
+          .table("settings")
+          .toCollection()
+          .modify((s: Partial<AppSettings>) => {
+            s.reviewIntervals ??= [...DEFAULT_REVIEW_INTERVALS];
+            s.newUnitsPerDay ??= 2;
+          });
+      });
   }
 }
 
@@ -51,4 +87,23 @@ export async function ensureSeeded(db: PolyglotDB = getDB()): Promise<void> {
       await db.languages.bulkPut(defaultLanguages(now, todayKey()));
     }
   });
+}
+
+/** Every table, for backup / restore / erase. */
+export function allTables(db: PolyglotDB = getDB()) {
+  return [
+    db.settings,
+    db.languages,
+    db.dailyTasks,
+    db.studySessions,
+    db.mistakes,
+    db.realLifeUses,
+    db.materials,
+    db.learningUnits,
+    db.learningActivities,
+    db.chunks,
+    db.vocabulary,
+    db.reviewCards,
+    db.reviewLogs,
+  ];
 }
