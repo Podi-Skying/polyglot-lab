@@ -1,54 +1,51 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Check, RotateCcw, SkipForward, Undo2 } from "lucide-react";
+import { ChevronRight, CircleDashed, ShieldCheck } from "lucide-react";
 import type { DailyTask, Language } from "@/types";
-import { Button, Card, LanguageDot } from "@/components/ui";
+import { Card, LanguageDot } from "@/components/ui";
+import { Menu } from "@/components/ui/Menu";
 import { fmt, useI18n } from "@/i18n";
 import type { TaskHint } from "@/lib/review/hints";
-import { regenerateDailyPlan, setTaskStatus } from "@/lib/db/actions";
+import { setTaskStatus } from "@/lib/db/actions";
+import type { TaskEvidence } from "@/lib/evidence/tasks";
+import { taskHref } from "@/lib/evidence/start";
 
-export function TaskList({ tasks, languages, date, hints }: { tasks: DailyTask[]; languages: Language[]; date: string; hints?: Map<string, TaskHint> }) {
+/**
+ * Today's tasks as one tap target each: tapping a row starts that task.
+ * Self-report and skip are secondary and live in the row's "⋯" menu.
+ */
+export function TaskList({
+  tasks,
+  languages,
+  hints,
+  evidence,
+}: {
+  tasks: DailyTask[];
+  languages: Language[];
+  hints?: Map<string, TaskHint>;
+  evidence: Map<string, TaskEvidence>;
+}) {
   const { t } = useI18n();
   const groups = languages
     .map((lang) => ({ lang, items: tasks.filter((x) => x.languageId === lang.id).sort((a, b) => a.order - b.order) }))
     .filter((g) => g.items.length > 0);
-  const allDone = tasks.length > 0 && tasks.every((x) => x.status !== "pending");
 
   return (
     <Card aria-labelledby="tasks-title">
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 id="tasks-title" className="text-lg font-semibold">
-            {t.dashboard.tasksTitle}
-          </h2>
-          <p className="text-sm text-muted">{t.dashboard.tasksHint}</p>
-        </div>
-        <Button size="sm" variant="ghost" title={t.dashboard.regenerateHint} onClick={() => regenerateDailyPlan(date)}>
-          <RotateCcw className="size-4" aria-hidden />
-          {t.dashboard.regenerate}
-        </Button>
-      </div>
-
-      {allDone && (
-        <p role="status" className="mb-4 rounded-xl bg-success/10 px-3 py-2 text-sm font-medium text-success">
-          {t.dashboard.allDone}
-        </p>
-      )}
-
-      <div className="space-y-5">
+      <h2 id="tasks-title" className="mb-3 text-lg font-semibold">
+        {t.learn.today.tasks}
+      </h2>
+      <div className="space-y-4">
         {groups.map(({ lang, items }) => (
           <div key={lang.id}>
-            <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">
+            <h3 className="mb-1.5 flex items-center gap-2 text-sm font-medium text-muted">
               <LanguageDot color={lang.color} />
               {lang.name}
-              <span className="font-normal text-muted">
-                · {items.reduce((s, x) => s + x.plannedMinutes, 0)} {t.min}
-              </span>
             </h3>
             <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
               {items.map((task) => (
-                <TaskRow key={task.id} task={task} color={lang.color} hint={hints?.get(`${task.languageId}:${task.method}`)} />
+                <TaskRow key={task.id} task={task} color={lang.color} hint={hints?.get(`${task.languageId}:${task.method}`)} evidence={evidence.get(task.id)} />
               ))}
             </ul>
           </div>
@@ -58,95 +55,81 @@ export function TaskList({ tasks, languages, date, hints }: { tasks: DailyTask[]
   );
 }
 
-function TaskRow({ task, color, hint }: { task: DailyTask; color: string; hint?: TaskHint }) {
+function TaskRow({ task, color, hint, evidence }: { task: DailyTask; color: string; hint?: TaskHint; evidence?: TaskEvidence }) {
   const { t } = useI18n();
-  const done = task.status === "done";
-  const skipped = task.status === "skipped";
+  const E = t.learn.evidence;
+  const state = evidence?.state ?? "planned";
+  const verified = state === "verified";
+  const selfReported = state === "self_reported";
+  const skipped = state === "skipped";
+  const req = evidence?.requirement;
   const label = t.methods[task.method];
 
-  return (
-    <li className={`flex items-center gap-3 px-3 py-2 sm:px-4 ${skipped ? "opacity-60" : ""}`}>
-      <button
-        type="button"
-        role="checkbox"
-        aria-checked={done}
-        aria-label={`${done ? t.dashboard.markUndone : t.dashboard.markDone}: ${label}`}
-        disabled={skipped}
-        onClick={() => setTaskStatus(task, done ? "pending" : "done")}
-        className="flex size-11 shrink-0 items-center justify-center rounded-full disabled:cursor-not-allowed"
-      >
-        <span
-          className={`flex size-6 items-center justify-center rounded-full border-2 transition-colors ${
-            done ? "border-transparent text-white" : "border-border"
-          }`}
-          style={done ? { background: color } : undefined}
-        >
-          {done && <Check className="size-4" strokeWidth={3} aria-hidden />}
+  // One short line under the title: progress if started, otherwise what verifies it.
+  let detail = "";
+  if (skipped) detail = "";
+  else if (req && !req.verifiable) detail = E.selfReportOnly;
+  else if (selfReported) detail = E.selfReportNote;
+  else if (evidence && req && (state === "in_progress" || verified)) {
+    const parts: string[] = [];
+    if (req.minutes) parts.push(fmt(E.progressMinutes, { n: Math.round(evidence.activeMinutes * 10) / 10, target: req.minutes }));
+    if (req.attempts) parts.push(fmt(E.progressAttempts, { n: evidence.attempts, target: req.attempts }));
+    detail = parts.join(" · ");
+  } else if (req) {
+    const parts: string[] = [];
+    if (req.minutes) parts.push(fmt(E.needMinutes, { n: req.minutes }));
+    const key = task.method as keyof typeof E.needAttempts;
+    if (req.attempts && E.needAttempts[key]) parts.push(fmt(E.needAttempts[key], { n: req.attempts }));
+    detail = parts.join(" + ");
+  }
+
+  const icon = verified ? (
+    <span className="flex size-6 items-center justify-center rounded-full text-white" style={{ background: color }}>
+      <ShieldCheck className="size-4" strokeWidth={2.5} aria-hidden />
+    </span>
+  ) : state === "in_progress" ? (
+    <CircleDashed className="size-6" style={{ color }} aria-hidden />
+  ) : (
+    <span className={`size-6 rounded-full border-2 ${selfReported ? "border-dashed border-warning" : "border-border"}`} aria-hidden />
+  );
+
+  const body = (
+    <>
+      <span className="flex size-6 shrink-0 items-center justify-center">{icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className={`block truncate text-sm font-medium ${skipped ? "text-muted line-through" : ""}`}>{label}</span>
+        <span className="block truncate text-xs text-muted">
+          <span className={verified ? "text-success" : state === "in_progress" ? "text-primary" : selfReported ? "text-warning" : ""}>{E.states[state]}</span>
+          {detail && ` · ${detail}`}
         </span>
-      </button>
-      <div className="min-w-0 flex-1">
-        <p className={`truncate text-sm font-medium ${done || skipped ? "text-muted line-through" : ""}`}>{label}</p>
-        {skipped && <p className="text-xs text-muted">{t.dashboard.skipped}</p>}
-        {hint && !skipped && !done && <HintLink hint={hint} />}
-      </div>
+      </span>
       <span className="shrink-0 text-sm tabular-nums text-muted">
         {task.plannedMinutes} {t.min}
       </span>
-      {!done && (
-        <button
-          type="button"
-          onClick={() => setTaskStatus(task, skipped ? "pending" : "skipped")}
-          aria-label={`${skipped ? t.dashboard.unskip : t.dashboard.skip}: ${label}`}
-          title={skipped ? t.dashboard.unskip : t.dashboard.skip}
-          className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-muted hover:text-text"
-        >
-          {skipped ? <Undo2 className="size-4" aria-hidden /> : <SkipForward className="size-4" aria-hidden />}
-        </button>
-      )}
-      {done && <span className="size-11 shrink-0" aria-hidden />}
-    </li>
+    </>
   );
-}
 
-function HintLink({ hint }: { hint: TaskHint }) {
-  const { t } = useI18n();
-  const H = t.learn.dashboardHints;
-  const M = t.learn.materials;
-  let text = "";
-  switch (hint.kind) {
-    case "cards":
-      text = fmt(H.cardsDue, { n: hint.n ?? 0 });
-      break;
-    case "noCards":
-      text = H.noCards;
-      break;
-    case "course": {
-      const plan =
-        hint.due && hint.range
-          ? fmt(M.todayPlanBody, { due: hint.due, range: hint.range })
-          : hint.due
-            ? fmt(M.todayPlanDueOnly, { due: hint.due })
-            : hint.range
-              ? fmt(M.todayPlanNewOnly, { range: hint.range })
-              : M.todayPlanNone;
-      text = fmt(H.course, { title: hint.title ?? "", plan });
-      break;
-    }
-    case "noCourse":
-      text = H.noCourse;
-      break;
-    case "material":
-      text = fmt(H.material, { title: hint.title ?? "" });
-      break;
-    case "noMaterial":
-      text = fmt(H.noMaterial, { type: hint.materialType ? t.learn.materialTypes[hint.materialType] : "" });
-      break;
-  }
-  const subtle = hint.kind === "noCards" || hint.kind === "noCourse" || hint.kind === "noMaterial";
+  const menu = [
+    verified
+      ? null
+      : { label: selfReported ? E.undoSelfReport : E.selfReport, onSelect: () => setTaskStatus(task, selfReported ? "pending" : "done") },
+    verified || selfReported ? null : { label: skipped ? t.dashboard.unskip : t.dashboard.skip, onSelect: () => setTaskStatus(task, skipped ? "pending" : "skipped") },
+  ].filter((x): x is { label: string; onSelect: () => Promise<void> } => x !== null);
+
   return (
-    <Link href={hint.href} className={`mt-0.5 inline-flex max-w-full items-center gap-1 text-xs hover:underline ${subtle ? "text-muted" : "text-primary"}`}>
-      <span className="truncate">{text}</span>
-      <ArrowRight className="size-3 shrink-0" aria-hidden />
-    </Link>
+    <li className={`flex items-center ${skipped ? "opacity-60" : ""}`}>
+      {hint && !skipped && !verified ? (
+        <Link
+          href={taskHref(hint)}
+          className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 pl-3 transition-colors hover:bg-surface-muted active:bg-surface-muted sm:pl-4"
+        >
+          {body}
+          <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
+        </Link>
+      ) : (
+        <div className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 pl-3 sm:pl-4">{body}</div>
+      )}
+      {menu.length > 0 ? <Menu label={`${t.learn.today.taskMenu}: ${label}`} items={menu} /> : <span className="size-11 shrink-0" aria-hidden />}
+    </li>
   );
 }

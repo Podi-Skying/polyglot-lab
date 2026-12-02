@@ -9,6 +9,7 @@ import { ensureSeeded, SCHEMA_VERSION } from "@/lib/db";
 import { ensureDailyPlan, regenerateDailyPlan, requestReplan, updateSettings } from "@/lib/db/actions";
 import { clearAllData, downloadJson, exportBackup, restoreBackup } from "@/lib/storage/backup";
 import { parseBackup } from "@/lib/validation/backup";
+import { SectionSwitch } from "@/components/layout/SectionSwitch";
 
 export default function SettingsPage() {
   const { t } = useI18n();
@@ -59,6 +60,7 @@ export default function SettingsPage() {
 
   return (
     <>
+      <SectionSwitch section="gear" current="/settings/" />
       <PageHeader title={t.settings.title} />
       <div className="grid gap-5 lg:grid-cols-2">
         <Card aria-labelledby="sched">

@@ -13,7 +13,7 @@
 
 ```
 src/
-  app/            routes: / (today), /materials (+ /view, /unit), /review, /library, /languages, /stats, /settings
+  app/            routes: / (today) + /review; /materials (+ /view, /unit) + /library; /stats; /settings + /languages (see INTERFACE.md)
   components/     layout, dashboard, languages, progress, materials, review, learning, ui
   data/           course frames (structure only, no book content)
   data/seed/      default profiles, method weights, language presets

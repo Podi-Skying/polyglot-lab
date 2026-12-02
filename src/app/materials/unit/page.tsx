@@ -7,13 +7,18 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { ArrowLeft, ChevronLeft, ChevronRight, Eye, Pencil } from "lucide-react";
 import { ASSESSMENT_DIMENSIONS, REVIEW_GRADES, type AssessmentDimension, type LearningUnit, type ReviewCard, type ReviewGrade } from "@/types";
 import { useAppData } from "@/components/layout/AppProvider";
-import { Badge, Button, Card, Field, Notice, textareaClass, inputClass } from "@/components/ui";
+import { Badge, Button, Card, Disclosure, Field, Notice, textareaClass, inputClass } from "@/components/ui";
 import { ChunkForm, VocabularyForm } from "@/components/learning/forms";
 import { fmt, useI18n } from "@/i18n";
 import { getDB } from "@/lib/db";
 import { recordActivity, recordRecall, updateUnit } from "@/lib/db/learning";
 import { isUnitReady } from "@/lib/scheduling/units";
 import { previewIntervals } from "@/lib/scheduling/srs";
+import { scoreRecall } from "@/lib/evidence/recall";
+import { IDLE_AFTER_MS } from "@/lib/evidence/timer";
+import { useStudyTimer } from "@/hooks/useStudyTimer";
+import { StudyTimerBar } from "@/components/learning/StudyTimerBar";
+import { RecallFeedback } from "@/components/learning/RecallFeedback";
 
 export default function UnitPage() {
   return (
@@ -45,6 +50,20 @@ function UnitView() {
     return { unit, material, siblings, card, activities, chunks, words };
   }, [id]);
 
+  const loaded = data?.unit ? data : null;
+  const timer = useStudyTimer(
+    loaded?.unit
+      ? {
+          languageId: loaded.unit.languageId,
+          method: loaded.material?.learningMethods[0] ?? "chunks",
+          materialId: loaded.unit.materialId,
+          learningUnitId: loaded.unit.id,
+        }
+      : null,
+    today,
+    IDLE_AFTER_MS.recall,
+  );
+
   if (!data) return <p className="text-sm text-muted">{t.loading}</p>;
   if (!data.unit) return <Card><p className="text-sm">{L.unit.notFound}</p></Card>;
 
@@ -57,7 +76,7 @@ function UnitView() {
   const history = [...activities].sort((a, b) => b.completedAt.localeCompare(a.completedAt));
 
   return (
-    <>
+    <div className="mx-auto max-w-2xl">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <Link href={`/materials/view/?id=${unit.materialId}`} className="inline-flex items-center gap-1 text-sm text-muted hover:text-text">
           <ArrowLeft className="size-4" aria-hidden />
@@ -84,90 +103,88 @@ function UnitView() {
         <Badge tone={unit.status === "mastered" ? "success" : unit.status === "new" ? "muted" : "primary"}>{L.unitStatuses[unit.status]}</Badge>
         <span className="text-sm text-muted">{card ? fmt(L.unit.nextReview, { date: card.dueDate }) : L.unit.notScheduled}</span>
       </header>
+      <StudyTimerBar activeMs={timer.activeMs} status={timer.status} onPause={timer.pause} />
 
-      <div className="grid gap-5 lg:grid-cols-5">
-        <div className="space-y-5 lg:col-span-3">
-          <Card aria-labelledby="content-h">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 id="content-h" className="text-lg font-semibold">
-                {L.unit.content}
-              </h2>
-              <Button size="sm" variant="ghost" onClick={() => setEditing((e) => !e)} aria-expanded={editing}>
-                <Pencil className="size-4" aria-hidden />
-                {editing ? L.common.close : L.common.edit}
-              </Button>
-            </div>
-            {editing ? <UnitEditor unit={unit} onDone={() => setEditing(false)} /> : <UnitContent unit={unit} langCode={lang?.code} />}
-          </Card>
+      {/* Recall first: it is the evidence that counts. Everything else is one level deeper. */}
+      <div className="space-y-5">
+        <Card aria-labelledby="s3">
+          <h2 id="s3" className="text-lg font-semibold">{L.unit.steps.recall}</h2>
+          <p className="mb-3 text-sm text-muted">{L.unit.recallHint}</p>
+          {ready ? (
+            <Recall key={unit.id} unit={unit} card={card} langCode={lang?.code} nextHref={next ? `/materials/unit/?id=${next.id}` : undefined} />
+          ) : (
+            <Notice>{L.unit.needContent}</Notice>
+          )}
+        </Card>
 
-          <Card aria-labelledby="s1">
-            <h2 id="s1" className="text-lg font-semibold">{L.unit.steps.understand}</h2>
-            <p className="mb-3 text-sm text-muted">{L.unit.understandHint}</p>
+        <Card aria-labelledby="s4">
+          <h2 id="s4" className="text-lg font-semibold">{L.unit.steps.apply}</h2>
+          <p className="mb-3 text-sm text-muted">{L.unit.applyHint}</p>
+          <Apply unit={unit} langCode={lang?.code} />
+          {activities.some((a) => a.activityType === "apply") && (
+            <>
+              <h3 className="mt-4 mb-2 text-sm font-medium">{L.unit.yourSentences}</h3>
+              <ul className="space-y-1 text-sm">
+                {activities
+                  .filter((a) => a.activityType === "apply" && a.text)
+                  .map((a) => (
+                    <li key={a.id} lang={lang?.code} className="rounded-lg bg-surface-muted px-3 py-2">
+                      {a.text}
+                    </li>
+                  ))}
+              </ul>
+            </>
+          )}
+        </Card>
+
+        <Disclosure title={L.unit.content} open={editing || !ready}>
+          <div className="mb-2 flex justify-end">
+            <Button size="sm" variant="ghost" onClick={() => setEditing((e) => !e)} aria-expanded={editing}>
+              <Pencil className="size-4" aria-hidden />
+              {editing ? L.common.close : L.common.edit}
+            </Button>
+          </div>
+          {editing ? <UnitEditor unit={unit} onDone={() => setEditing(false)} /> : <UnitContent unit={unit} langCode={lang?.code} />}
+        </Disclosure>
+
+        <Disclosure title={L.unit.more}>
+          <section aria-labelledby="s1" className="space-y-2">
+            <h3 id="s1" className="font-semibold">{L.unit.steps.understand}</h3>
+            <p className="text-sm text-muted">{L.unit.understandHint}</p>
             <OnceButton label={L.unit.markUnderstood} done={L.unit.understood} disabled={!unit.prompt && !unit.content} onClick={() => recordActivity(unit, "understand", today)} />
-          </Card>
+          </section>
 
-          <Card aria-labelledby="s3">
-            <h2 id="s3" className="text-lg font-semibold">{L.unit.steps.recall}</h2>
-            <p className="mb-3 text-sm text-muted">{L.unit.recallHint}</p>
-            {ready ? <Recall unit={unit} card={card} langCode={lang?.code} /> : <Notice>{L.unit.needContent}</Notice>}
-          </Card>
-
-          <Card aria-labelledby="s4">
-            <h2 id="s4" className="text-lg font-semibold">{L.unit.steps.apply}</h2>
-            <p className="mb-3 text-sm text-muted">{L.unit.applyHint}</p>
-            <Apply unit={unit} langCode={lang?.code} />
-            {activities.some((a) => a.activityType === "apply") && (
-              <>
-                <h3 className="mt-4 mb-2 text-sm font-medium">{L.unit.yourSentences}</h3>
-                <ul className="space-y-1 text-sm">
-                  {activities
-                    .filter((a) => a.activityType === "apply" && a.text)
-                    .map((a) => (
-                      <li key={a.id} lang={lang?.code} className="rounded-lg bg-surface-muted px-3 py-2">
-                        {a.text}
-                      </li>
-                    ))}
-                </ul>
-              </>
-            )}
-          </Card>
-        </div>
-
-        <div className="space-y-5 lg:col-span-2">
-          <Card aria-labelledby="s2">
-            <h2 id="s2" className="text-lg font-semibold">{L.unit.steps.extract}</h2>
-            <p className="mb-3 text-sm text-muted">{L.unit.extractHint}</p>
+          <section aria-labelledby="s2" className="mt-6 space-y-2 border-t border-border pt-5">
+            <h3 id="s2" className="font-semibold">{L.unit.steps.extract}</h3>
+            <p className="text-sm text-muted">{L.unit.extractHint}</p>
             <Extract unit={unit} />
             {(data.chunks.length > 0 || data.words.length > 0) && (
-              <>
-                <h3 className="mt-4 mb-2 text-sm font-medium">{L.unit.extracted}</h3>
-                <ul className="space-y-1 text-sm">
-                  {data.chunks.map((c) => (
-                    <li key={c.id}>
-                      <Badge className="mr-1.5">{L.itemTypes.chunk}</Badge>
-                      <span lang={lang?.code}>{c.expression}</span> <span className="text-muted">— {c.translation}</span>
-                    </li>
-                  ))}
-                  {data.words.map((w) => (
-                    <li key={w.id}>
-                      <Badge className="mr-1.5">{L.itemTypes.vocabulary}</Badge>
-                      <span lang={lang?.code}>{w.word}</span> <span className="text-muted">— {w.translation}</span>
-                    </li>
-                  ))}
-                </ul>
-              </>
+              <ul className="mt-2 space-y-1 text-sm">
+                {data.chunks.map((c) => (
+                  <li key={c.id}>
+                    <Badge className="mr-1.5">{L.itemTypes.chunk}</Badge>
+                    <span lang={lang?.code}>{c.expression}</span> <span className="text-muted">— {c.translation}</span>
+                  </li>
+                ))}
+                {data.words.map((w) => (
+                  <li key={w.id}>
+                    <Badge className="mr-1.5">{L.itemTypes.vocabulary}</Badge>
+                    <span lang={lang?.code}>{w.word}</span> <span className="text-muted">— {w.translation}</span>
+                  </li>
+                ))}
+              </ul>
             )}
-          </Card>
+          </section>
 
-          <Card aria-labelledby="s5">
-            <h2 id="s5" className="text-lg font-semibold">{L.unit.steps.assess}</h2>
-            <p className="mb-3 text-xs text-muted">{L.assessment.hint}</p>
+          <section aria-labelledby="s5" className="mt-6 space-y-2 border-t border-border pt-5">
+            <h3 id="s5" className="font-semibold">{L.unit.steps.assess}</h3>
+            <p className="text-xs text-muted">{L.assessment.hint}</p>
             <Assess unit={unit} last={[...activities].reverse().find((a) => a.activityType === "assess")?.scores} />
-            <p className="mt-3 text-xs text-muted">{L.unit.masteryRule}</p>
-          </Card>
+            <p className="text-xs text-muted">{L.unit.masteryRule}</p>
+          </section>
 
-          <Card aria-labelledby="hist">
-            <h2 id="hist" className="mb-3 text-lg font-semibold">{L.unit.history}</h2>
+          <section aria-labelledby="hist" className="mt-6 border-t border-border pt-5">
+            <h3 id="hist" className="mb-2 font-semibold">{L.unit.history}</h3>
             {history.length === 0 ? (
               <p className="text-sm text-muted">{L.unit.noHistory}</p>
             ) : (
@@ -177,6 +194,7 @@ function UnitView() {
                     <span className="tabular-nums text-muted">{a.date}</span>
                     <span className="font-medium">{L.unit.activities[a.activityType]}</span>
                     {a.grade && <span className="text-muted">{L.grades[a.grade]}</span>}
+                    {a.autoVerdict && <span className="text-muted">{L.evidence.autoScore} {L.evidence.verdicts[a.autoVerdict]}</span>}
                     {a.scores && (
                       <span className="text-muted">
                         {ASSESSMENT_DIMENSIONS.filter((d) => a.scores?.[d] !== undefined)
@@ -188,10 +206,10 @@ function UnitView() {
                 ))}
               </ul>
             )}
-          </Card>
-        </div>
+          </section>
+        </Disclosure>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -283,7 +301,7 @@ function OnceButton({ label, done, onClick, disabled }: { label: string; done: s
   );
 }
 
-function Recall({ unit, card, langCode }: { unit: LearningUnit; card?: ReviewCard; langCode?: string }) {
+function Recall({ unit, card, langCode, nextHref }: { unit: LearningUnit; card?: ReviewCard; langCode?: string; nextHref?: string }) {
   const { t } = useI18n();
   const L = t.learn;
   const { settings, today } = useAppData();
@@ -291,6 +309,7 @@ function Recall({ unit, card, langCode }: { unit: LearningUnit; card?: ReviewCar
   const [revealed, setRevealed] = useState(false);
   const [graded, setGraded] = useState<ReviewGrade | null>(null);
   const intervals = previewIntervals(card ?? { step: 0 }, settings.reviewIntervals);
+  const score = revealed && answer.trim() && unit.content ? scoreRecall(answer, unit.content) : null;
 
   async function grade(g: ReviewGrade) {
     await recordRecall(unit, answer, g, today, settings.reviewIntervals);
@@ -301,6 +320,12 @@ function Recall({ unit, card, langCode }: { unit: LearningUnit; card?: ReviewCar
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-sm text-success" role="status">{L.grades[graded]} ✓</p>
         <Button size="sm" variant="ghost" onClick={() => { setGraded(null); setRevealed(false); setAnswer(""); }}>{L.review.again}</Button>
+        {nextHref && (
+          <Link href={nextHref} className="ml-auto inline-flex h-11 items-center gap-1 rounded-xl bg-primary px-4 text-sm font-medium text-white transition-transform active:scale-[0.97] dark:text-slate-900">
+            {L.unit.nextSentence}
+            <ChevronRight className="size-4" aria-hidden />
+          </Link>
+        )}
       </div>
     );
   }
@@ -320,8 +345,9 @@ function Recall({ unit, card, langCode }: { unit: LearningUnit; card?: ReviewCar
             <p className="text-xs text-muted">{L.review.reference}</p>
             <p lang={langCode} className="font-medium">{unit.content}</p>
           </div>
-          <p className="mt-2 text-xs text-muted">{L.review.altOk}</p>
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {score && <RecallFeedback score={score} />}
+          <p className="mt-3 text-xs font-medium">{L.evidence.selfRating}</p>
+          <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {REVIEW_GRADES.map((g) => (
               <Button key={g} variant="secondary" className="h-auto min-h-12 flex-col gap-0 py-1.5" onClick={() => grade(g)} title={L.gradeHelp[g]}>
                 {L.grades[g]}

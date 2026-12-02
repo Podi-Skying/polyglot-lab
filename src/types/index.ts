@@ -73,15 +73,33 @@ export interface DailyTask {
   createdAt: string;
 }
 
-/** A record of actual study time. Completing a task creates one. */
+/**
+ * Where a session's minutes come from. Only "timer" is measured practice;
+ * the others are self-reported and shown as such (see EVIDENCE_BASED_LEARNING.md).
+ * Older rows have no source: a taskId means "task", otherwise "manual".
+ */
+export type SessionSource = "timer" | "task" | "manual";
+
+/** A record of study time: measured by the study timer, or self-reported. */
 export interface StudySession {
   id: string;
   date: string; // YYYY-MM-DD (local)
   languageId: string;
   method: LearningMethod;
+  /** Active minutes for timer sessions (one decimal); reported minutes otherwise. */
   durationMinutes: number;
+  source?: SessionSource;
   taskId?: string;
   materialId?: string;
+  learningUnitId?: string;
+  /** Timer sessions: when timing started and the last moment it counted. */
+  startedAt?: string;
+  lastActiveAt?: string;
+  activeSeconds?: number;
+  /** Visible but no interaction. Not counted as study time. */
+  idleSeconds?: number;
+  /** Started from "5-minute session". */
+  short?: boolean;
   notes?: string;
   completedAt: string;
 }
@@ -165,8 +183,11 @@ export interface LearningActivity {
   activityType: ActivityType;
   /** Recall attempt typed by the learner. */
   answer?: string;
-  /** Review grade for "retrieve"/"review". */
+  /** Review grade for "retrieve"/"review". This is the learner's own rating. */
   grade?: ReviewGrade;
+  /** Automatic word-overlap score of `answer` vs the reference, 0–1. Separate from the self-rating. */
+  autoScore?: number;
+  autoVerdict?: RecallVerdict;
   /** Self-assessment for "assess". */
   scores?: Partial<Record<AssessmentDimension, number>>;
   /** Free-form application sentence for "apply". */
@@ -282,6 +303,9 @@ export interface Mistake {
 
 export const REVIEW_ITEM_TYPES = ["chunk", "vocabulary", "unit", "mistake"] as const;
 export type ReviewItemType = (typeof REVIEW_ITEM_TYPES)[number];
+
+export const RECALL_VERDICTS = ["correct", "almost", "incorrect"] as const;
+export type RecallVerdict = (typeof RECALL_VERDICTS)[number];
 
 export const REVIEW_GRADES = ["again", "hard", "good", "easy"] as const;
 export type ReviewGrade = (typeof REVIEW_GRADES)[number];

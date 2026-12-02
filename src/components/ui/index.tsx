@@ -45,7 +45,7 @@ export const Button = forwardRef<
     <button
       ref={ref}
       type="button"
-      className={`inline-flex items-center justify-center gap-2 rounded-xl font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${sizing} ${variants[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-xl font-medium transition duration-100 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 ${sizing} ${variants[variant]} ${className}`}
       {...props}
     />
   );
@@ -112,7 +112,8 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "success" 
   );
 }
 
-export function formatMinutes(min: number, t: { hoursShort: string; minShort: string }): string {
+export function formatMinutes(raw: number, t: { hoursShort: string; minShort: string }): string {
+  const min = Math.round(raw);
   if (min < 60) return `${min} ${t.minShort}`;
   const h = Math.floor(min / 60);
   const m = min % 60;
@@ -199,5 +200,20 @@ export function ExternalLink({ href, children, className = "" }: { href: string;
     <a href={href} target="_blank" rel="noopener noreferrer" className={`text-primary hover:underline ${className}`}>
       {children} <span aria-hidden>↗</span>
     </a>
+  );
+}
+
+/** A card that opens to show secondary content ("show the common path first, advanced options one level deeper"). */
+export function Disclosure({ title, open, children }: { title: string; open?: boolean; children: React.ReactNode }) {
+  return (
+    <details open={open} className="group rounded-2xl border border-border bg-surface shadow-sm">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 text-base font-semibold sm:px-6 [&::-webkit-details-marker]:hidden">
+        {title}
+        <span aria-hidden className="text-muted transition-transform group-open:rotate-90 motion-reduce:transition-none">
+          ›
+        </span>
+      </summary>
+      <div className="px-5 pb-5 sm:px-6">{children}</div>
+    </details>
   );
 }

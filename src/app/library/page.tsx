@@ -21,8 +21,10 @@ import { fmt, useI18n } from "@/i18n";
 import { getDB } from "@/lib/db";
 import { deleteChunk, deleteMistake, deleteVocabulary, setMistakeResolved } from "@/lib/db/learning";
 import { reviewState, type ReviewState } from "@/lib/review/status";
+import { SectionSwitch } from "@/components/layout/SectionSwitch";
 
 type Tab = "chunks" | "vocabulary" | "mistakes";
+const FILTER_FROM = 10;
 type Editing = { kind: Tab; item?: Chunk | Vocabulary | Mistake } | null;
 
 export default function LibraryPage() {
@@ -93,11 +95,13 @@ export default function LibraryPage() {
   const addLabel = tab === "chunks" ? L.library.addChunk : tab === "vocabulary" ? L.library.addWord : L.library.addMistake;
   const closeForm = () => setEditing(null);
 
+  const tabTotal = tab === "chunks" ? data.chunks.length : tab === "vocabulary" ? data.vocabulary.length : data.mistakes.length;
+
   return (
     <>
+      <SectionSwitch section="learn" current="/library/" />
       <PageHeader
         title={L.library.title}
-        subtitle={L.library.subtitle}
         actions={
           <Button variant="primary" onClick={() => setEditing({ kind: tab })} disabled={languages.length === 0}>
             <Plus className="size-4" aria-hidden />
@@ -132,31 +136,34 @@ export default function LibraryPage() {
         </Card>
       )}
 
-      <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <input type="search" aria-label={L.common.search} placeholder={L.common.search} className={inputClass} value={query} onChange={(e) => setQuery(e.target.value)} />
-        <Select
-          ariaLabel={L.common.language}
-          value={lang}
-          onChange={setLang}
-          options={[{ value: "all", label: `${L.common.language}: ${L.common.all}` }, ...languages.map((l) => ({ value: l.id, label: l.name }))]}
-        />
-        <Select
-          ariaLabel={L.common.category}
-          value={category}
-          onChange={setCategory}
-          options={[{ value: "all", label: `${L.common.category}: ${L.common.all}` }, ...categoryOptions]}
-        />
-        <Select
-          ariaLabel={L.library.reviewFilter}
-          value={state}
-          onChange={setState}
-          options={[
-            { value: "all", label: `${L.library.reviewFilter}: ${L.common.all}` },
-            ...(["new", "learning", "due", "stable"] as const).map((s) => ({ value: s, label: L.reviewStatus[s] })),
-          ]}
-        />
-      </div>
-      {tab === "mistakes" && (
+      {/* Search and filters only once there is enough to search through. */}
+      {tabTotal >= FILTER_FROM && (
+        <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <input type="search" aria-label={L.common.search} placeholder={L.common.search} className={inputClass} value={query} onChange={(e) => setQuery(e.target.value)} />
+          <Select
+            ariaLabel={L.common.language}
+            value={lang}
+            onChange={setLang}
+            options={[{ value: "all", label: `${L.common.language}: ${L.common.all}` }, ...languages.map((l) => ({ value: l.id, label: l.name }))]}
+          />
+          <Select
+            ariaLabel={L.common.category}
+            value={category}
+            onChange={setCategory}
+            options={[{ value: "all", label: `${L.common.category}: ${L.common.all}` }, ...categoryOptions]}
+          />
+          <Select
+            ariaLabel={L.library.reviewFilter}
+            value={state}
+            onChange={setState}
+            options={[
+              { value: "all", label: `${L.library.reviewFilter}: ${L.common.all}` },
+              ...(["new", "learning", "due", "stable"] as const).map((s) => ({ value: s, label: L.reviewStatus[s] })),
+            ]}
+          />
+        </div>
+      )}
+      {tab === "mistakes" && data.mistakes.some((m) => m.resolved) && (
         <label className="mb-4 flex items-center gap-2 text-sm">
           <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={showResolved} onChange={(e) => setShowResolved(e.target.checked)} />
           {L.library.showResolved}

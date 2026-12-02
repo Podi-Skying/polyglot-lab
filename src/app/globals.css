@@ -70,4 +70,8 @@ body {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+  /* Keep press feedback as colour only, no movement. */
+  [class*="active:scale"]:active {
+    scale: none !important;
+  }
 }

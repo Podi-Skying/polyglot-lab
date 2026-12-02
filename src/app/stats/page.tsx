@@ -7,6 +7,7 @@ import { LEARNING_METHODS } from "@/types";
 import { useAppData } from "@/components/layout/AppProvider";
 import { Button, Card, LanguageDot, PageHeader, ProgressBar, formatMinutes } from "@/components/ui";
 import { WeekBars } from "@/components/progress/WeekBars";
+import { StudyLog } from "@/components/dashboard/StudyLog";
 import { fmt, useI18n } from "@/i18n";
 import { getDB } from "@/lib/db";
 import { addDays, parseDateKey, weekOf } from "@/lib/dates";
@@ -76,6 +77,12 @@ export default function StatsPage() {
         />
         <Tile label={t.stats.totalHours} value={formatMinutes(data.allMinutes, t)} note={t.stats.allTime} />
       </dl>
+
+      {isCurrentWeek && (
+        <div className="mb-5">
+          <StudyLog sessions={data.sessions.filter((x) => x.date === today)} languages={languages} date={today} />
+        </div>
+      )}
 
       <div className="grid gap-5 lg:grid-cols-5">
         <Card className="lg:col-span-3" aria-labelledby="by-day">

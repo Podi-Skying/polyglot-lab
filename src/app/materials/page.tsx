@@ -14,6 +14,7 @@ import { getDB } from "@/lib/db";
 import { COURSE_FRAMES } from "@/data/courses";
 import { createCourseFromFrame } from "@/lib/db/learning";
 import { isUnitReady } from "@/lib/scheduling/units";
+import { SectionSwitch } from "@/components/layout/SectionSwitch";
 
 export default function MaterialsPage() {
   const { t, locale } = useI18n();
@@ -56,6 +57,7 @@ export default function MaterialsPage() {
 
   return (
     <>
+      <SectionSwitch section="learn" current="/materials/" />
       <PageHeader
         title={L.materials.title}
         subtitle={L.materials.subtitle}

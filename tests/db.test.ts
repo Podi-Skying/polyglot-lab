@@ -104,6 +104,9 @@ describe("learning a unit", () => {
     expect((await db.learningUnits.get(unit.id))?.status).toBe("practising");
     expect(await db.reviewLogs.count()).toBe(1);
     expect(await db.learningActivities.where("activityType").equals("retrieve").count()).toBe(1);
+    // The automatic check is stored next to, not instead of, the learner's own grade.
+    const attempt = await db.learningActivities.where("activityType").equals("retrieve").first();
+    expect(attempt).toMatchObject({ grade: "good", autoVerdict: "correct", autoScore: 1 });
   });
 
   it("empty units never enter the review queue", async () => {
@@ -149,6 +152,18 @@ describe("backup", () => {
     const m = await dragonCourse();
     await importUnits(m, new Map([[1, "p"]]), new Map([[1, "a"]]), {}, db);
     await saveChunk({ languageId: "lang-en", expression: "From my perspective, …", translation: "在我看來", category: "opinions", examples: [] }, TODAY, db);
+    await db.studySessions.put({
+      id: "timer-1",
+      date: TODAY,
+      languageId: "lang-en",
+      method: "chunks",
+      durationMinutes: 2.5,
+      source: "timer",
+      startedAt: "2026-12-02T01:00:00.000Z",
+      activeSeconds: 150,
+      idleSeconds: 40,
+      completedAt: "2026-12-02T01:03:10.000Z",
+    });
     const backup = await exportBackup(db);
     expect(backup.schemaVersion).toBe(2);
     const parsed = parseBackup(JSON.stringify(backup), 2);
@@ -156,6 +171,7 @@ describe("backup", () => {
     if (parsed.ok) {
       expect(parsed.backup.data.learningUnits).toHaveLength(100);
       expect(parsed.backup.data.chunks).toHaveLength(1);
+      expect(parsed.backup.data.studySessions[0]).toMatchObject({ source: "timer", durationMinutes: 2.5, activeSeconds: 150 });
     }
   });
 
