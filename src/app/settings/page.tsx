@@ -1,0 +1,202 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { Download, ShieldCheck, Trash2, Upload } from "lucide-react";
+import { useAppData } from "@/components/layout/AppProvider";
+import { Button, Card, Notice, PageHeader, inputClass } from "@/components/ui";
+import { fmt, useI18n } from "@/i18n";
+import { ensureSeeded, SCHEMA_VERSION } from "@/lib/db";
+import { ensureDailyPlan, regenerateDailyPlan, requestReplan, updateSettings } from "@/lib/db/actions";
+import { clearAllData, downloadJson, exportBackup, restoreBackup } from "@/lib/storage/backup";
+import { parseBackup } from "@/lib/validation/backup";
+
+export default function SettingsPage() {
+  const { t } = useI18n();
+  const { settings, today } = useAppData();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+
+  async function toggleRestDay(day: number) {
+    const restDays = settings.restDays.includes(day)
+      ? settings.restDays.filter((d) => d !== day)
+      : [...settings.restDays, day].sort();
+    await updateSettings({ restDays });
+    await regenerateDailyPlan(today);
+  }
+
+  async function onExport() {
+    const backup = await exportBackup();
+    downloadJson(`polyglot-lab-backup-${today}.json`, backup);
+    setNotice({ tone: "success", text: t.settings.exported });
+  }
+
+  async function onImportFile(file: File) {
+    setNotice(null);
+    const result = parseBackup(await file.text(), SCHEMA_VERSION);
+    if (!result.ok) {
+      const msg = result.error === "invalidJson" ? t.settings.invalidJson : result.error === "newerVersion" ? t.settings.newerVersion : result.error;
+      setNotice({ tone: "error", text: fmt(t.settings.importError, { error: msg }) });
+      return;
+    }
+    if (!window.confirm(t.settings.importConfirm)) return;
+    try {
+      await restoreBackup(result.backup);
+      await ensureSeeded();
+      await ensureDailyPlan(today);
+      setNotice({ tone: "success", text: t.settings.importOk });
+    } catch (e) {
+      setNotice({ tone: "error", text: fmt(t.settings.importError, { error: String(e) }) });
+    }
+  }
+
+  async function onReset() {
+    if (!window.confirm(t.settings.resetConfirm)) return;
+    await clearAllData();
+    await ensureSeeded();
+    await ensureDailyPlan(today);
+    setNotice({ tone: "success", text: t.settings.resetDone });
+  }
+
+  return (
+    <>
+      <PageHeader title={t.settings.title} />
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Card aria-labelledby="sched">
+          <h2 id="sched" className="mb-4 text-lg font-semibold">
+            {t.settings.schedule}
+          </h2>
+          <div className="space-y-5">
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor="target" className="text-sm font-medium">
+                {t.settings.dailyTarget}
+              </label>
+              <input
+                id="target"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={600}
+                step={5}
+                className={`${inputClass} w-24 text-right tabular-nums`}
+                value={settings.dailyTargetMinutes}
+                onChange={async (e) => {
+                  const v = e.target.valueAsNumber;
+                  if (!Number.isFinite(v)) return;
+                  await updateSettings({ dailyTargetMinutes: Math.min(600, Math.max(0, Math.round(v))) });
+                  requestReplan(today);
+                }}
+              />
+            </div>
+
+            <fieldset>
+              <legend className="text-sm font-medium">{t.settings.restDays}</legend>
+              <p className="mb-2 text-xs text-muted">{t.settings.restDaysHint}</p>
+              <div className="flex flex-wrap gap-2">
+                {[1, 2, 3, 4, 5, 6, 0].map((d) => {
+                  const on = settings.restDays.includes(d);
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => toggleRestDay(d)}
+                      className={`size-11 rounded-full border text-sm font-medium transition-colors ${
+                        on ? "border-primary bg-primary text-white dark:text-slate-900" : "border-border bg-surface hover:bg-surface-muted"
+                      }`}
+                    >
+                      {t.weekdays[d]}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            <label className="flex items-center justify-between gap-3 text-sm font-medium">
+              {t.settings.showStreak}
+              <input
+                type="checkbox"
+                className="size-5 accent-[var(--primary)]"
+                checked={settings.showStreak}
+                onChange={(e) => updateSettings({ showStreak: e.target.checked })}
+              />
+            </label>
+
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor="ui-lang" className="text-sm font-medium">
+                {t.settings.interfaceLanguage}
+              </label>
+              <select
+                id="ui-lang"
+                className={`${inputClass} w-40`}
+                value={settings.interfaceLanguage}
+                onChange={(e) => updateSettings({ interfaceLanguage: e.target.value as "zh-Hant" | "en" })}
+              >
+                <option value="zh-Hant">繁體中文</option>
+                <option value="en">English</option>
+              </select>
+            </div>
+          </div>
+        </Card>
+
+        <Card aria-labelledby="data">
+          <h2 id="data" className="mb-1 text-lg font-semibold">
+            {t.settings.data}
+          </h2>
+          <p className="mb-4 text-sm text-muted">{t.settings.dataHint}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="primary" onClick={onExport}>
+              <Download className="size-4" aria-hidden />
+              {t.settings.export}
+            </Button>
+            <Button variant="secondary" onClick={() => fileRef.current?.click()}>
+              <Upload className="size-4" aria-hidden />
+              {t.settings.import}
+            </Button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="application/json,.json"
+              className="sr-only"
+              tabIndex={-1}
+              aria-hidden
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) onImportFile(f);
+              }}
+            />
+          </div>
+          {notice && (
+            <div className="mt-4">
+              <Notice tone={notice.tone}>{notice.text}</Notice>
+            </div>
+          )}
+          <div className="mt-6 border-t border-border pt-4">
+            <Button variant="danger" size="sm" onClick={onReset}>
+              <Trash2 className="size-4" aria-hidden />
+              {t.settings.reset}
+            </Button>
+          </div>
+        </Card>
+
+        <Card aria-labelledby="roadmap" className="lg:col-span-2">
+          <h2 id="roadmap" className="mb-3 text-lg font-semibold">
+            {t.settings.roadmap}
+          </h2>
+          <ul className="grid gap-2 text-sm sm:grid-cols-2">
+            {t.settings.roadmapItems.map((item) => (
+              <li key={item} className="flex items-start gap-2">
+                <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-muted" />
+                {item}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 flex items-center gap-2 text-sm text-muted">
+            <ShieldCheck className="size-4 text-success" aria-hidden />
+            {t.settings.privacy}
+          </p>
+        </Card>
+      </div>
+    </>
+  );
+}

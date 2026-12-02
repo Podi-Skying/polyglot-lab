@@ -1,103 +1,91 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import Link from "next/link";
+import { useLiveQuery } from "dexie-react-hooks";
+import { Coffee, Languages as LanguagesIcon } from "lucide-react";
+import { useAppData } from "@/components/layout/AppProvider";
+import { Card, PageHeader } from "@/components/ui";
+import { DailyProgress } from "@/components/dashboard/DailyProgress";
+import { TaskList } from "@/components/dashboard/TaskList";
+import { StudyLog } from "@/components/dashboard/StudyLog";
+import { WeekSummary } from "@/components/dashboard/WeekSummary";
+import { useI18n } from "@/i18n";
+import { getDB } from "@/lib/db";
+import { parseDateKey, weekOf } from "@/lib/dates";
+import { computeWeeklyStats, currentStreak } from "@/lib/analytics/stats";
+import { isRestDay } from "@/lib/scheduling/plan";
+
+export default function DashboardPage() {
+  const { t, locale } = useI18n();
+  const { settings, languages, today } = useAppData();
+  const week = weekOf(today);
+
+  const data = useLiveQuery(async () => {
+    const db = getDB();
+    const [tasks, weekTasks, weekSessions, allSessions] = await Promise.all([
+      db.dailyTasks.where("date").equals(today).toArray(),
+      db.dailyTasks.where("date").between(week[0], week[6], true, true).toArray(),
+      db.studySessions.where("date").between(week[0], week[6], true, true).toArray(),
+      settings.showStreak ? db.studySessions.toArray() : Promise.resolve([]),
+    ]);
+    return { tasks, weekTasks, weekSessions, allSessions };
+  }, [today, settings.showStreak]);
+
+  const dateLabel = parseDateKey(today).toLocaleDateString(locale, {
+    month: "long",
+    day: "numeric",
+    weekday: "long",
+  });
+
+  if (!data) return <p className="text-sm text-muted">{t.loading}</p>;
+
+  const todaySessions = data.weekSessions.filter((s) => s.date === today);
+  const stats = computeWeeklyStats(week, data.weekSessions, data.weekTasks, today);
+  const streak = settings.showStreak ? currentStreak(data.allSessions, today) : null;
+  const activeLanguages = languages.filter((l) => l.isActive);
+  const rest = isRestDay(today, settings) && data.tasks.length === 0;
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
-
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
+    <>
+      <PageHeader title={t.dashboard.title} subtitle={dateLabel} />
+      <div className="grid gap-5 lg:grid-cols-5">
+        <div className="space-y-5 lg:col-span-3">
+          {activeLanguages.length === 0 ? (
+            <EmptyState
+              icon={<LanguagesIcon className="size-6" aria-hidden />}
+              title={t.dashboard.noLanguagesTitle}
+              body={t.dashboard.noLanguagesBody}
+              action={
+                <Link href="/languages/" className="text-sm font-medium text-primary hover:underline">
+                  {t.dashboard.goLanguages}
+                </Link>
+              }
             />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+          ) : rest ? (
+            <EmptyState icon={<Coffee className="size-6" aria-hidden />} title={t.dashboard.restDayTitle} body={t.dashboard.restDayBody} />
+          ) : (
+            <>
+              <DailyProgress tasks={data.tasks.filter((x) => x.status !== "skipped")} sessions={todaySessions} languages={languages} />
+              <TaskList tasks={data.tasks} languages={languages} date={today} />
+            </>
+          )}
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+        <div className="space-y-5 lg:col-span-2">
+          <WeekSummary stats={stats} languages={languages} target={settings.dailyTargetMinutes} today={today} streak={streak} />
+          <StudyLog sessions={todaySessions} languages={languages} date={today} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+function EmptyState({ icon, title, body, action }: { icon: React.ReactNode; title: string; body: string; action?: React.ReactNode }) {
+  return (
+    <Card className="flex flex-col items-center py-10 text-center">
+      <div className="mb-3 flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">{icon}</div>
+      <h2 className="text-lg font-semibold">{title}</h2>
+      <p className="mt-1 max-w-sm text-sm text-muted">{body}</p>
+      {action && <div className="mt-4">{action}</div>}
+    </Card>
   );
 }
