@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BarChart3, BookOpen, CalendarCheck, Layers, Library, Languages, Settings } from "lucide-react";
 import { useI18n } from "@/i18n";
+import { BASE_PATH } from "@/lib/basePath";
 
 const NAV = [
   { href: "/", key: "today", icon: CalendarCheck, mobile: true },
@@ -30,7 +31,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <aside className="hidden shrink-0 border-r border-border bg-surface md:sticky md:top-0 md:flex md:h-dvh md:w-20 md:flex-col lg:w-60">
         <div className="flex h-16 items-center gap-2 px-4 lg:px-6">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icon.svg" alt="" width={32} height={32} className="rounded-lg" />
+          <img src={`${BASE_PATH}/icon.svg`} alt="" width={32} height={32} className="rounded-lg" />
           <span className="hidden text-base font-semibold lg:inline">{t.appName}</span>
         </div>
         <nav aria-label="Main" className="flex flex-1 flex-col gap-1 px-2 py-2 lg:px-3">
@@ -59,7 +60,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-surface/95 px-4 backdrop-blur md:hidden">
         <Link href="/" className="flex items-center gap-2 font-semibold">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icon.svg" alt="" width={28} height={28} className="rounded-lg" />
+          <img src={`${BASE_PATH}/icon.svg`} alt="" width={28} height={28} className="rounded-lg" />
           {t.appName}
         </Link>
         <nav aria-label="Secondary" className="flex items-center gap-1">

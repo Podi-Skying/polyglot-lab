@@ -1,3 +1,5 @@
+import { BASE_PATH } from "@/lib/basePath";
+
 /** Minimal shape of a pdf.js text item, so line rebuilding can be unit-tested without pdf.js. */
 export interface PdfTextItem {
   str: string;
@@ -41,7 +43,7 @@ export function itemsToText(items: PdfTextItem[]): string {
 /** Extract the text of a PDF in the browser. pdf.js is loaded only when needed. */
 export async function pdfToText(file: File): Promise<string> {
   const pdfjs = await import("pdfjs-dist");
-  pdfjs.GlobalWorkerOptions.workerSrc = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/pdf.worker.min.mjs`;
+  pdfjs.GlobalWorkerOptions.workerSrc = `${BASE_PATH}/pdf.worker.min.mjs`;
   const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
   try {
     const pages: string[] = [];
