@@ -23,8 +23,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="zh-Hant">
-      <body className="antialiased">
+    // Browser extensions (e.g. writing assistants) add attributes to <html>/<body>
+    // before React loads; ignore those attribute differences during hydration.
+    <html lang="zh-Hant" suppressHydrationWarning>
+      <body className="antialiased" suppressHydrationWarning>
         <AppProvider>
           <AppShell>{children}</AppShell>
         </AppProvider>
