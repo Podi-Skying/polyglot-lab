@@ -4,12 +4,15 @@
 
 A free, local-first personal language learning platform. English and Japanese first, built to support any language. No account, no subscription, no paid APIs: your data stays in your browser.
 
-Milestone 1 (this version) is the **Personal Learning Dashboard**: open it and you know what to study today.
+Open it and you know what to study today, what to review, and which sentence comes next.
 
 - Daily plan generated automatically from your language split (default 120 min: English 70% / Japanese 30%)
 - Tick off tasks, skip them, or log extra study
 - Adjust daily time, language shares, levels, goals and the method mix (Chunks · 100LS · SSS · Vocabulary · Speaking)
 - Weekly stats by day, language and method
+- **Materials library** with a built-in Dragon English 100 course frame: import your own copy's sentences (paste, text file, or PDF read in the browser) and practise them with 中翻英 active recall
+- **Spaced repetition** for chunks, words, sentences and mistakes (Again / Hard / Good / Easy), plus a timed Hidden Moments quick review
+- Chunks Library, Vocabulary Library and Mistake Bank
 - JSON backup and restore
 - Works on phone, tablet and desktop; Traditional Chinese UI (English available)
 
@@ -26,7 +29,7 @@ npm run build      # static site in out/
 
 - [Product requirements](docs/PRD.md)
 - [Learning methods research](docs/LEARNING_METHODS.md)
-- [Learning Materials System (next phase)](docs/LEARNING_MATERIALS_SYSTEM.md)
+- [Learning Materials System](docs/LEARNING_MATERIALS_SYSTEM.md)
 - [Data model](docs/DATA_MODEL.md)
 - [Technical architecture](docs/TECHNICAL_ARCHITECTURE.md)
 - [Roadmap](docs/DEVELOPMENT_ROADMAP.md)
@@ -34,3 +37,5 @@ npm run build      # static site in out/
 ## Your data
 
 Everything is stored in this browser's IndexedDB. Clearing site data deletes it, and it does not sync between devices. Export a backup from **設定 → 資料與備份** at least once a month.
+
+Book content you import is copyrighted: it stays in your browser and in your own backups. Don't commit it to this repository or share those backups publicly.

@@ -51,6 +51,10 @@ export interface AppSettings {
   showStreak: boolean;
   interfaceLanguage: "zh-Hant" | "en";
   translationLanguage: string;
+  /** Spaced-repetition ladder in days. Index = card step. Default [0, 1, 3, 7, 14, 30]. */
+  reviewIntervals: number[];
+  /** Target number of new course units per language per day (2–3 recommended). */
+  newUnitsPerDay: number;
   updatedAt: string;
 }
 
@@ -83,27 +87,236 @@ export interface StudySession {
 }
 
 /* ------------------------------------------------------------------ */
-/* Reserved for upcoming milestones. Tables exist in the DB schema so  */
-/* exports stay forward compatible; there is no UI for them yet.       */
+/* Milestone 2: learning engine + materials foundation (schema v2)     */
 /* ------------------------------------------------------------------ */
 
-/** Mistake Bank: errors from writing/speaking, re-tested periodically. */
+export const MATERIAL_TYPES = ["textbook", "listening", "reading", "real_life", "personal"] as const;
+export type MaterialType = (typeof MATERIAL_TYPES)[number];
+
+export const MATERIAL_STATUSES = ["not_started", "in_progress", "completed", "archived"] as const;
+export type MaterialStatus = (typeof MATERIAL_STATUSES)[number];
+
+export type MaterialSourceType = "manual" | "url" | "text" | "markdown" | "json" | "pdf";
+
+/** A book, course, channel, article collection or personal set of sentences. */
+export interface Material {
+  id: string;
+  title: string;
+  languageId: string;
+  type: MaterialType;
+  sourceType: MaterialSourceType;
+  sourceUrl?: string;
+  fileName?: string;
+  author?: string;
+  estimatedLevel?: string;
+  description?: string;
+  learningMethods: LearningMethod[];
+  status: MaterialStatus;
+  isFavourite: boolean;
+  /** Set when created from a built-in course frame, e.g. "dragon-english-100". */
+  courseKey?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const UNIT_STATUSES = ["new", "learning", "practising", "reviewing", "mastered"] as const;
+export type UnitStatus = (typeof UNIT_STATUSES)[number];
+
+/**
+ * One independently practisable piece of a material, e.g. one of 100 sentences.
+ * `prompt` is the cue shown for active recall (e.g. the Japanese/Chinese sentence);
+ * `content` is the target-language text / reference answer.
+ * Content imported by the learner stays in their browser only.
+ */
+export interface LearningUnit {
+  id: string;
+  materialId: string;
+  languageId: string;
+  unitNumber: number;
+  title: string;
+  prompt?: string;
+  content?: string;
+  translation?: string;
+  grammarNotes?: string;
+  pattern?: string;
+  notes?: string;
+  status: UnitStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const ACTIVITY_TYPES = ["read", "understand", "extract", "listen", "imitate", "retrieve", "apply", "review", "assess"] as const;
+export type ActivityType = (typeof ACTIVITY_TYPES)[number];
+
+export const ASSESSMENT_DIMENSIONS = ["understanding", "recall", "listening", "speaking", "application"] as const;
+export type AssessmentDimension = (typeof ASSESSMENT_DIMENSIONS)[number];
+
+/**
+ * What was done with a unit. Progress and scores are derived from these rows
+ * (nothing is stored twice). Self-assessment scores are 0–5 and are always
+ * presented as self-assessment, never as an objective test.
+ */
+export interface LearningActivity {
+  id: string;
+  learningUnitId: string;
+  materialId: string;
+  languageId: string;
+  date: string; // YYYY-MM-DD
+  activityType: ActivityType;
+  /** Recall attempt typed by the learner. */
+  answer?: string;
+  /** Review grade for "retrieve"/"review". */
+  grade?: ReviewGrade;
+  /** Self-assessment for "assess". */
+  scores?: Partial<Record<AssessmentDimension, number>>;
+  /** Free-form application sentence for "apply". */
+  text?: string;
+  notes?: string;
+  completedAt: string;
+}
+
+export const CHUNK_CATEGORIES = [
+  "functional_words",
+  "opinions",
+  "reasons",
+  "agreeing",
+  "disagreeing",
+  "clarification",
+  "uncertainty",
+  "suggestions",
+  "comparisons",
+  "conclusions",
+  "daily_conversation",
+  "self_introduction",
+  "work",
+  "education",
+  "travel",
+  "ielts_speaking",
+  "ielts_writing",
+  "academic",
+  "other",
+] as const;
+export type ChunkCategory = (typeof CHUNK_CATEGORIES)[number];
+
+export interface Chunk {
+  id: string;
+  languageId: string;
+  expression: string;
+  translation: string;
+  category: ChunkCategory;
+  examples: string[];
+  usageNotes?: string;
+  formality?: "formal" | "neutral" | "casual";
+  notes?: string;
+  materialId?: string;
+  learningUnitId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const VOCAB_CATEGORIES = [
+  "everyday",
+  "academic",
+  "professional",
+  "travel",
+  "technology",
+  "idiom",
+  "phrasal_verb",
+  "collocation",
+  "verb",
+  "adjective",
+  "particle",
+  "kanji",
+  "other",
+] as const;
+export type VocabCategory = (typeof VOCAB_CATEGORIES)[number];
+
+export interface Vocabulary {
+  id: string;
+  languageId: string;
+  word: string;
+  pronunciation?: string;
+  translation: string;
+  partOfSpeech?: string;
+  exampleSentence?: string;
+  exampleTranslation?: string;
+  category: VocabCategory;
+  /** Multiple Track Attack: vivid / absurd personal association. */
+  mnemonic?: string;
+  source?: string;
+  materialId?: string;
+  learningUnitId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const MISTAKE_CATEGORIES = [
+  "grammar",
+  "vocabulary",
+  "word_order",
+  "pronunciation",
+  "listening",
+  "natural_expression",
+] as const;
+export type MistakeCategory = (typeof MISTAKE_CATEGORIES)[number];
+
+/** Mistake Bank: errors from writing/speaking/recall, re-tested on the review scheduler. */
 export interface Mistake {
   id: string;
   languageId: string;
-  /** Where it happened, e.g. "writing", "conversation". */
+  /** Where it happened, e.g. "recall", "writing", "conversation". */
   context: string;
   original: string;
   correction: string;
   explanation?: string;
-  category?: string; // grammar, word choice, particle, pronunciation…
-  nextReviewAt?: string;
-  reviewCount: number;
+  category?: MistakeCategory;
+  materialId?: string;
+  learningUnitId?: string;
   resolved: boolean;
+  createdAt: string;
+  /** @deprecated v1 field; scheduling now lives in reviewCards. */
+  nextReviewAt?: string;
+  /** @deprecated v1 field; see reviewCards. */
+  reviewCount?: number;
+}
+
+export const REVIEW_ITEM_TYPES = ["chunk", "vocabulary", "unit", "mistake"] as const;
+export type ReviewItemType = (typeof REVIEW_ITEM_TYPES)[number];
+
+export const REVIEW_GRADES = ["again", "hard", "good", "easy"] as const;
+export type ReviewGrade = (typeof REVIEW_GRADES)[number];
+
+/** Shared spaced-repetition state: exactly one card per reviewable item. */
+export interface ReviewCard {
+  id: string;
+  itemType: ReviewItemType;
+  itemId: string;
+  languageId: string;
+  /** Index into settings.reviewIntervals; may exceed it (intervals then double). */
+  step: number;
+  intervalDays: number;
+  dueDate: string; // YYYY-MM-DD
+  reviewCount: number;
+  lapses: number;
+  lastGrade?: ReviewGrade;
+  lastReviewedAt?: string;
   createdAt: string;
 }
 
-/** Real-Life Application Tracker: actual use of a language outside study. */
+export interface ReviewLog {
+  id: string;
+  cardId: string;
+  itemType: ReviewItemType;
+  itemId: string;
+  languageId: string;
+  grade: ReviewGrade;
+  date: string;
+  prevIntervalDays: number;
+  nextIntervalDays: number;
+  reviewedAt: string;
+}
+
+/** Real-Life Application Tracker: actual use of a language outside study. (UI: Milestone 6) */
 export interface RealLifeUse {
   id: string;
   date: string; // YYYY-MM-DD

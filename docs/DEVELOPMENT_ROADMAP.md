@@ -13,24 +13,25 @@ Full scope and rationale: [PRD.md](./PRD.md) §14–15. The materials-first orde
 - Local persistence in IndexedDB; validated JSON export/import; erase all data
 - Traditional Chinese UI with English as a second interface language
 
-## Milestone 2: Learning Engine + Materials foundation (next)
+## ✅ Milestone 2: Learning Engine + Materials foundation
 
-Designed together because units link to chunks, vocabulary and review cards.
+Designed together because units link to chunks, vocabulary and review cards. Covers the foundation of the original Milestone 3.
 
-- Data: `materials`, `learningUnits`, `learningActivities`, chunks, vocabulary, review state (Dexie schema v2 + migration; v1 backups still import)
-- Chunks Library and Vocabulary Library, linked back to their source unit
-- One spaced-repetition scheduler (same day / 1 / 3 / 7 / 14 / 30 days, adjustable; Again / Hard / Good / Easy)
-- **Mistake Bank** on the same scheduler, linked to material and unit
-- Personal Sentence Collection
+- Data: `materials`, `learningUnits`, `learningActivities`, chunks, vocabulary, review cards and logs (Dexie schema v2 + migration; v1 backups still import)
+- `/materials/` library: five material types, search, filters, favourite, archive; add by hand or with a source link
+- **Dragon English 100 — Sentence Mastery Course**: 100-unit course frame in code; prompts and reference answers imported by the learner and stored only in their browser
+- Import from pasted text, `.txt` / `.md`, or **PDF read in the browser** (pdf.js; the file never leaves the device). Drill-book layout (numbered prompts, then the answers) is paired automatically; blocks whose counts don't match are shown for a one-click fix instead of being guessed
+- Unit workflow: understand → 中翻英 active recall → apply → extract chunks/words → 0–5 self-assessment; Mastered only after stable recall **and** application
+- One spaced-repetition scheduler (same day / 1 / 3 / 7 / 14 / 30 days, adjustable; Again / Hard / Good / Easy) for chunks, words, units and mistakes
+- Chunks Library, Vocabulary Library (mnemonic field), **Mistake Bank** linked to material and unit
+- Review session with keyboard shortcuts and **Hidden Moments** timed quick review
+- Daily plan tasks link to concrete material: due reviews first, then 2–3 new units, fewer when reviews pile up
 
-## Milestone 3: Learning Materials System
+## Milestone 3: Materials, continued
 
-- `/materials/` library: five material types, search, filters, favourite, archive
-- Add materials manually, by URL, from TXT/Markdown/JSON, and from PDF (client-side text extraction + review step; text only, PDF stays on the device)
-- **Dragon English 100 — Sentence Mastery Course**: 100-unit course frame in code; prompts and reference answers entered or imported by the learner, stored only locally
-- Unit workflow: read → understand → extract → retrieve (中翻英 active recall) → apply → review; five 0–5 self-assessment dimensions; Mastered only after stable recall
-- Daily plan picks content: due reviews first, then in-progress material, then new units (2–3 new sentences/day, adjusted for review load)
+- TXT/Markdown/JSON import for other material types; OCR notice → OCR for scanned PDFs
 - Validate the shared unit model with one Japanese material
+- Personal Sentence Collection; per-material notes and reading position
 
 ## Milestone 4: Listening & Reading
 

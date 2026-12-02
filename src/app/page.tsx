@@ -14,6 +14,7 @@ import { getDB } from "@/lib/db";
 import { parseDateKey, weekOf } from "@/lib/dates";
 import { computeWeeklyStats, currentStreak } from "@/lib/analytics/stats";
 import { isRestDay } from "@/lib/scheduling/plan";
+import { buildTaskHints } from "@/lib/review/hints";
 
 export default function DashboardPage() {
   const { t, locale } = useI18n();
@@ -22,13 +23,16 @@ export default function DashboardPage() {
 
   const data = useLiveQuery(async () => {
     const db = getDB();
-    const [tasks, weekTasks, weekSessions, allSessions] = await Promise.all([
+    const [tasks, weekTasks, weekSessions, allSessions, materials, units, cards] = await Promise.all([
       db.dailyTasks.where("date").equals(today).toArray(),
       db.dailyTasks.where("date").between(week[0], week[6], true, true).toArray(),
       db.studySessions.where("date").between(week[0], week[6], true, true).toArray(),
       settings.showStreak ? db.studySessions.toArray() : Promise.resolve([]),
+      db.materials.toArray(),
+      db.learningUnits.toArray(),
+      db.reviewCards.toArray(),
     ]);
-    return { tasks, weekTasks, weekSessions, allSessions };
+    return { tasks, weekTasks, weekSessions, allSessions, materials, units, cards };
   }, [today, settings.showStreak]);
 
   const dateLabel = parseDateKey(today).toLocaleDateString(locale, {
@@ -44,12 +48,13 @@ export default function DashboardPage() {
   const streak = settings.showStreak ? currentStreak(data.allSessions, today) : null;
   const activeLanguages = languages.filter((l) => l.isActive);
   const rest = isRestDay(today, settings) && data.tasks.length === 0;
+  const hints = buildTaskHints(languages, data.materials, data.units, data.cards, today, settings.newUnitsPerDay);
 
   return (
     <>
       <PageHeader title={t.dashboard.title} subtitle={dateLabel} />
       <div className="grid gap-5 lg:grid-cols-5">
-        <div className="space-y-5 lg:col-span-3">
+        <div className="min-w-0 space-y-5 lg:col-span-3">
           {activeLanguages.length === 0 ? (
             <EmptyState
               icon={<LanguagesIcon className="size-6" aria-hidden />}
@@ -66,11 +71,11 @@ export default function DashboardPage() {
           ) : (
             <>
               <DailyProgress tasks={data.tasks.filter((x) => x.status !== "skipped")} sessions={todaySessions} languages={languages} />
-              <TaskList tasks={data.tasks} languages={languages} date={today} />
+              <TaskList tasks={data.tasks} languages={languages} date={today} hints={hints} />
             </>
           )}
         </div>
-        <div className="space-y-5 lg:col-span-2">
+        <div className="min-w-0 space-y-5 lg:col-span-2">
           <WeekSummary stats={stats} languages={languages} target={settings.dailyTargetMinutes} today={today} streak={streak} />
           <StudyLog sessions={todaySessions} languages={languages} date={today} />
         </div>

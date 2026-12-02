@@ -1,4 +1,4 @@
-import { getDB, type PolyglotDB } from "./index";
+import { allTables, getDB, type PolyglotDB } from "./index";
 import type { AppSettings, DailyTask, Language, LearningMethod, StudySession } from "@/types";
 import { generateDailyPlan } from "@/lib/scheduling/plan";
 import { normalizePriorities } from "@/lib/scheduling/priorities";
@@ -122,17 +122,24 @@ export async function addLanguage(lang: Language, db: PolyglotDB = getDB()): Pro
 
 /** Remove a language and everything recorded for it. */
 export async function deleteLanguage(id: string, db: PolyglotDB = getDB()): Promise<void> {
-  await db.transaction(
-    "rw",
-    [db.languages, db.dailyTasks, db.studySessions, db.mistakes, db.realLifeUses],
-    async () => {
-      await db.languages.delete(id);
-      await db.dailyTasks.where("languageId").equals(id).delete();
-      await db.studySessions.where("languageId").equals(id).delete();
-      await db.mistakes.where("languageId").equals(id).delete();
-      await db.realLifeUses.where("languageId").equals(id).delete();
-    },
-  );
+  await db.transaction("rw", allTables(db).filter((t) => t.name !== "settings"), async () => {
+    await db.languages.delete(id);
+    for (const table of [
+      db.dailyTasks,
+      db.studySessions,
+      db.mistakes,
+      db.realLifeUses,
+      db.materials,
+      db.learningUnits,
+      db.learningActivities,
+      db.chunks,
+      db.vocabulary,
+      db.reviewCards,
+      db.reviewLogs,
+    ]) {
+      await table.where("languageId").equals(id).delete();
+    }
+  });
   await renormaliseActive(db);
 }
 
