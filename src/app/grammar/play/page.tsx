@@ -5,7 +5,8 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
-import { fmt, useI18n } from "@/i18n";
+import { fmt } from "@/i18n";
+import { useQuizText } from "@/components/grammar/useQuizText";
 import { RealmFrame, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { useGrammarData } from "@/components/grammar/useGrammarData";
 import { MissionTask, type AnswerRecord } from "@/components/grammar/MissionTask";
@@ -29,9 +30,8 @@ export default function GrammarPlayPage() {
 }
 
 function Play() {
-  const { t, locale } = useI18n();
+  const t = useQuizText();
   const G = t.grammar;
-  const en = locale === "en";
   const params = useSearchParams();
   const review = params.get("review") === "1";
   const chapterParam = params.get("chapter") as ChapterDef["id"] | null;
@@ -129,7 +129,7 @@ function Play() {
                 const p = grammarPoint(u.id)!;
                 return (
                   <li key={u.id} className="realm-glow rounded-xl bg-black/30 px-4 py-3 text-sm">
-                    {fmt(G.levelUp, { card: en ? p.titleEn : p.title, level: u.level })}
+                    {fmt(G.levelUp, { card: p.titleEn, level: u.level })}
                   </li>
                 );
               })}
@@ -152,7 +152,7 @@ function Play() {
   const last = index + 1 >= round.items.length;
   const chapterName = review ? t.nav.review : (() => {
     const c = CHAPTERS.find((x) => x.id === (item.type === "forge" ? "forge" : item.mission.chapter));
-    return c ? (en ? c.nameEn : c.name) : "";
+    return c ? (c.nameEn) : "";
   })();
 
   return (

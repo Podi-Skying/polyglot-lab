@@ -117,7 +117,7 @@ export default function GrammarPage() {
                         {p.label}
                       </span>
                       <span className="min-w-0">
-                        <span className="block truncate text-sm font-medium">{en ? p.titleEn : p.title}</span>
+                        <span className="block truncate text-sm font-medium">{p.titleEn}</span>
                         <span className="flex flex-wrap items-center gap-x-1.5 text-xs">
                           {stage === "new" ? <span className="text-muted">{G.stages.new}</span> : <StageLabel level={mastery.level} />}
                           {stage !== "new" && <span className="text-muted">· {G.stages[stage]}</span>}

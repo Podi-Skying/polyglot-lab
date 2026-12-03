@@ -257,3 +257,22 @@ describe("readings on their own characters", () => {
     expect(romajiPerMora("った")).toEqual(["t", "ta"]);
   });
 });
+
+describe("quiz text has no Chinese go-between", () => {
+  // Characters that appear in Chinese explanations but never in this workshop's Japanese.
+  const chinese = /[的是這們個裡麼說還沒對學讀寫]/;
+  const strings = (v: unknown): string[] => (typeof v === "string" ? [v] : v && typeof v === "object" ? Object.values(v).flatMap(strings) : []);
+  it("English quiz strings, glosses, rules and prompts", async () => {
+    const { grammarEn } = await import("@/i18n/grammar.en");
+    const { NOUNS, VERBS, GRAMMAR_POINTS, MISSIONS, CHAPTERS } = await import("@/data/japanese");
+    const all = [
+      ...strings(grammarEn),
+      ...NOUNS.map((n) => n.meaningEn),
+      ...VERBS.map((v) => v.meaningEn),
+      ...GRAMMAR_POINTS.flatMap((p) => [p.titleEn, p.ruleEn, p.exampleMeaningEn]),
+      ...MISSIONS.map((m) => m.sayEn),
+      ...CHAPTERS.flatMap((c) => [c.nameEn, c.loreEn]),
+    ];
+    expect(all.filter((s) => !s || chinese.test(s))).toEqual([]);
+  });
+});

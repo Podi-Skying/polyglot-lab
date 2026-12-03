@@ -106,7 +106,7 @@ export const grammarEn: typeof grammarZh = {
   forgeTitle: "Verb Forge",
   classQuestion: "What kind of verb is “{verb}”?",
   classes: { godan: "Godan (u-verb)", ichidan: "Ichidan (ru-verb)", irregular: "Irregular (する / 来る)" },
-  formTarget: "Forge",
+  formTarget: "Target form",
   teForm: "te-form (connecting)",
   pickStem: "Stem",
   pickEnding: "Ending",

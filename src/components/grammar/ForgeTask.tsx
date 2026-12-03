@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Check, Hammer, Lightbulb, Volume2, X } from "lucide-react";
-import { fmt, useI18n } from "@/i18n";
+import { fmt } from "@/i18n";
 import { formPointId, gid, grammarPoint, verbById } from "@/data/japanese";
 import { ENDINGS, conjugate, forgeCorrect, specFromKey, stemOptions, isTe, type ForgeForm, type VerbClass } from "@/lib/japanese/verbs";
 import { seededShuffle } from "@/lib/japanese/sentence";
@@ -12,6 +12,7 @@ import type { AnswerRecord } from "./MissionTask";
 import { Jp, type Reading } from "./Jp";
 import { toRomaji } from "@/lib/japanese/romaji";
 import { stepText } from "./text";
+import { useQuizText } from "./useQuizText";
 
 type ClassPick = "godan" | "ichidan" | "irregular";
 const classOf = (c: VerbClass): ClassPick => (c === "suru" || c === "kuru" ? "irregular" : c);
@@ -39,9 +40,8 @@ export function ForgeTask({
   onNext: (firstTry: boolean) => void;
   last: boolean;
 }) {
-  const { t, locale } = useI18n();
+  const t = useQuizText();
   const G = t.grammar;
-  const en = locale === "en";
   const verb = verbById(verbId)!;
   const spec = specFromKey(form);
   const answer = conjugate(verb, spec);
@@ -93,7 +93,7 @@ export function ForgeTask({
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span className="rounded-full bg-white/5 px-3 py-1 text-muted">{G.kinds.forge}</span>
-        <span className="text-muted">{en ? verb.meaningEn : verb.meaning}</span>
+        <span className="text-muted">{verb.meaningEn}</span>
       </div>
       <p className="mt-4 text-center text-4xl font-semibold">
         <Jp text={verb.dict} kana={verb.kana} reading={reading} />
@@ -123,10 +123,10 @@ export function ForgeTask({
       {cls && (
         <div className="realm-rise mt-5">
           <p className="text-sm">
-            <span className="text-muted">{G.formTarget}：</span>
+            <span className="text-muted">{G.formTarget}: </span>
             <span className="font-semibold text-[var(--lavender)]">{target}</span>
           </p>
-          {hint && <p className="mt-2 rounded-xl bg-[var(--primary)]/10 px-4 py-3 text-sm">{en ? point.ruleEn : point.rule}</p>}
+          {hint && <p className="mt-2 rounded-xl bg-[var(--primary)]/10 px-4 py-3 text-sm">{point.ruleEn}</p>}
           <p className="mt-3 text-xs text-muted">{G.pickStem}</p>
           <div className="mt-1 flex flex-wrap gap-2">
             {stems.map((s) => (

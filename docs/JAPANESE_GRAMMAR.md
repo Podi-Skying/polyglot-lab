@@ -63,6 +63,27 @@ build / fix / choose. Data in `src/data/japanese.ts`.
   stays as a fallback. Regenerate with `scripts/ja-audio-list.ts` + `scripts/ja_audio.py`
   when tasks or verbs change (a test fails if a line has no clip).
 
+## Quiz language (2026-12-03, Kai's learning-method spec)
+
+No Chinese inside a quiz. Everything on the /grammar/play screen is Japanese plus English whatever
+the interface language: task prompts (`sayEn`), word-card glosses (`meaningEn`), lesson rules and
+example translations (`ruleEn`, `exampleMeaningEn`), feedback, hints, forge rule steps and the
+explanation saved to the Mistake Bank. `useQuizText()` (src/components/grammar/useQuizText.ts) gives
+these components the English workshop strings. Grammar card names on the hub are shown in English
+too. Chrome outside a quiz (hub headings, chapter blurbs, nav) keeps the interface language, as
+agreed with the vocabulary thread. The Chinese fields in src/data/japanese.ts are no longer shown in
+quizzes. A test fails if Chinese shows up in the quiz strings.
+
+How the spec's Japanese question types map onto the workshop:
+
+| Spec type | Workshop task |
+| --- | --- |
+| C11 particle cloze | Build and fix tasks: pick the particle after each noun |
+| C12 conjugation cloze, verb forms | Verb Forge (class → stem + ending), live verb form in build tasks |
+| S13/S14 sentence building, error correction | Build, fix and choose tasks |
+| C15 dialogue context | The listener decides polite or plain form |
+| C13 kana cloze, V05–V09 word ↔ English, C14 | Not built yet: these are vocabulary types for a Japanese word deck |
+
 ## Not built yet
 
 - 名詞擴充鏈 (の) and 自由造句 (free production) chapters.

@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Check, Lightbulb, Trash2, Volume2, X } from "lucide-react";
-import { fmt, useI18n } from "@/i18n";
+import { fmt } from "@/i18n";
 import { CHAPTER_PARTICLES, nounById, verbById, type MissionDef } from "@/data/japanese";
 import {
   PARTICLES,
@@ -24,6 +24,7 @@ import type { CardSkill, MistakeCategory } from "@/types";
 import { realmGhost, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { Jp, type Reading } from "./Jp";
 import { hintText, issueText } from "./text";
+import { useQuizText } from "./useQuizText";
 
 export interface AnswerRecord {
   skill: CardSkill;
@@ -60,9 +61,8 @@ export function MissionTask({
   onNext: (firstTry: boolean) => void;
   last: boolean;
 }) {
-  const { t, locale } = useI18n();
+  const t = useQuizText();
   const G = t.grammar;
-  const en = locale === "en";
   const start = useMemo(() => (mission.kind === "fix" ? fixStart(mission) : null), [mission]);
   const [parts, setParts] = useState<Part[]>(start?.parts ?? []);
   const [form, setForm] = useState<Partial<VerbForm>>(start?.form ?? {});
@@ -225,7 +225,7 @@ export function MissionTask({
   });
   const marker = <span className="h-12 w-1 shrink-0 self-center rounded-full bg-[var(--gold)] shadow-[0_0_10px_rgba(235,201,143,0.8)]" aria-hidden />;
 
-  const say = en ? mission.sayEn : mission.say;
+  const say = mission.sayEn;
   // The verb follows every switch as it is flipped; unset ones read as positive / non-past / plain until chosen.
   const vs = verbSurface({ verb: mission.verb, form: { polarity: form.polarity ?? "positive", tense: form.tense ?? "nonpast", politeness: form.politeness ?? "plain" } });
   const locked = !!result;
@@ -378,7 +378,7 @@ export function MissionTask({
                         className={`flex min-h-12 cursor-grab touch-none flex-col items-start rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-left select-none transition-[transform,opacity] hover:border-[var(--primary)]/60 active:scale-[0.97] ${drag?.active && drag.source === "tray" && drag.noun === id ? "opacity-30" : ""}`}
                       >
                         <Jp text={n.surface} kana={n.kana} reading={reading} className="text-lg" />
-                        <span className="text-xs text-muted">{en ? n.meaningEn : n.meaning}</span>
+                        <span className="text-xs text-muted">{n.meaningEn}</span>
                       </button>
                     );
                   })}
@@ -387,7 +387,7 @@ export function MissionTask({
 
               {/* The verb's form, one dimension at a time. */}
               <p className="mt-4 text-xs text-muted">
-                {G.verbCard} · <span lang="ja">{verb.dict}</span> {en ? verb.meaningEn : verb.meaning}
+                {G.verbCard} · <span lang="ja">{verb.dict}</span> {verb.meaningEn}
               </p>
               <div className="mt-1 grid gap-2 sm:grid-cols-3">
                 <Dim label={G.dims.polarity} value={form.polarity} options={["positive", "negative"] as const} names={G.polarity} onPick={(polarity) => setForm((f) => ({ ...f, polarity }))} />
