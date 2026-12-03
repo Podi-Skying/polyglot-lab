@@ -93,23 +93,83 @@ export function ingForm(verb: string): string {
   return v + "ing";
 }
 
-/** Adverb from an adjective (anxious → anxiously, happy → happily, gentle → gently, basic → basically). */
+/** Adverbs that don't follow the -ly rules. */
+const ADVERB_EXCEPTIONS: Record<string, string> = { good: "well", true: "truly", whole: "wholly", due: "duly", public: "publicly", shy: "shyly", sly: "slyly", dry: "drily" };
+
+/** Adverb from an adjective (anxious → anxiously, happy → happily, gentle → gently, basic → basically, full → fully). */
 export function adverbOf(adj: string): string | null {
   const a = adj.toLowerCase();
+  if (ADVERB_EXCEPTIONS[a]) return ADVERB_EXCEPTIONS[a];
   if (!/^[a-z]{3,}$/.test(a) || a.endsWith("ly")) return null;
   if (/[^aeiou]y$/.test(a)) return a.slice(0, -1) + "ily";
-  if (a.endsWith("le")) return a.slice(0, -1) + "y";
+  if (/[^aeiou]le$/.test(a)) return a.slice(0, -1) + "y";
   if (a.endsWith("ic")) return a + "ally";
+  if (a.endsWith("ll")) return a + "y";
   return a + "ly";
 }
 
-/** Comparative and superlative, only where spelling decides it: three or more syllables take more / most. */
-export function comparativeOf(adj: string): { comparative: string; superlative: string } | null {
+/** How the adverb is made, in plain English, for feedback. */
+export function adverbRule(adj: string): string {
   const a = adj.toLowerCase();
-  if (!/^[a-z]+$/.test(a)) return null;
+  if (ADVERB_EXCEPTIONS[a]) return `“${a}” is irregular: the adverb is “${ADVERB_EXCEPTIONS[a]}”.`;
+  if (/[^aeiou]y$/.test(a)) return "Consonant + y: change y to i, then add -ly.";
+  if (/[^aeiou]le$/.test(a)) return "Ending in consonant + -le: drop the e and add -y.";
+  if (a.endsWith("ic")) return "Ending in -ic: add -ally.";
+  if (a.endsWith("ll")) return "Ending in -ll: add -y.";
+  return "Most adjectives: add -ly.";
+}
+
+const IRREGULAR_DEGREE: Record<string, [string, string]> = {
+  good: ["better", "best"], well: ["better", "best"], bad: ["worse", "worst"], far: ["further", "furthest"],
+  little: ["less", "least"], many: ["more", "most"], much: ["more", "most"],
+};
+
+/**
+ * Comparative and superlative, only where the rules are sure: the irregular few, one-syllable adjectives
+ * (big → bigger, large → larger, dry → drier), two-syllable ones ending in consonant + y (happy → happier),
+ * and three or more syllables (more / most). Other two-syllable adjectives vary, so they're left out.
+ */
+export function comparativeOf(adj: string): { comparative: string; superlative: string; rule: string } | null {
+  const a = adj.toLowerCase();
+  if (IRREGULAR_DEGREE[a]) return { comparative: IRREGULAR_DEGREE[a][0], superlative: IRREGULAR_DEGREE[a][1], rule: `“${a}” is irregular: ${a} – ${IRREGULAR_DEGREE[a].join(" – ")}.` };
+  if (!/^[a-z]{2,}$/.test(a)) return null;
+  // Participle adjectives (tired, bored, interesting) and a few one-syllable words take more / most.
+  if (/(ed|ing)$/.test(a) || ["fun", "real", "right", "wrong", "just"].includes(a)) return null;
   const syllables = (a.replace(/e$/, "").match(/[aeiouy]+/g) ?? []).length;
-  if (syllables >= 3) return { comparative: `more ${a}`, superlative: `most ${a}` };
-  return null;
+  if (syllables >= 3) return { comparative: `more ${a}`, superlative: `most ${a}`, rule: "Three or more syllables: use more / most." };
+  if (syllables === 2) {
+    if (!/[^aeiou]y$/.test(a)) return null;
+    const stem = a.slice(0, -1) + "i";
+    return { comparative: stem + "er", superlative: stem + "est", rule: "Two syllables ending in consonant + y: change y to i, then add -er / -est." };
+  }
+  if (a.endsWith("e")) return { comparative: a + "r", superlative: a + "st", rule: "Ending in -e: add -r / -st." };
+  if (/[^aeiou]y$/.test(a)) return { comparative: a.slice(0, -1) + "ier", superlative: a.slice(0, -1) + "iest", rule: "Consonant + y: change y to i, then add -er / -est." };
+  if (/[^aeiou][aeiou][^aeiouwxy]$/.test(a) && !/[aeiou]{2}[^aeiou]$/.test(a)) {
+    const d = a + a.at(-1);
+    return { comparative: d + "er", superlative: d + "est", rule: "One syllable ending consonant–vowel–consonant: double the last letter, then add -er / -est." };
+  }
+  return { comparative: a + "er", superlative: a + "est", rule: "One syllable: add -er / -est." };
+}
+
+/** Why a verb's past forms are what they are, for feedback. */
+export function verbRule(verb: string): string {
+  const head = verb.trim().toLowerCase().split(/\s+/)[0];
+  const irr = irregular(head);
+  if (irr) return `“${head}” is irregular: ${head} – ${irr[0]} – ${irr[1]}.`;
+  if (head.endsWith("e")) return "Regular verb ending in -e: add -d.";
+  if (/[^aeiou]y$/.test(head)) return "Regular verb, consonant + y: change y to i, then add -ed.";
+  if (/[^aeiou][aeiou][^aeiouwxy]$/.test(head)) return "Regular verb ending consonant–vowel–consonant: the last letter doubles before -ed in one-syllable verbs (and in longer ones stressed at the end).";
+  return "Regular verb: add -ed.";
+}
+
+/** Particles that complete phrasal verbs ("give up", "look after"). */
+export const PARTICLES = ["up", "down", "out", "off", "on", "in", "away", "back", "over", "through", "about", "around", "after", "into", "for", "with", "across", "along"];
+
+/** A two-word phrasal verb split into verb and particle ("give up" → ["give", "up"]), or null. */
+export function phrasalParts(phrase: string): [string, string] | null {
+  const parts = phrase.trim().toLowerCase().split(/\s+/);
+  if (parts.length !== 2 || !/^[a-z]+$/.test(parts[0]) || !PARTICLES.includes(parts[1])) return null;
+  return [parts[0], parts[1]];
 }
 
 export interface Affix {

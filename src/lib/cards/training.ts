@@ -2,7 +2,7 @@ import type { CardActivity, CardSkill, Vocabulary } from "@/types";
 import { blankOut } from "./answer";
 import { shuffle } from "./battle";
 import { nextSkillFor, type CardMastery } from "./mastery";
-import { adverbOf, ingForm, misspellings, posOf, SUFFIXES, suffixOf, verbForms } from "./wordForms";
+import { adverbOf, adverbRule, comparativeOf, ingForm, misspellings, PARTICLES, phrasalParts, posOf, SUFFIXES, suffixOf, verbForms, verbRule } from "./wordForms";
 
 /*
  * English training is English-only: every cue is an English definition, an English sentence, a sound or
@@ -35,7 +35,15 @@ export type QuestionType =
   | "spelling-correction"
   | "verb-forms"
   | "error-correction"
-  | "passage-cloze";
+  | "passage-cloze"
+  | "definition-choice"
+  | "spelling-choice"
+  | "letter-order"
+  | "phrasal-particle"
+  | "audio-word"
+  | "audio-definition"
+  | "comparative"
+  | "word-formation";
 
 /** Names and instructions are English on purpose: the question itself is part of the English practice. */
 export const QUESTION_TYPES: Record<QuestionType, { name: string; instruction: string; suffix: string }> = {
@@ -58,6 +66,14 @@ export const QUESTION_TYPES: Record<QuestionType, { name: string; instruction: s
   "verb-forms": { name: "Verb Forms", instruction: "Type the verb form asked for.", suffix: "vf" },
   "error-correction": { name: "Error Correction", instruction: "One word is in the wrong form. Type the correct word.", suffix: "ec" },
   "passage-cloze": { name: "Passage Cloze", instruction: "Choose a word from the box for each gap.", suffix: "p" },
+  "definition-choice": { name: "Definition", instruction: "Choose the meaning of this word.", suffix: "dc" },
+  "spelling-choice": { name: "Spelling", instruction: "Choose the correct spelling.", suffix: "sp" },
+  "letter-order": { name: "Letter Order", instruction: "Put the letters in order and type the word.", suffix: "lo" },
+  "phrasal-particle": { name: "Phrasal Verb", instruction: "Choose the word that completes the phrasal verb.", suffix: "pv" },
+  "audio-word": { name: "Listen & Choose", instruction: "Listen, then choose the word you hear.", suffix: "aw" },
+  "audio-definition": { name: "Listen for Meaning", instruction: "Listen, then choose what the word means.", suffix: "ad" },
+  comparative: { name: "Comparative & Superlative", instruction: "Type the form asked for.", suffix: "cs" },
+  "word-formation": { name: "Word Formation", instruction: "Type the word in the form asked for.", suffix: "wf" },
 };
 
 /** One training question about one card (or, for a passage, several). */
@@ -90,6 +106,8 @@ export interface TrainingQuestion {
   accepted: string[];
   /** The answer as shown in feedback. */
   answerText: string;
+  /** Why the answer is what it is: a rule or a contrast, shown after the answer. English only. */
+  explain?: string;
   /** Passage cloze: one blank per card, and the word box. */
   blanks?: { cardId: string; sentence: string; answer: string }[];
   bank?: string[];
@@ -238,6 +256,7 @@ const contextualMeaning: Gen = (c) => {
     options: shuffle([c.card, ...d], c.rand).map((v) => ({ key: v.id, label: definitionOf(v)! })),
     answerKey: c.card.id,
     answerText: def,
+    explain: `In this sentence, “${c.card.word}” means: ${def}`,
   };
 };
 
@@ -275,6 +294,7 @@ function relation(kind: "synonym" | "antonym"): Gen {
       options: shuffle([{ key: "answer", label: answer }, ...d.map((v) => ({ key: v.id, label: v.word }))], c.rand),
       answerKey: "answer",
       answerText: answer,
+      explain: `“${c.card.word}” and “${answer}” are ${kind === "synonym" ? "close in meaning" : "opposite in meaning"}.`,
     };
   };
 }
@@ -290,6 +310,7 @@ const oddOneOut: Gen = (c) => {
     options: shuffle([{ key: "w", label: c.card.word }, ...syn.map((s, i) => ({ key: `s${i}`, label: s })), { key: "odd", label: odd.word }], c.rand),
     answerKey: "odd",
     answerText: odd.word,
+    explain: `“${c.card.word}”, “${syn[0]}” and “${syn[1]}” are close in meaning; “${odd.word}” is not.`,
   };
 };
 
@@ -313,6 +334,12 @@ const collocation: Gen = (c) => {
 };
 
 const POS = ["noun", "verb", "adjective", "adverb"] as const;
+const POS_ROLE: Record<(typeof POS)[number], string> = {
+  noun: "it names a person, thing, place or idea.",
+  verb: "it shows an action or a state.",
+  adjective: "it describes a noun.",
+  adverb: "it tells how, when, where or how much.",
+};
 
 /** Part of Speech: what the word is doing in a sentence (its card's word class). */
 const partOfSpeech: Gen = (c) => {
@@ -326,6 +353,7 @@ const partOfSpeech: Gen = (c) => {
     options: POS.map((p) => ({ key: p, label: p })),
     answerKey: pos,
     answerText: pos,
+    explain: `Here “${c.card.word}” is ${pos === "adjective" || pos === "adverb" ? "an" : "a"} ${pos}: ${POS_ROLE[pos]}`,
   };
 };
 
@@ -335,7 +363,7 @@ const affix: Gen = (c) => {
   if (!a) return null;
   const q = base(c, "affix", "recognition", "recognition", "choose");
   if (c.rand() < 0.5)
-    return { ...q, word: c.card.word, prompt: `The ending “-${a.suffix}” makes this word a…`, options: POS.map((p) => ({ key: p, label: p })), answerKey: a.makes, answerText: `-${a.suffix} → ${a.makes}` };
+    return { ...q, word: c.card.word, prompt: `The ending “-${a.suffix}” makes this word a…`, options: POS.map((p) => ({ key: p, label: p })), answerKey: a.makes, answerText: `-${a.suffix} → ${a.makes}`, explain: `“-${a.suffix}” makes ${a.makes === "adjective" || a.makes === "adverb" ? "an" : "a"} ${a.makes}. It means “${a.meaning}”.` };
   const meanings = [...new Set(SUFFIXES.map((s) => s.meaning))].filter((m) => m !== a.meaning);
   return {
     ...q,
@@ -344,6 +372,7 @@ const affix: Gen = (c) => {
     options: shuffle([{ key: "answer", label: a.meaning }, ...shuffle(meanings, c.rand).slice(0, 3).map((m, i) => ({ key: `d${i}`, label: m }))], c.rand),
     answerKey: "answer",
     answerText: `-${a.suffix}: ${a.meaning}`,
+    explain: `“-${a.suffix}” means “${a.meaning}”, and makes ${a.makes === "adjective" || a.makes === "adverb" ? "an" : "a"} ${a.makes}.`,
   };
 };
 
@@ -379,7 +408,8 @@ const spellingCorrection: Gen = (c) => {
   if (!isPlain(c.card.word) || c.card.word.length < 4) return null;
   const wrong = misspellings(c.card.word);
   if (!wrong.length) return null;
-  return { ...base(c, "spelling-correction", "recognition", "spelling", "type"), word: pickOne(wrong, c.rand), prompt: usableDefinition(c.card) };
+  const shown = pickOne(wrong, c.rand);
+  return { ...base(c, "spelling-correction", "recognition", "spelling", "type"), word: shown, prompt: usableDefinition(c.card), explain: spellingDiff(shown, c.card.word) };
 };
 
 /** Verb Forms: past simple or past participle. */
@@ -394,6 +424,7 @@ const verbFormsQ: Gen = (c) => {
     prompt: `Type the ${participle ? "past participle" : "past simple"} of “${c.card.word}”.`,
     accepted,
     answerText: accepted[0],
+    explain: verbRule(c.card.word),
   };
 };
 
@@ -410,6 +441,154 @@ const errorCorrection: Gen = (c) => {
     ...base(c, "error-correction", "recall", c.delayed ? "delayed_review" : "recall", "type"),
     sentence: s.replace(new RegExp(`\\b${c.card.word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i"), wrong),
     highlight: wrong,
+    explain: `The sentence needs the ${pos} “${c.card.word}”, not “${wrong}”.`,
+  };
+};
+
+/** Where a misspelling goes wrong, in plain words: "Not “recieve” but “receive”: ei, not ie." */
+export function spellingDiff(wrong: string, right: string): string {
+  let i = 0;
+  while (i < wrong.length && i < right.length && wrong[i].toLowerCase() === right[i].toLowerCase()) i++;
+  let j = 0;
+  while (j < wrong.length - i && j < right.length - i && wrong.at(-1 - j)!.toLowerCase() === right.at(-1 - j)!.toLowerCase()) j++;
+  const bad = wrong.slice(i, wrong.length - j);
+  const good = right.slice(i, right.length - j);
+  const what = !good ? `no “${bad}” there` : !bad ? `“${good}” is needed there` : `“${good}”, not “${bad}”`;
+  return `Not “${wrong}” but “${right}”: ${what}.`;
+}
+
+/** The cue for a spelling question: the definition, or the sentence with a gap. */
+function spellingCue(c: Ctx): { prompt?: string; sentence?: string } | null {
+  const def = usableDefinition(c.card);
+  if (def) return { prompt: def };
+  const s = sentenceWith(c.card, c.rand);
+  return s ? { sentence: blankOut(s, [c.card.word])! } : null;
+}
+
+/** Definition: the word shown on its own; choose its meaning. */
+const definitionChoice: Gen = (c) => {
+  const def = definitionOf(c.card);
+  const d = distractors(c, 3, (o) => !!definitionOf(o) && definitionOf(o) !== def);
+  if (!def || d.length < 3) return null;
+  return {
+    ...base(c, "definition-choice", "recognition", "recognition", "choose"),
+    word: c.card.word,
+    options: shuffle([c.card, ...d], c.rand).map((v) => ({ key: v.id, label: definitionOf(v)! })),
+    answerKey: c.card.id,
+    answerText: def,
+  };
+};
+
+/** Spelling: the right spelling among three likely mistakes. */
+const spellingChoice: Gen = (c) => {
+  if (!isPlain(c.card.word) || c.card.word.length < 5) return null;
+  const wrong = shuffle(misspellings(c.card.word), c.rand).slice(0, 3);
+  const cue = spellingCue(c);
+  if (wrong.length < 3 || !cue) return null;
+  return {
+    ...base(c, "spelling-choice", "recognition", "spelling", "choose"),
+    ...cue,
+    options: shuffle([{ key: "answer", label: c.card.word }, ...wrong.map((w, i) => ({ key: `d${i}`, label: w }))], c.rand),
+    answerKey: "answer",
+  };
+};
+
+/** Letter Order: the word's letters shuffled; type the word. Letters are given, so it practises but doesn't promote. */
+const letterOrder: Gen = (c) => {
+  const w = c.card.word;
+  if (!/^[a-z]{4,12}$/i.test(w)) return null;
+  const cue = spellingCue(c);
+  if (!cue) return null;
+  let mixed = w;
+  for (let k = 0; k < 6 && lower(mixed) === lower(w); k++) mixed = shuffle([...w], c.rand).join("");
+  if (lower(mixed) === lower(w)) mixed = [...w].reverse().join("");
+  if (lower(mixed) === lower(w)) return null;
+  return { ...base(c, "letter-order", "recognition", "spelling", "type"), ...cue, word: [...lower(mixed)].join(" ") };
+};
+
+/** Phrasal Verb: the particle missing from a phrasal verb, in its sentence or with its definition. */
+const phrasalParticle: Gen = (c) => {
+  const parts = phrasalParts(c.card.word);
+  if (!parts) return null;
+  const [verb, particle] = parts;
+  const s = sentenceWith(c.card, c.rand);
+  const def = usableDefinition(c.card) ?? definitionOf(c.card);
+  if (!s && !def) return null;
+  const sentence = s ? s.replace(new RegExp(`\\b(${verb})\\s+${particle}\\b`, "i"), "$1 ______") : undefined;
+  const d = shuffle(PARTICLES.filter((p) => p !== particle), c.rand).slice(0, 3);
+  return {
+    ...base(c, "phrasal-particle", "recognition", "recognition", "choose"),
+    sentence: sentence && sentence !== s ? sentence : undefined,
+    prompt: sentence && sentence !== s ? undefined : `${verb} ______ : ${def}`,
+    options: shuffle([particle, ...d], c.rand).map((p) => ({ key: p, label: p })),
+    answerKey: particle,
+    answerText: c.card.word,
+    explain: def ? `${c.card.word}: ${def}` : undefined,
+  };
+};
+
+/** Words that look or sound alike first: the same first letter, then a close length. */
+function lookAlikes(c: Ctx): Vocabulary[] {
+  const w = lower(c.card.word);
+  const score = (o: Vocabulary) => (lower(o.word)[0] === w[0] ? 0 : 10) + Math.abs(o.word.length - w.length);
+  return shuffle(c.others, c.rand)
+    .sort((a, b) => score(a) - score(b))
+    .slice(0, 3);
+}
+
+/** Listen & Choose: hear the word, choose it among look-alikes. */
+const audioWord: Gen = (c) => {
+  const d = lookAlikes(c);
+  if (!c.canSpeak || d.length < 3) return null;
+  return {
+    ...base(c, "audio-word", "listening", "listening", "choose"),
+    speak: c.card.word,
+    options: shuffle([c.card, ...d], c.rand).map((v) => ({ key: v.id, label: v.word })),
+    answerKey: c.card.id,
+  };
+};
+
+/** Listen for Meaning: hear the word, choose its definition. */
+const audioDefinition: Gen = (c) => {
+  const def = definitionOf(c.card);
+  const d = distractors(c, 3, (o) => !!definitionOf(o) && definitionOf(o) !== def);
+  if (!c.canSpeak || !def || d.length < 3) return null;
+  return {
+    ...base(c, "audio-definition", "listening", "listening", "choose"),
+    speak: c.card.word,
+    options: shuffle([c.card, ...d], c.rand).map((v) => ({ key: v.id, label: definitionOf(v)! })),
+    answerKey: c.card.id,
+    answerText: `${c.card.word}: ${def}`,
+  };
+};
+
+/** Comparative & Superlative: type the form. */
+const comparativeQ: Gen = (c) => {
+  if (posOf(c.card.partOfSpeech) !== "adjective") return null;
+  const f = comparativeOf(c.card.word);
+  if (!f) return null;
+  const sup = c.rand() < 0.5;
+  const form = sup ? f.superlative : f.comparative;
+  return {
+    ...base(c, "comparative", "recall", c.delayed ? "delayed_review" : "recall", "type", sup ? "s" : ""),
+    prompt: `Type the ${sup ? "superlative" : "comparative"} of “${c.card.word}”.`,
+    accepted: [form],
+    answerText: form,
+    explain: `${c.card.word} – ${f.comparative} – ${f.superlative}. ${f.rule}`,
+  };
+};
+
+/** Word Formation: the adverb made from an adjective. */
+const wordFormation: Gen = (c) => {
+  if (posOf(c.card.partOfSpeech) !== "adjective") return null;
+  const adv = adverbOf(c.card.word);
+  if (!adv) return null;
+  return {
+    ...base(c, "word-formation", "recall", c.delayed ? "delayed_review" : "recall", "type"),
+    prompt: `Type the adverb made from “${c.card.word}”.`,
+    accepted: [adv],
+    answerText: adv,
+    explain: `${c.card.word} → ${adv}. ${adverbRule(c.card.word)}`,
   };
 };
 
@@ -431,20 +610,41 @@ const GEN: Record<Exclude<QuestionType, "collocation-cloze" | "passage-cloze">, 
   "spelling-correction": spellingCorrection,
   "verb-forms": verbFormsQ,
   "error-correction": errorCorrection,
+  "definition-choice": definitionChoice,
+  "spelling-choice": spellingChoice,
+  "letter-order": letterOrder,
+  "phrasal-particle": phrasalParticle,
+  "audio-word": audioWord,
+  "audio-definition": audioDefinition,
+  comparative: comparativeQ,
+  "word-formation": wordFormation,
 };
 type GenType = keyof typeof GEN;
 
 /** Types for each stage, in the order tried when the random pick can't be made. */
 const STAGES: Record<"check" | "listen" | "recall" | "apply" | "placement", GenType[]> = {
   // First meeting: words in context first; definition matching only when nothing else can be made.
-  check: ["contextual-meaning", "sentence-completion", "synonym", "antonym", "collocation", "odd-one-out", "part-of-speech", "affix"],
-  listen: ["listening-cloze", "spelling-audio"],
-  recall: ["vocab-cloze", "definition-recall", "error-correction", "verb-forms", "missing-letters"],
+  check: [
+    "contextual-meaning",
+    "sentence-completion",
+    "phrasal-particle",
+    "synonym",
+    "antonym",
+    "collocation",
+    "odd-one-out",
+    "part-of-speech",
+    "affix",
+    "definition-choice",
+    "spelling-choice",
+    "letter-order",
+  ],
+  listen: ["listening-cloze", "spelling-audio", "audio-word", "audio-definition"],
+  recall: ["vocab-cloze", "definition-recall", "error-correction", "verb-forms", "comparative", "word-formation", "missing-letters"],
   apply: ["vocab-cloze"],
   placement: ["vocab-cloze", "definition-recall", "error-correction"],
 };
 /** Tried in order when a stage has nothing to offer. */
-const FALLBACK: GenType[] = ["vocab-cloze", "definition-recall", "definition-match", "spelling-audio", "spelling-correction"];
+const FALLBACK: GenType[] = ["vocab-cloze", "definition-recall", "definition-match", "spelling-audio", "letter-order", "spelling-correction"];
 
 /** The question type a recorded question id belongs to (to avoid asking the same way twice in a row). */
 export function typeOfQuestionId(id: string | undefined, cardId: string): QuestionType | undefined {
@@ -453,6 +653,7 @@ export function typeOfQuestionId(id: string | undefined, cardId: string): Questi
   const suffix = id.slice(prefix.length);
   if (suffix === "" || /^a\d*$/.test(suffix) || /^\d+$/.test(suffix)) return "vocab-cloze";
   if (suffix === "vfp") return "verb-forms";
+  if (suffix === "css") return "comparative";
   return (Object.keys(QUESTION_TYPES) as QuestionType[]).find((t) => QUESTION_TYPES[t].suffix === suffix);
 }
 

@@ -277,7 +277,7 @@ function Training() {
             {q.word && (
               <p className={`mt-3 flex items-center gap-2 text-3xl font-semibold ${q.type === "spelling-correction" && q.word !== card.word ? "text-[var(--error)] line-through decoration-2" : ""}`}>
                 {q.word}
-                {word.canPlay && q.type !== "spelling-correction" && (
+                {word.canPlay && q.type !== "spelling-correction" && q.type !== "letter-order" && (
                   <button type="button" onClick={() => word.play(q.word)} aria-label={G.speak} className="inline-flex size-11 items-center justify-center rounded-full text-[var(--primary)] hover:bg-white/5">
                     <Volume2 className="size-5" aria-hidden />
                   </button>
@@ -294,7 +294,7 @@ function Training() {
             )}
             {q.sentence &&
               (() => {
-                const shown = feedback && q.sentence.includes("______") ? fillBlank(q.sentence, q.type === "collocation" ? (q.options?.find((o) => o.key === q.answerKey)?.label ?? "") : card.word) : q.sentence;
+                const shown = feedback && q.sentence.includes("______") ? fillBlank(q.sentence, q.type === "collocation" || q.type === "phrasal-particle" ? (q.options?.find((o) => o.key === q.answerKey)?.label ?? "") : card.word) : q.sentence;
                 // Read-aloud on every sentence, except where it would give the answer away or voice a deliberate mistake.
                 const sayable = !listening && q.type !== "error-correction";
                 return (
@@ -407,6 +407,11 @@ function Training() {
                             ? fmt(G.revealed, { w: feedback.word })
                             : fmt(G.wrong, { w: feedback.word })}
                   </span>
+                </p>
+              )}
+              {q.explain && (
+                <p className="mt-3 rounded-xl bg-white/5 px-4 py-3 text-sm" lang="en">
+                  {q.explain}
                 </p>
               )}
               {/* After every answer: the word in English — how it sounds, what it means, how it is used. */}
