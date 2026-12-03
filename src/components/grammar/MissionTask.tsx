@@ -319,7 +319,7 @@ export function MissionTask({
           {drag?.active &&
             // In a portal: the card animates with a transform, which would shift a fixed element inside it.
             createPortal(
-            <span className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 rounded-xl border border-[var(--gold)] bg-[#1a212b] px-3 py-2 text-xl shadow-lg" style={{ left: drag.x, top: drag.y }} lang="ja" aria-hidden>
+            <span className="pointer-events-none fixed z-50 w-max -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-xl border border-[var(--gold)] bg-[#1a212b] px-3 py-2 text-xl shadow-lg" style={{ left: drag.x, top: drag.y }} lang="ja" aria-hidden>
               {nounById(drag.noun)?.surface}
               {drag.source === "part" ? parts[drag.index]?.particle : ""}
             </span>,
