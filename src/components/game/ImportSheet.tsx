@@ -8,6 +8,7 @@ import { applyImport, fillMissingDefinitions, planImport, type ImportPlan, type 
 import { useModal } from "@/hooks/useModal";
 import { useNames } from "@/lib/names";
 import { realmGhost, realmPrimary, realmSecondary } from "./ui";
+import { art } from "./Art";
 
 /**
  * Import a Leitner word sheet (CSV from Google Sheets, or JSON). Shows what
@@ -112,7 +113,11 @@ export function ImportSheet({ languageId, onClose }: { languageId: string; onClo
 
         {result && (
           <div className="mt-4 space-y-3 text-sm">
-            <p className="font-display text-lg text-[var(--success)]">{fmt(I.done, { added: result.added, merged: result.merged })}</p>
+            <div className="flex items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={art("cat-retest")} alt="" aria-hidden draggable={false} className="h-24 w-auto shrink-0 select-none" />
+              <p className="font-display text-lg text-[var(--success)]">{fmt(I.done, { added: result.added, merged: result.merged })}</p>
+            </div>
             {plan && plan.missingDefinition > 0 && !fill && (
               <>
                 <p className="text-muted">{fmt(I.fillAsk, { n: plan.missingDefinition })}</p>

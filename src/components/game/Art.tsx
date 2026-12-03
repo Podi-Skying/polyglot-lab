@@ -5,7 +5,9 @@ import { BASE_PATH } from "@/lib/basePath";
 
 /*
  * The realm's art. Painted illustrations are Kai's original assets (public/art/*.webp,
- * compressed from the PNG sources that stay on Kai's machine). The stage sigils are SVG.
+ * compressed from the PNG sources that stay on Kai's machine). The seven sin bosses
+ * (boss-<sin>, faces in sin-<sin>), cat-retest and gate-seven were generated for Kai with
+ * Higgsfield from Kai's designs, in the style of the art above. The stage sigils are SVG.
  */
 
 export const art = (name: string) => `${BASE_PATH}/art/${name}.webp`;

@@ -193,8 +193,15 @@ export default function WorldPage() {
 
       {/* The seven sins: Kai's own word collections, one region each. */}
       <section className="mt-10">
-        <h2 className="font-display text-2xl">{G.sins.title}</h2>
-        <p className="mt-1 text-sm text-muted">{G.sins.subtitle}</p>
+        <div className="flex items-end gap-4">
+          <div className="min-w-0 flex-1">
+            <h2 className="font-display text-2xl">{G.sins.title}</h2>
+            <p className="mt-1 text-sm text-muted">{G.sins.subtitle}</p>
+          </div>
+          {/* The sealed gate: the seven sin bosses wait behind it. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={art("gate-seven")} alt="" aria-hidden draggable={false} decoding="async" className="h-24 w-auto shrink-0 select-none drop-shadow-[0_0_18px_rgba(235,201,143,0.25)] sm:h-28" />
+        </div>
         {(() => {
           const all = sinStates(data, dueIds);
           const active = all.filter((st) => st.cards.length > 0);
@@ -210,8 +217,18 @@ export default function WorldPage() {
                     const placed = levels.reduce((a, b) => a + b, 0);
                     const action = pending > 0 ? { href: `/train/?theme=${sin.id}&retest=1`, label: G.sins.retest } : { href: `/train/?theme=${sin.id}`, label: G.train };
                     return (
-                      <section key={sin.id} className="rounded-2xl border bg-black/25 p-4" style={{ borderColor: `${sin.color}55` }}>
-                        <div className="flex items-center gap-3">
+                      <section key={sin.id} className="relative overflow-hidden rounded-2xl border bg-black/25 p-4" style={{ borderColor: `${sin.color}55` }}>
+                        {/* The sin's boss watches from the corner, dim until its gate opens. */}
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={art(`boss-${sin.id}`)}
+                          alt=""
+                          aria-hidden
+                          draggable={false}
+                          decoding="async"
+                          className="pointer-events-none absolute -right-6 -bottom-6 size-40 select-none opacity-25 [mask-image:radial-gradient(circle,black_45%,transparent_72%)]"
+                        />
+                        <div className="relative flex items-center gap-3">
                           <SinMedallion sin={sin} className="size-12 shrink-0" />
                           <div className="min-w-0 flex-1">
                             <h3 className="font-display text-lg">
@@ -222,22 +239,22 @@ export default function WorldPage() {
                             </p>
                           </div>
                         </div>
-                        <p className="mt-3 text-sm tabular-nums">
+                        <p className="relative mt-3 text-sm tabular-nums">
                           {fmt(G.cards, { n: cards.length })}
                           {pending > 0 && <span className="text-[var(--warning)]"> · {fmt(G.sins.pending, { n: pending })}</span>}
                           {due > 0 && <span className="text-[var(--mist)]"> · {fmt(G.sins.due, { n: due })}</span>}
                         </p>
                         {placed > 0 && (
-                          <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-white/10" title={levels.map((n, i) => `Lv.${i + 1}: ${n}`).join(" · ")}>
+                          <div className="relative mt-2 flex h-2 overflow-hidden rounded-full bg-white/10" title={levels.map((n, i) => `Lv.${i + 1}: ${n}`).join(" · ")}>
                             {levels.map((n, i) => (
                               <span key={i} style={{ width: `${(n / cards.length) * 100}%`, background: sin.color, opacity: 0.35 + i * 0.1 }} />
                             ))}
                           </div>
                         )}
-                        <p className="mt-2 text-xs text-muted">
+                        <p className="relative mt-2 text-xs text-muted">
                           {fmt(G.sins.gate, { boss: sin.character, c: Math.min(gate.collect, SIN_GATE.collect), cn: SIN_GATE.collect, l: SIN_GATE.level, a: Math.min(gate.atLevel, SIN_GATE.atLevel), an: SIN_GATE.atLevel })}
                         </p>
-                        <div className="mt-3 flex flex-wrap gap-2">
+                        <div className="relative mt-3 flex flex-wrap gap-2">
                           <Link href={action.href} className={sin.id === lead ? realmPrimary : nodeLink}>
                             {action.label}
                           </Link>
