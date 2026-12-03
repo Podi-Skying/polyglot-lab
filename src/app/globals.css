@@ -141,6 +141,25 @@ body {
 .realm-drift {
   animation: realm-drift 18s ease-in-out infinite alternate;
 }
+/* Cherry petals drifting down in the Japanese world. */
+.world-petals span {
+  position: absolute;
+  top: -4%;
+  width: 10px;
+  height: 8px;
+  border-radius: 80% 0 80% 0;
+  background: linear-gradient(135deg, #ffd3df, #f4a3bb);
+  opacity: 0.7;
+  animation: world-petal linear infinite;
+}
+@keyframes world-petal {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  50% { transform: translate(-40px, 55vh) rotate(200deg); }
+  100% { transform: translate(20px, 110vh) rotate(400deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .world-petals { display: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .realm-hit,
   .realm-rise,

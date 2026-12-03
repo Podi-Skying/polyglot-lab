@@ -33,7 +33,7 @@ export default function WorldPage() {
   if (!data) return <RealmFrame>{t.loading}</RealmFrame>;
 
   return (
-    <RealmFrame>
+    <RealmFrame backdrop={false}>
       <WorldTabs current="en" />
       <h1 className="text-2xl font-semibold">{G.worldTitle}</h1>
       <p className="mt-1 text-sm text-muted">{G.worldSubtitle}</p>

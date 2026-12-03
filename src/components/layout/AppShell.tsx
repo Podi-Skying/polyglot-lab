@@ -6,6 +6,7 @@ import { BarChart3, BookOpen, Map as MapIcon, Settings, Sparkles, SquareLibrary 
 import { useI18n } from "@/i18n";
 import { BASE_PATH } from "@/lib/basePath";
 import { Divider, PlantSilhouette } from "@/components/game/Ornament";
+import { WorldBackdrop, worldFor } from "./WorldBackdrop";
 
 // One list of places for the sidebar and the bottom bar, named as on the design board.
 const SIDE = [
@@ -29,11 +30,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const wide = pathname === "/" || pathname === "";
   // Training and battles are focus screens: no tab bar to tap by mistake, the screen has its own way out.
   const focus = ["/train", "/battle", "/grammar/play"].some((p) => pathname.startsWith(p));
+  // Walking through a language portal changes the whole page's backdrop to that world.
+  const world = worldFor(pathname);
 
   return (
-    <div className="relative isolate min-h-dvh md:flex">
+    <div className="relative isolate min-h-dvh md:flex" data-world={world ?? undefined}>
       {/* Decorative layer: mist, light motes and plant silhouettes in the bottom corners. */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden>
+        <WorldBackdrop lang={world} />
         <div className="realm-mist-layer absolute inset-0" />
         <div className="realm-motes absolute inset-0" />
         <PlantSilhouette className="absolute -bottom-4 left-0 h-56 w-48 opacity-90 md:left-20 lg:left-64" />
