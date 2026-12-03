@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { BookOpen, Check, Hammer, Lock, Tent } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
-import { art } from "@/components/game/Art";
+import { art, SakuraBackdrop } from "@/components/game/Art";
 import { RealmFrame, StageLabel, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { WorldTabs } from "@/components/grammar/WorldTabs";
 import { useGrammarData } from "@/components/grammar/useGrammarData";
@@ -35,10 +35,10 @@ export default function GrammarPage() {
     <RealmFrame>
       <WorldTabs current="ja" />
 
-      <section className="relative overflow-hidden rounded-3xl border border-[var(--gold)]/25">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={art("scene-archive")} alt="" aria-hidden className="absolute inset-0 size-full object-cover brightness-[0.55]" />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#0e1522]/95 via-[#0e1522]/70 to-transparent" aria-hidden />
+      {/* Moonlit sakura, matching the Japanese side's sky (a painted bg-ja will replace the SVG). */}
+      <section className="relative overflow-hidden rounded-3xl border border-[var(--primary)]/30 bg-gradient-to-b from-[#2a2250] to-[#141a2c]">
+        <SakuraBackdrop className="absolute inset-0 size-full opacity-90" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#141a2c]/90 via-[#141a2c]/50 to-transparent" aria-hidden />
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={art("cat-explorer")} alt="" aria-hidden className="absolute -right-4 bottom-0 hidden h-[115%] object-contain sm:block" />
         <div className="relative max-w-md p-5 sm:p-7">
