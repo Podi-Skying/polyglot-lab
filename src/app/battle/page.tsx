@@ -21,6 +21,10 @@ import { SayButton } from "@/components/game/SayButton";
 import { useGameData } from "@/components/game/useGameData";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
 import { IDLE_AFTER_MS } from "@/lib/evidence/timer";
+import { fx } from "@/lib/fx";
+import { BossIntro, PhaseBanner } from "@/components/fx/BossIntro";
+import { RewardChest } from "@/components/fx/RewardChest";
+import { useFxText } from "@/components/fx/text";
 
 export default function BattlePage() {
   return (
@@ -52,6 +56,17 @@ function Battle() {
   const [hitKey, setHitKey] = useState(0);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const X = useFxText();
+  // The entrance plays once per run, before its first answer.
+  const [introSeen, setIntroSeen] = useState(() => {
+    try {
+      return typeof window !== "undefined" && sessionStorage.getItem(`pl-intro-${runId}`) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const lastPhase = useRef<number | null>(null);
+  const [phaseBanner, setPhaseBanner] = useState<{ key: number; idx: number } | null>(null);
 
   const run = live?.run;
   const boss = run && bossById(run.bossId);
@@ -87,6 +102,14 @@ function Battle() {
     setShown({ cursor: run.cursor, questionId: q.id });
     setResult(r);
     if (r.damage > 0) setHitKey((k) => k + 1);
+    // Effects follow the saved, graded answer and the damage it already dealt; they decide nothing.
+    requestAnimationFrame(() => {
+      const answerEl = q.type === "context_selection" ? document.querySelector(`[data-fx-key="${value}"]`) : inputRef.current;
+      const mark = document.querySelector("[data-fx-mark]");
+      if (r.correct) fx.success(answerEl, mark);
+      else fx.error(answerEl, mark);
+      if (r.damage > 0) fx.hit(document.querySelector("[data-fx-boss]"), r.damage);
+    });
   };
   const next = () => {
     setShown(null);
@@ -98,12 +121,28 @@ function Battle() {
   if (!playing) return renderResults();
 
   const phaseIdx = boss.phases.findIndex((p) => p.type === q?.type);
+  // A new phase gets a short banner (not the first one: the entrance already introduced the fight).
+  if (lastPhase.current !== null && phaseIdx !== lastPhase.current && phaseIdx > 0) {
+    lastPhase.current = phaseIdx;
+    queueMicrotask(() => setPhaseBanner({ key: Date.now(), idx: phaseIdx }));
+  } else if (lastPhase.current === null) lastPhase.current = phaseIdx;
+  const showIntro = !introSeen && run.status === "in_progress" && run.cursor === 0 && live.events.length === 0;
+  const endIntro = () => {
+    try {
+      sessionStorage.setItem(`pl-intro-${runId}`, "1");
+    } catch {
+      // fine: it may play again on reload
+    }
+    setIntroSeen(true);
+    requestAnimationFrame(() => (inputRef.current ?? document.querySelector<HTMLElement>("[data-fx-key]"))?.focus());
+  };
   const hp = result ? result.run.currentBossHp : run.currentBossHp;
   const word = q && theme.words.find((w) => w.key === q.answer);
   const cardOf = (key: string) => data.vocabulary.find((v) => v.id === themeCardId(theme.id, key));
 
   return (
     <RealmFrame backdrop={false} className="!pb-10">
+      {showIntro && <BossIntro name={N.boss(boss)} status={`${X.bossEncounter} · ${fmt(X.bossPhase, { n: boss.phases.length, hp: run.maxHp })}`} onDone={endIntro} />}
       <div className="mx-auto max-w-xl">
         {/* Boss status */}
         <div className="flex items-center justify-between gap-3 text-sm">
@@ -141,7 +180,8 @@ function Battle() {
         {/* Stage */}
         <div className="relative mt-2 flex h-40 items-end justify-between sm:h-48">
           <CatExplorer className="h-32 w-28 sm:h-40 sm:w-32" />
-          <div key={hitKey} className={hitKey ? "realm-hit" : ""}>
+          {phaseBanner && <PhaseBanner key={phaseBanner.key} label={G.phaseNames[phaseBanner.idx]} />}
+          <div key={hitKey} data-fx-boss className={hitKey ? "realm-hit" : ""}>
             <GuardianArt hp={hp / run.maxHp} className="size-40 sm:size-48" />
           </div>
           {result && (
@@ -198,7 +238,7 @@ function Battle() {
                   const isAnswer = key === q.answer;
                   const tone = result ? (isAnswer ? "ring-2 ring-[var(--success)]" : "opacity-40") : "";
                   return card ? (
-                    <div key={key} className={tone}>
+                    <div key={key} className={`rounded-2xl ${tone}`} data-fx-key={key}>
                       <CardTile card={{ ...card, translation: "" }} mastery={data.mastery.get(card.id)} compact onClick={() => void submit(key)} disabled={!!result} />
                     </div>
                   ) : (
@@ -206,6 +246,7 @@ function Battle() {
                       key={key}
                       type="button"
                       disabled={!!result}
+                      data-fx-key={key}
                       onClick={() => void submit(key)}
                       className={`min-h-16 rounded-2xl border border-white/10 bg-white/5 p-3 text-left font-semibold ${tone}`}
                     >
@@ -261,6 +302,9 @@ function Battle() {
                     role="status"
                     className={`rounded-xl border px-4 py-3 text-sm ${result.correct ? "border-[var(--success)]/40 bg-[var(--success)]/10" : "border-[var(--error)]/40 bg-[var(--error)]/10"}`}
                   >
+                    <span data-fx-mark className="mr-1 inline-block" aria-hidden>
+                      {result.correct ? "✓" : "✕"}
+                    </span>
                     {result.correct ? (
                       <span className="font-semibold text-[var(--success)]">{G.correctShort} </span>
                     ) : result.typo ? (
@@ -301,10 +345,20 @@ function Battle() {
           {won ? <CatExplorer pose="levelup" className="mx-auto h-48 w-40" /> : <GuardianArt hp={run!.currentBossHp / run!.maxHp} className="mx-auto size-44" />}
           <h1 className={`mt-2 text-3xl font-semibold ${won ? "text-[var(--gold)]" : ""}`}>{won ? G.victory : G.defeat}</h1>
           <p className="mt-2 text-sm text-muted">{won ? G.victoryBody : G.defeatBody}</p>
-          {run!.status !== "abandoned" && (
-            <p className="mt-3 text-lg font-semibold text-[var(--success)]">
-              {fmt(G.earned, { n: run!.earnedExp })} {firstClear && <span className="ml-1 rounded-full bg-[var(--gold)]/20 px-2 py-0.5 text-xs text-[var(--gold)]">{G.firstClear}</span>}
-            </p>
+          {/* A victory is a completed quest: the chest shows the run's saved EXP and a first clear only if it is one. */}
+          {won ? (
+            <div className="mt-4">
+              <RewardChest
+                title={X.rewardTitle}
+                rewards={[
+                  { label: X.rewardExp, value: `+${run!.earnedExp}` },
+                  { label: X.rewardQuest, value: `${N.boss(boss!)} · ${X.rewardDone}`, tone: "blue" },
+                  ...(firstClear ? [{ label: G.firstClear, value: "✓", tone: "violet" as const }] : []),
+                ]}
+              />
+            </div>
+          ) : (
+            run!.status !== "abandoned" && <p className="mt-3 text-lg font-semibold text-[var(--success)]">{fmt(G.earned, { n: run!.earnedExp })}</p>
           )}
         </div>
 

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useI18n } from "@/i18n";
 import { art } from "@/components/game/Art";
+import { openPortal } from "@/components/fx/PortalTransition";
 
 /**
  * The world map has one gate per language: the seven sins (English) and the Word Workshop (Japanese).
@@ -25,6 +26,7 @@ export function WorldTabs({ current }: { current: "en" | "ja" }) {
             key={key}
             href={href}
             aria-current={here ? "page" : undefined}
+            onClick={() => !here && openPortal(key)}
             className={`group relative flex min-h-20 items-center gap-3 overflow-hidden rounded-2xl border p-3 transition-[border-color,transform,opacity] duration-150 active:scale-[0.98] ${
               here ? "border-[var(--primary)]/70 bg-black/30" : "border-white/10 bg-black/20 opacity-75 hover:border-white/25 hover:opacity-100"
             }`}

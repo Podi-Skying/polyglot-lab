@@ -104,9 +104,9 @@ body {
 }
 @keyframes realm-hit {
   0% { transform: translateX(0); filter: brightness(1); }
-  20% { transform: translateX(-6px); filter: brightness(1.8); }
-  40% { transform: translateX(5px); }
-  60% { transform: translateX(-3px); }
+  20% { transform: translateX(-3px); filter: brightness(1.25); }
+  45% { transform: translateX(2px); }
+  70% { transform: translateX(-1px); }
   100% { transform: translateX(0); filter: brightness(1); }
 }
 .realm-hit {
@@ -285,3 +285,412 @@ body {
     animation: none;
   }
 }
+
+/* ---------- Effects (src/lib/fx.ts): gold = success, blue = progress, violet = rare, crimson = error ---------- */
+:root {
+  --fx-gold: #ebc98f;
+  --fx-gold-hot: #fff1cf;
+  --fx-blue: #9cc3e0;
+  --fx-violet: #c6b3f0;
+  --fx-crimson: #d9787a;
+  --fx-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --fx-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+.fx-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+}
+.fx-layer > div {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.fx-gold { color: var(--fx-gold); }
+.fx-blue { color: var(--fx-blue); }
+.fx-violet { color: var(--fx-violet); }
+.fx-crimson { color: var(--fx-crimson); }
+
+/* Correct answer: the answer card lifts 2px, gains a warm gold border and one glow pulse (420 ms). */
+@keyframes fx-correct {
+  0% { transform: translateY(0); box-shadow: 0 0 0 0 rgba(235, 201, 143, 0); }
+  35% { transform: translateY(-2px); box-shadow: 0 0 0 1.5px var(--fx-gold), 0 0 22px -2px rgba(235, 201, 143, 0.55); }
+  100% { transform: translateY(-1px); box-shadow: 0 0 0 1.5px var(--fx-gold), 0 0 10px -4px rgba(235, 201, 143, 0.35); }
+}
+.fx-correct {
+  animation: fx-correct 420ms var(--fx-ease-out) both;
+  border-color: var(--fx-gold) !important;
+}
+/* Reduced form of every effect: a colour glow only, no movement. */
+@keyframes fx-glow { 50% { box-shadow: 0 0 0 2px var(--g), 0 0 18px -4px var(--g); } }
+.fx-glow-gold { --g: var(--fx-gold); animation: fx-glow 700ms ease-out; }
+.fx-glow-crimson { --g: var(--fx-crimson); animation: fx-glow 700ms ease-out; }
+.fx-glow-violet { --g: var(--fx-violet); animation: fx-glow 700ms ease-out; }
+
+/* Sparks: a few motes fly out and rise a little. */
+.fx-sparks > i {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  margin: -2px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 6px var(--c);
+  animation: fx-spark 520ms var(--fx-ease-out) both;
+}
+.fx-sparks.fx-small > i { width: 3px; height: 3px; animation-duration: 420ms; }
+.fx-sparks.fx-wide > i { --d: 120px; animation-duration: 1100ms; }
+.fx-sparks.fx-stars > i { clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); width: 7px; height: 7px; margin: -3.5px; border-radius: 0; animation-duration: 900ms; }
+@keyframes fx-spark {
+  from { opacity: 1; transform: rotate(var(--a)) translateY(-6px) scale(1); }
+  to { opacity: 0; transform: rotate(var(--a)) translateY(calc(-1 * var(--d))) scale(0.4); }
+}
+/* Rune rings: a thin ring of glyphs that turns once and fades. */
+.fx-ring > svg, .fx-glyph > svg, .fx-circle > svg {
+  position: absolute;
+  overflow: visible;
+}
+.fx-ring > svg { width: 120px; height: 120px; left: -60px; top: -60px; animation: fx-ring 900ms var(--fx-ease-out) both; }
+.fx-glyph > svg { width: 64px; height: 64px; left: -32px; top: -32px; opacity: 0.55; animation: fx-glyph 440ms var(--fx-ease-out) both; }
+.fx-circle > svg { width: 320px; height: 320px; left: -160px; top: -160px; animation: fx-circle 1400ms var(--fx-ease-out) both; }
+@keyframes fx-ring { from { opacity: 0.9; transform: scale(0.4) rotate(0); } to { opacity: 0; transform: scale(1.15) rotate(40deg); } }
+@keyframes fx-glyph { from { opacity: 0; transform: scale(0.7) rotate(-20deg); } 40% { opacity: 0.55; } to { opacity: 0; transform: scale(1.05) rotate(10deg); } }
+@keyframes fx-circle { 0% { opacity: 0; transform: scale(0.5) rotate(-30deg); } 30% { opacity: 0.8; } 100% { opacity: 0; transform: scale(1.1) rotate(30deg); } }
+/* Error: one soft ripple. */
+.fx-ripple::before {
+  content: "";
+  position: absolute;
+  width: 80px;
+  height: 80px;
+  left: -40px;
+  top: -40px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  animation: fx-ripple 600ms var(--fx-ease-out) both;
+}
+@keyframes fx-ripple { from { opacity: 0.7; transform: scale(0.4); } to { opacity: 0; transform: scale(1.6); } }
+/* Rising numbers and words. */
+.fx-float {
+  font: 700 1.05rem/1 var(--font-display, serif);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  translate: -50% -50%;
+  width: auto !important;
+  height: auto !important;
+  text-shadow: 0 0 10px currentColor, 0 1px 2px rgba(0, 0, 0, 0.8);
+  animation: fx-float 1200ms var(--fx-ease-out) both;
+}
+.fx-float.fx-still { animation-name: fx-fade-only; }
+@keyframes fx-float { from { opacity: 0; transform: translateY(6px); } 20% { opacity: 1; } to { opacity: 0; transform: translateY(-38px); } }
+@keyframes fx-fade-only { 20% { opacity: 1; } from, to { opacity: 0; } }
+/* Boss hit: a gold slash. */
+.fx-slash > i {
+  position: absolute;
+  width: 160px;
+  height: 3px;
+  left: -80px;
+  top: -1.5px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--fx-gold-hot), var(--fx-gold), transparent);
+  box-shadow: 0 0 12px var(--fx-gold);
+  transform: rotate(-28deg);
+  animation: fx-slash 420ms var(--fx-ease-out) both;
+}
+@keyframes fx-slash { from { opacity: 0; clip-path: inset(0 100% 0 0); } 30% { opacity: 1; } to { opacity: 0; clip-path: inset(0 0 0 0); } }
+
+/* Card evolution: the card rises, its frame lights, a spark runs along the border, the new rune appears. */
+@property --fx-turn {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.fx-evolve {
+  position: relative;
+  animation: fx-evolve-rise 1100ms var(--fx-ease-out) both;
+}
+.fx-evolve::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 1.1rem;
+  padding: 2px;
+  background: conic-gradient(from var(--fx-turn), transparent 0 70%, var(--fx-gold-hot) 80%, var(--metal, var(--fx-gold)) 88%, transparent 96%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: fx-evolve-run 1000ms var(--fx-ease-in-out) both;
+  pointer-events: none;
+}
+@keyframes fx-evolve-rise {
+  0% { transform: translateY(0); filter: brightness(1); }
+  30% { transform: translateY(-6px); filter: brightness(1.15); }
+  100% { transform: translateY(-2px); filter: brightness(1); }
+}
+@keyframes fx-evolve-run { from { --fx-turn: 0deg; opacity: 1; } 85% { opacity: 1; } to { --fx-turn: 360deg; opacity: 0; } }
+.fx-evolve-rune { animation: fx-evolve-rune 700ms 450ms var(--fx-ease-out) both; }
+@keyframes fx-evolve-rune { from { opacity: 0; transform: scale(0.5) rotate(-40deg); filter: drop-shadow(0 0 0 transparent); } 60% { opacity: 1; filter: drop-shadow(0 0 8px var(--fx-gold)); } to { opacity: 1; transform: none; filter: drop-shadow(0 0 3px var(--fx-gold)); } }
+.fx-evolve-level { animation: realm-rise 300ms 650ms ease-out both; }
+
+/* The player chose fewer effects, or the system asks for reduced motion: calm the ambient layers too. */
+html[data-fx="reduced"] .realm-motes,
+html[data-fx="reduced"] .world-petals span { animation: none !important; }
+html[data-fx="reduced"] .fx-evolve,
+html[data-fx="reduced"] .fx-evolve::after,
+html[data-fx="reduced"] .fx-evolve-rune { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .fx-evolve, .fx-evolve::after, .fx-evolve-rune, .fx-correct { animation: none !important; }
+}
+
+/* Wrong answer: a soft crimson pulse on the border (no shake), motes drawn inward, a muted rune. */
+@keyframes fx-wrong {
+  0% { box-shadow: 0 0 0 0 rgba(217, 120, 122, 0); }
+  40% { box-shadow: 0 0 0 1.5px var(--fx-crimson), 0 0 16px -4px rgba(217, 120, 122, 0.45); }
+  100% { box-shadow: 0 0 0 1px rgba(217, 120, 122, 0.6); }
+}
+.fx-wrong { animation: fx-wrong 480ms var(--fx-ease-out) both; }
+.fx-sparks.fx-inward > i { animation: fx-inward 520ms var(--fx-ease-in-out) both; opacity: 0.8; }
+@keyframes fx-inward {
+  from { opacity: 0; transform: rotate(var(--a)) translateY(calc(-1 * var(--d))) scale(1); }
+  40% { opacity: 0.8; }
+  to { opacity: 0; transform: rotate(var(--a)) translateY(-2px) scale(0.3); }
+}
+.fx-glyph.fx-muted > svg { opacity: 0.4; }
+@media (prefers-reduced-motion: reduce) { .fx-wrong { animation: none !important; } }
+
+/* ---------- Language portal (src/components/fx/PortalTransition.tsx), ~850 ms, skippable ---------- */
+.portal {
+  --p1: #9cc3e0; /* English: arcane blue */
+  --p2: #ebc98f; /* and gold */
+  --p3: #2b4a78;
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  animation: portal-out 850ms linear both;
+}
+.portal--ja {
+  --p1: #f6ecd8; /* warm ivory */
+  --p2: #e8c27e; /* gold */
+  --p3: #6b4a3a; /* wood */
+}
+.portal > * { grid-area: 1 / 1; }
+.portal__veil {
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle at 50% 50%, rgba(10, 14, 26, 0.55), rgba(6, 9, 18, 0.88) 70%);
+  animation: portal-veil 850ms ease-out both;
+}
+.portal--ja .portal__veil {
+  background:
+    repeating-linear-gradient(90deg, rgba(107, 74, 58, 0.08) 0 2px, transparent 2px 22px),
+    radial-gradient(circle at 50% 50%, rgba(30, 20, 18, 0.5), rgba(14, 10, 12, 0.88) 70%);
+}
+.portal__ring { width: min(72vmin, 360px); height: min(72vmin, 360px); overflow: visible; }
+.portal__circle { fill: none; stroke: var(--p2); stroke-width: 1.2; stroke-dasharray: 805; stroke-dashoffset: 805; opacity: 0.85; animation: portal-draw 520ms 60ms cubic-bezier(0.65, 0, 0.35, 1) forwards; }
+.portal__circle--thin { stroke: var(--p1); stroke-width: 0.6; stroke-dasharray: 3 7; stroke-dashoffset: 0; opacity: 0; animation: portal-spin 850ms linear both; transform-origin: center; }
+.portal__rune {
+  fill: var(--p1);
+  font: 600 15px var(--font-display, serif);
+  text-anchor: middle;
+  dominant-baseline: central;
+  opacity: 0;
+  filter: drop-shadow(0 0 4px var(--p2));
+  animation: portal-rune 360ms ease-out forwards;
+}
+.portal__book {
+  width: 64px;
+  height: 48px;
+  fill: rgba(235, 201, 143, 0.12);
+  stroke: var(--p2);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  animation: portal-book 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.portal__motes { position: relative; width: 0; height: 0; }
+.portal__motes > i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font: italic 600 13px var(--font-display, serif);
+  color: var(--p1);
+  text-shadow: 0 0 6px var(--p2);
+  translate: -50% -50%;
+  opacity: 0;
+  animation: portal-spiral 560ms 120ms cubic-bezier(0.55, 0, 0.45, 1) both;
+}
+.portal--ja .portal__motes > i {
+  width: 8px;
+  height: 6px;
+  border-radius: 80% 0 80% 0;
+  background: linear-gradient(135deg, #fbe3ea, #f2b3c6);
+  box-shadow: none;
+}
+.portal__light {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffaf0 0%, var(--p2) 28%, var(--p1) 52%, var(--p3) 72%, transparent 74%);
+  opacity: 0;
+  animation: portal-open 420ms 430ms cubic-bezier(0.5, 0, 0.75, 0) both;
+}
+@keyframes portal-out { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes portal-veil { from { opacity: 0; } 18% { opacity: 1; } }
+@keyframes portal-draw { to { stroke-dashoffset: 0; } }
+@keyframes portal-spin { from { opacity: 0; transform: rotate(0); } 20% { opacity: 0.7; } to { opacity: 0.7; transform: rotate(60deg); } }
+@keyframes portal-rune { from { opacity: 0; } to { opacity: 0.95; } }
+@keyframes portal-book {
+  from { opacity: 0; transform: scale(0.8); filter: drop-shadow(0 0 0 transparent); }
+  50% { opacity: 1; filter: drop-shadow(0 0 14px var(--p2)); }
+  to { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 8px var(--p2)); }
+}
+@keyframes portal-spiral {
+  from { opacity: 0; transform: rotate(var(--a)) translateY(-46vmin) rotate(0deg); }
+  25% { opacity: 0.9; }
+  to { opacity: 0; transform: rotate(calc(var(--a) + 200deg)) translateY(-8px) rotate(90deg); }
+}
+@keyframes portal-open {
+  from { opacity: 0; transform: scale(0.3); }
+  30% { opacity: 1; }
+  to { opacity: 1; transform: scale(40); }
+}
+.portal--reduced { animation: portal-reduced 260ms ease-out both; background: rgba(10, 14, 26, 0.6); }
+.portal--reduced.portal--ja { background: rgba(40, 28, 24, 0.55); }
+@keyframes portal-reduced { from { opacity: 0; } 40% { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .portal:not(.portal--reduced) { display: none; }
+}
+
+/* ---------- Explorer level-up notice (game level only) ---------- */
+.levelup {
+  position: fixed;
+  z-index: 65;
+  top: max(1rem, env(safe-area-inset-top));
+  left: 50%;
+  translate: -50% 0;
+  width: min(92vw, 25rem);
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.85rem 1rem;
+  border-radius: 1.1rem;
+  border: 1px solid rgba(235, 201, 143, 0.45);
+  background: rgba(12, 17, 28, 0.94);
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.7), 0 0 24px -10px rgba(235, 201, 143, 0.6);
+  animation: levelup-in 420ms var(--fx-ease-out) both;
+}
+.levelup__badge { position: relative; width: 52px; height: 52px; flex-shrink: 0; display: grid; place-items: center; }
+.levelup__cat { width: 40px; height: 40px; border-radius: 50%; position: relative; box-shadow: 0 0 0 1px var(--fx-gold); }
+.levelup__seal { position: absolute; inset: -14px; width: 80px; height: 80px; overflow: visible; fill: var(--fx-gold); animation: levelup-seal 1200ms var(--fx-ease-out) both; }
+.levelup__seal circle { fill: none; stroke: var(--fx-gold); stroke-width: 1.2; }
+.levelup__seal circle.thin { stroke-width: 0.6; stroke-dasharray: 2 4; }
+.levelup__rune { position: absolute; left: 50%; top: 50%; color: var(--fx-gold); font-size: 11px; opacity: 0; animation: levelup-rune 1200ms calc(200ms + var(--i) * 140ms) ease-out both; }
+.levelup__rune:nth-of-type(1) { margin-left: -24px; }
+.levelup__rune:nth-of-type(3) { margin-left: 18px; }
+.levelup__bar { position: relative; margin-top: 0.45rem; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.levelup__bar > i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: linear-gradient(90deg, #6f8fd8, var(--fx-blue), #cfe4f5); }
+.levelup__bar::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 241, 207, 0.85) 50%, transparent 70%); transform: translateX(-100%); animation: levelup-sweep 900ms 250ms ease-out both; }
+@keyframes levelup-in { from { opacity: 0; transform: translateY(-10px); } }
+@keyframes levelup-seal { from { opacity: 0; transform: scale(0.4) rotate(-40deg); } 40% { opacity: 0.9; } to { opacity: 0.55; transform: scale(1) rotate(0); } }
+@keyframes levelup-rune { from { opacity: 0; transform: translate(-50%, 4px); } 30% { opacity: 0.9; } to { opacity: 0; transform: translate(-50%, -26px); } }
+@keyframes levelup-sweep { to { transform: translateX(100%); } }
+.levelup--still, .levelup--still * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .levelup, .levelup * { animation: none !important; } }
+
+/* ---------- Reward chest (src/components/fx/RewardChest.tsx), ~1.1 s, skippable ---------- */
+.chest-panel { margin: 0 auto; max-width: 22rem; }
+.chest { position: relative; width: 120px; height: 104px; margin: 0 auto; }
+.chest__svg { position: absolute; bottom: 0; left: 0; width: 120px; height: 90px; overflow: visible; animation: chest-in 320ms var(--fx-ease-out) both; }
+.chest__wood { fill: #3a2a1e; }
+.chest__trim { fill: none; stroke: var(--fx-gold); stroke-width: 2.2; stroke-linejoin: round; }
+.chest__lock { fill: var(--fx-gold); }
+.chest__rune { fill: var(--fx-gold); font-size: 9px; text-anchor: middle; opacity: 0; animation: chest-rune 300ms ease-out forwards; }
+.chest__lid { transform-box: fill-box; transform-origin: 0% 100%; animation: chest-lid 360ms 320ms cubic-bezier(0.34, 1.3, 0.64, 1) both; }
+.chest__beam { position: absolute; left: 50%; bottom: 40px; width: 46px; height: 90px; translate: -50% 0; background: linear-gradient(to top, rgba(255, 241, 207, 0.75), rgba(235, 201, 143, 0.25) 55%, transparent); clip-path: polygon(30% 100%, 70% 100%, 100% 0, 0 0); filter: blur(1px); opacity: 0; transform-origin: bottom; animation: chest-beam 600ms 520ms ease-out both; }
+.chest__motes { position: absolute; left: 50%; bottom: 46px; }
+.chest__motes > i { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: var(--fx-gold-hot); box-shadow: 0 0 6px var(--fx-gold); opacity: 0; animation: chest-mote 900ms ease-out both; }
+.chest__item { display: flex; justify-content: space-between; gap: 1rem; border-radius: 0.75rem; background: rgba(255, 255, 255, 0.04); padding: 0.55rem 0.9rem; font-size: 0.9rem; animation: realm-rise 280ms ease-out both; }
+@keyframes chest-in { from { opacity: 0; transform: translateY(8px) scale(0.92); } }
+@keyframes chest-rune { to { opacity: 0.9; } }
+@keyframes chest-lid { from { transform: rotate(0); } to { transform: rotate(-24deg) translate(-4px, -6px); } }
+@keyframes chest-beam { from { opacity: 0; transform: scaleY(0.3); } 50% { opacity: 1; } to { opacity: 0.55; transform: scaleY(1); } }
+@keyframes chest-mote { from { opacity: 0; transform: translate(var(--x), 0); } 30% { opacity: 0.95; } to { opacity: 0; transform: translate(calc(var(--x) * 1.4), -64px); } }
+.chest--instant .chest__svg, .chest--instant .chest__rune, .chest--instant .chest__item { animation: none; opacity: 1; }
+.chest--instant .chest__lid { animation: none; transform: rotate(-24deg) translate(-4px, -6px); }
+.chest--instant .chest__beam { animation: none; opacity: 0.55; }
+.chest--instant .chest__motes { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .chest *, .chest__item { animation: none !important; opacity: 1 !important; }
+  .chest__lid { transform: rotate(-24deg) translate(-4px, -6px); }
+  .chest__motes { display: none; }
+}
+
+/* ---------- Boss entrance (src/components/fx/BossIntro.tsx), 1.4 s, skippable ---------- */
+.boss-intro { position: fixed; inset: 0; z-index: 68; display: grid; place-items: center; overflow: hidden; animation: boss-out 1400ms linear both; }
+.boss-intro > * { grid-area: 1 / 1; }
+.boss-intro__cave { width: 100%; height: 100%; background: radial-gradient(ellipse at 50% 70%, rgba(40, 34, 70, 0.9), rgba(6, 8, 16, 0.98) 70%); animation: boss-fade 220ms ease-out both; }
+.boss-intro__mist { width: 140%; height: 100%; pointer-events: none; background: radial-gradient(40% 18% at 30% 72%, rgba(198, 179, 240, 0.16), transparent 70%), radial-gradient(35% 16% at 72% 78%, rgba(156, 195, 224, 0.14), transparent 70%), radial-gradient(50% 20% at 50% 90%, rgba(198, 179, 240, 0.12), transparent 70%); }
+.boss-intro__mist--far { animation: boss-mist 1400ms linear both; }
+.boss-intro__mist--near { animation: boss-mist-near 1400ms linear both; opacity: 0.8; }
+.boss-intro__circle { width: min(80vw, 420px); align-self: end; margin-bottom: 18vh; overflow: visible; }
+.boss-intro__circle ellipse { fill: none; stroke: var(--fx-violet); stroke-width: 1; stroke-dasharray: 600; stroke-dashoffset: 600; filter: drop-shadow(0 0 4px var(--fx-violet)); animation: portal-draw 520ms 150ms cubic-bezier(0.65, 0, 0.35, 1) forwards; }
+.boss-intro__circle ellipse.thin { stroke: var(--fx-gold); stroke-width: 0.6; stroke-dasharray: 2 5; stroke-dashoffset: 0; opacity: 0; animation: boss-fade 300ms 350ms ease-out forwards; }
+.boss-intro__circle circle { fill: var(--fx-gold); opacity: 0; animation: boss-fade 200ms ease-out forwards; }
+.boss-intro__figure { position: relative; width: min(62vw, 300px); aspect-ratio: 1; align-self: end; margin-bottom: 20vh; animation: boss-rise 900ms 250ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.boss-intro__figure img { width: 100%; height: 100%; object-fit: contain; filter: brightness(0.12) saturate(0.4) drop-shadow(0 0 18px rgba(198, 179, 240, 0.35)); animation: boss-reveal 1100ms 300ms ease-out both; }
+.boss-intro__eye { position: absolute; top: 28%; width: 5%; height: 2.4%; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle, #fff6d6, #ebc98f 50%, transparent 72%); box-shadow: 0 0 14px 4px rgba(235, 201, 143, 0.55); opacity: 0; animation: boss-eye 500ms 700ms ease-out both; }
+.boss-intro__title { align-self: start; margin-top: 16vh; text-align: center; padding: 0 1rem; }
+.boss-intro__name { color: #f4ebdd; font-size: clamp(1.6rem, 6vw, 2.6rem); letter-spacing: 0.08em; text-shadow: 0 0 18px rgba(198, 179, 240, 0.6); animation: boss-title 600ms 700ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.boss-intro__status { margin-top: 0.4rem; color: var(--fx-gold); font-size: 0.85rem; letter-spacing: 0.12em; animation: boss-fade 300ms 950ms ease-out both; }
+.boss-intro__skip { align-self: end; justify-self: end; margin: 0 1rem max(1rem, env(safe-area-inset-bottom)); min-height: 44px; padding: 0 1rem; border-radius: 0.75rem; color: var(--muted); font-size: 0.85rem; }
+.boss-intro__skip:hover, .boss-intro__skip:focus-visible { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+@keyframes boss-out { 0%, 86% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes boss-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes boss-mist { from { transform: translateX(-6%); } to { transform: translateX(2%); } }
+@keyframes boss-mist-near { from { transform: translateX(5%); } to { transform: translateX(-5%); } }
+@keyframes boss-rise { from { opacity: 0; transform: translateY(24px) scale(0.98); } 40% { opacity: 1; } to { opacity: 1; transform: translateY(0) scale(1.03); } }
+@keyframes boss-reveal { 0%, 55% { filter: brightness(0.12) saturate(0.4) drop-shadow(0 0 18px rgba(198, 179, 240, 0.35)); } 100% { filter: brightness(0.55) saturate(0.8) drop-shadow(0 0 22px rgba(198, 179, 240, 0.45)); } }
+@keyframes boss-eye { from { opacity: 0; } 60% { opacity: 1; } to { opacity: 0.9; } }
+@keyframes boss-title { from { opacity: 0; letter-spacing: 0.3em; } to { opacity: 1; letter-spacing: 0.08em; } }
+
+/* Battle phase change: a rune line opens and the phase name settles. */
+.phase-banner { position: absolute; inset: 40% 0 auto; z-index: 5; display: flex; align-items: center; gap: 0.75rem; pointer-events: none; color: var(--fx-gold); font-size: 1rem; letter-spacing: 0.14em; text-shadow: 0 0 12px rgba(0, 0, 0, 0.9); animation: phase-in 900ms ease-out both; }
+.phase-banner > i { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--fx-gold), transparent); transform-origin: center; animation: phase-line 500ms var(--fx-ease-out) both; }
+.phase-banner > span { padding: 0.3rem 0.8rem; border-radius: 999px; background: rgba(10, 14, 26, 0.85); border: 1px solid rgba(235, 201, 143, 0.4); }
+@keyframes phase-in { 0% { opacity: 0; } 15%, 75% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes phase-line { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .boss-intro { display: none; } .phase-banner { animation-duration: 1200ms; } .phase-banner > i { animation: none; } }
+html[data-fx="reduced"] .phase-banner > i { animation: none; }
+
+/* ---------- Seven elemental sin auras (src/components/fx/SinAura.tsx) ---------- */
+.sin-aura { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.sin-aura > i { position: absolute; bottom: -8px; display: block; scale: var(--s); animation-timing-function: linear; animation-iteration-count: infinite; }
+/* Pride · light: slow golden rays from above, turning a little. */
+.sin-aura--pride > i { top: -40%; bottom: auto; width: 18px; height: 140%; background: linear-gradient(to bottom, rgba(242, 220, 155, 0.22), transparent 75%); filter: blur(4px); transform-origin: top; animation-name: aura-ray; }
+@keyframes aura-ray { 0%, 100% { transform: rotate(-14deg); opacity: 0.4; } 50% { transform: rotate(8deg); opacity: 0.9; } }
+/* Envy · water: bubbles rise and wobble. */
+.sin-aura--envy > i { width: 6px; height: 6px; border-radius: 50%; border: 1px solid rgba(127, 182, 224, 0.6); background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.45), transparent 55%); animation-name: aura-bubble; }
+@keyframes aura-bubble { from { transform: translate(0, 0); opacity: 0; } 15% { opacity: 0.8; } 50% { transform: translate(6px, -55cqh); } to { transform: translate(-4px, -110cqh); opacity: 0; } }
+/* Wrath · fire: embers flicker upward. */
+.sin-aura--wrath > i { width: 3px; height: 3px; border-radius: 50%; background: #ffb27a; box-shadow: 0 0 6px #e8876a; animation-name: aura-ember; }
+@keyframes aura-ember { from { transform: translate(0, 0); opacity: 0; } 10% { opacity: 1; } 60% { transform: translate(-8px, -70cqh); opacity: 0.7; } to { transform: translate(6px, -110cqh); opacity: 0; } }
+/* Sloth · earth: heavy dust settles slowly downward. */
+.sin-aura--sloth > i { top: -6px; bottom: auto; width: 4px; height: 4px; border-radius: 40%; background: rgba(185, 162, 122, 0.55); animation-name: aura-dust; }
+@keyframes aura-dust { from { transform: translate(0, 0); opacity: 0; } 20% { opacity: 0.7; } to { transform: translate(10px, 105cqh); opacity: 0; } }
+/* Greed · metal: a cold glint sweeps across now and then. */
+.sin-aura--greed > i { top: 0; bottom: 0; width: 30px; background: linear-gradient(100deg, transparent, rgba(232, 236, 240, 0.28), transparent); transform: translateX(-200%) skewX(-18deg); animation-name: aura-glint; }
+@keyframes aura-glint { 0%, 70% { transform: translateX(-30cqw) skewX(-18deg); opacity: 0; } 75% { opacity: 1; } 100% { transform: translateX(120cqw) skewX(-18deg); opacity: 0; } }
+/* Gluttony · ice: small snow drifts down. */
+.sin-aura--gluttony > i { top: -6px; bottom: auto; width: 4px; height: 4px; border-radius: 50%; background: #e8f8fc; box-shadow: 0 0 4px #a8e3ef; animation-name: aura-snow; }
+@keyframes aura-snow { from { transform: translate(0, 0); opacity: 0; } 15% { opacity: 0.85; } 50% { transform: translate(-10px, 50cqh); } to { transform: translate(8px, 105cqh); opacity: 0; } }
+/* Lust · wood: leaves drift and turn. */
+.sin-aura--lust > i { top: -8px; bottom: auto; width: 8px; height: 5px; border-radius: 80% 0 80% 0; background: linear-gradient(135deg, #c8ecc4, #9fd39a); animation-name: aura-leaf; }
+@keyframes aura-leaf { from { transform: translate(0, 0) rotate(0); opacity: 0; } 15% { opacity: 0.75; } to { transform: translate(-24px, 105cqh) rotate(320deg); opacity: 0; } }
+.sin-aura { container-type: size; }
+html[data-fx="reduced"] .sin-aura { display: none; }
+@media (prefers-reduced-motion: reduce) { .sin-aura { display: none; } }

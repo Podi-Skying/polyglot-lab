@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { openPortal } from "@/components/fx/PortalTransition";
 import { ChevronRight, Clock, Feather, Flame, Layers, Settings, Swords, Target, Zap } from "lucide-react";
 import type { ProficiencyRecord } from "@/types";
 import { fmt, useI18n } from "@/i18n";
@@ -193,6 +194,7 @@ export function RealmCard({ realm }: { realm: RealmInfo }) {
 
           <Link
             href={realm.href}
+            onClick={() => openPortal(en ? "en" : "ja")}
             className="btn-parchment mt-auto inline-flex h-11 w-full items-center justify-center gap-1 rounded-full px-3 text-sm sm:h-12 sm:px-6 sm:text-base transition-transform duration-100 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gold)]"
           >
             {en ? H.enterEn : H.enterJa}

@@ -1,6 +1,8 @@
 "use client";
 
 import { Loading } from "@/components/ui/Loading";
+import { fx } from "@/lib/fx";
+import { SinAura, type SinElement } from "@/components/fx/SinAura";
 import { useCallback, useState } from "react";
 import Link from "next/link";
 import { Castle, Footprints, Lock, Sparkles, Swords, Tent } from "lucide-react";
@@ -68,7 +70,10 @@ export default function WorldPage() {
             if (!english) return;
             setBusy(true);
             try {
-              setFound(await discoverCards(theme.id, english.id, today));
+              const ids = await discoverCards(theme.id, english.id, today);
+              setFound(ids);
+              // Violet is for rare finds: each newly dealt card gets a short glyph and star motes as it lands.
+              ids.forEach((id, i) => window.setTimeout(() => fx.discover(document.querySelector(`[data-fx-card="${CSS.escape(id)}"]`)), 260 + i * 90));
             } finally {
               setBusy(false);
             }
@@ -168,7 +173,7 @@ export default function WorldPage() {
                       const card = data.vocabulary.find((v) => v.id === id);
                       if (!card) return null;
                       return (
-                        <div key={id} className="realm-deal" style={{ animationDelay: `${i * 90}ms` }}>
+                        <div key={id} data-fx-card={id} className="realm-deal" style={{ animationDelay: `${i * 90}ms` }}>
                           <div>
                             <CardTile card={card} mastery={data.mastery.get(id)} />
                           </div>
@@ -220,6 +225,7 @@ export default function WorldPage() {
                     const action = pending > 0 ? { href: `/train/?theme=${sin.id}&retest=1`, label: G.sins.retest } : { href: `/train/?theme=${sin.id}`, label: G.train };
                     return (
                       <section key={sin.id} className="relative overflow-hidden rounded-2xl border bg-black/25 p-4" style={{ borderColor: `${sin.color}55` }}>
+                        <SinAura sin={sin.id as SinElement} />
                         {/* The sin's island, the land these words come from. */}
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img

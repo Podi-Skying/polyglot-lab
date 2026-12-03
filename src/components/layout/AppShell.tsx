@@ -7,6 +7,11 @@ import { useI18n } from "@/i18n";
 import { BASE_PATH } from "@/lib/basePath";
 import { Divider, PlantSilhouette } from "@/components/game/Ornament";
 import { WorldBackdrop, worldFor } from "./WorldBackdrop";
+import { useEffect } from "react";
+import { AmbientMotes } from "@/components/fx/AmbientMotes";
+import { PortalTransition } from "@/components/fx/PortalTransition";
+import { LevelUpWatcher } from "@/components/fx/LevelUpWatcher";
+import { applyFxAttribute } from "@/lib/fx";
 
 // One list of places for the sidebar and the bottom bar, named as on the design board.
 const SIDE = [
@@ -32,6 +37,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const focus = ["/train", "/battle", "/grammar/play"].some((p) => pathname.startsWith(p));
   // Walking through a language portal changes the whole page's backdrop to that world.
   const world = worldFor(pathname);
+  // Drifting dust only where you look around (home, world map, workshop hub), never behind a question.
+  const ambient = !focus && (wide || pathname.startsWith("/world") || pathname === "/grammar/" || pathname === "/grammar");
+  useEffect(() => applyFxAttribute(), []);
 
   return (
     <div className="relative isolate min-h-dvh md:flex" data-world={world ?? undefined}>
@@ -44,6 +52,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <WorldBackdrop lang={world} quiet={focus} />
         <div className="realm-mist-layer absolute inset-0" />
         <div className="realm-motes absolute inset-0" />
+        {ambient && <AmbientMotes className="absolute inset-0" />}
         <PlantSilhouette className="absolute -bottom-4 left-0 h-56 w-48 opacity-90 md:left-20 lg:left-64" />
         <PlantSilhouette flip className="absolute -right-2 -bottom-4 h-48 w-40 opacity-90" />
       </div>
@@ -130,6 +139,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         })}
       </nav>
       )}
+      <PortalTransition />
+      <LevelUpWatcher />
     </div>
   );
 }

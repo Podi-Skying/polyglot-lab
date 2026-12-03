@@ -1,6 +1,7 @@
 "use client";
 
 import { NATURAL_VOICES, setNaturalVoice, speakNatural, unlockAudio, useNaturalVoice, type NaturalVoiceId } from "@/lib/speech/natural";
+import { EffectsSetting } from "@/components/fx/EffectsSetting";
 import { useRef, useState } from "react";
 import { Download, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { useAppData } from "@/components/layout/AppProvider";
@@ -144,6 +145,7 @@ export default function SettingsPage() {
             </div>
 
             <EnglishVoice />
+            <EffectsSetting />
           </div>
         </Card>
 

@@ -5,6 +5,9 @@ import { useI18n } from "@/i18n";
 import type { CardMastery } from "@/lib/cards/mastery";
 import { usePathname } from "next/navigation";
 import { useCefr, type CefrLevel } from "@/lib/cefr";
+import { SinAura, type SinElement } from "@/components/fx/SinAura";
+
+const SIN_SCENES = ["pride", "envy", "wrath", "sloth", "greed", "gluttony", "lust"];
 import { art, CaveBackdrop, SakuraBackdrop, StageSigil } from "./Art";
 
 export const realmPrimary =
@@ -32,6 +35,7 @@ export function RealmFrame({ children, backdrop = true, scene, className = "" }:
         // eslint-disable-next-line @next/next/no-img-element
         <img src={art(scene)} alt="" aria-hidden decoding="async" className="pointer-events-none absolute inset-x-0 top-0 h-[28rem] w-full object-cover opacity-20 [mask-image:linear-gradient(to_bottom,black_30%,transparent)]" />
       )}
+      {scene && SIN_SCENES.includes(scene.replace("scene-", "")) && <SinAura sin={scene.replace("scene-", "") as SinElement} dense />}
       {backdrop && !scene &&
         (lang === "ja" ? (
           <SakuraBackdrop className="pointer-events-none absolute inset-x-0 top-0 h-40 w-full opacity-80" />

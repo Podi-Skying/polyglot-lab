@@ -23,6 +23,11 @@ import { useWordAudio } from "@/hooks/useWordAudio";
 import { enrichCard, enrichCards, needsLookup } from "@/lib/dictionary/enrich";
 import { Pronounce } from "@/components/game/Pronounce";
 import { SayButton } from "@/components/game/SayButton";
+import { CardEvolution } from "@/components/fx/CardEvolution";
+import { fx } from "@/lib/fx";
+import { RewardChest } from "@/components/fx/RewardChest";
+import { useFxText } from "@/components/fx/text";
+import { computeExp } from "@/lib/game/progress";
 
 export default function TrainPage() {
   return (
@@ -32,7 +37,7 @@ export default function TrainPage() {
   );
 }
 
-type Feedback = { verdict: "correct" | "assisted" | "typo" | "wrong" | "revealed"; word: string; picked?: string };
+type Feedback = { verdict: "correct" | "assisted" | "typo" | "wrong" | "revealed"; word: string; picked?: string; levelBefore?: MasteryLevel; cardId?: string };
 
 function Training() {
   const { t } = useI18n();
@@ -48,7 +53,7 @@ function Training() {
   const { canSpeak } = useSpeech();
 
   // The round is fixed when it starts, so live updates don't reshuffle the questions mid-way.
-  const [round, setRound] = useState<{ questions: TrainingQuestion[]; startStages: Map<string, MasteryLevel> } | null>(null);
+  const [round, setRound] = useState<{ questions: TrainingQuestion[]; startStages: Map<string, MasteryLevel>; startedAt: string } | null>(null);
   const [roundKey, setRoundKey] = useState(0);
   const built = useRef(-1);
   const [index, setIndex] = useState(0);
@@ -58,6 +63,7 @@ function Training() {
   const [score, setScore] = useState(0);
   const startedAt = useRef(Date.now());
   const inputRef = useRef<HTMLInputElement>(null);
+  const FX = useFxText();
 
   useEffect(() => {
     if (!data || built.current === roundKey) return;
@@ -107,7 +113,7 @@ function Training() {
     // A full round ends with a short passage that brings several of its words back together.
     const passage = !cardParam && !retest && cards.length >= 4 ? passageQuestion(cards) : null;
     if (passage) questions.push(passage);
-    setRound({ questions, startStages: new Map(cards.map((c) => [c.id, data.mastery.get(c.id)?.level ?? 1])) });
+    setRound({ questions, startStages: new Map(cards.map((c) => [c.id, data.mastery.get(c.id)?.level ?? 1])), startedAt: new Date().toISOString() });
     setIndex(0);
     setScore(0);
     setFeedback(null);
@@ -145,6 +151,7 @@ function Training() {
 
   const submit = async (value: string, revealed = false) => {
     if (!q || !card || feedback) return;
+    const levelBefore = data.mastery.get(card.id)?.level ?? 1;
     const verdict = revealed ? "wrong" : q.kind === "choose" ? (value === q.answerKey ? "correct" : "wrong") : checkAnswer(value, q.accepted);
     const isCorrect = verdict === "correct";
     await recordCardAttempt({
@@ -161,8 +168,20 @@ function Training() {
       responseDurationMs: Date.now() - startedAt.current,
     });
     if (isCorrect && !hint) setScore((s) => s + 1);
-    setFeedback({ verdict: revealed ? "revealed" : isCorrect ? (hint ? "assisted" : "correct") : verdict === "typo" ? "typo" : "wrong", word: q.answerText, picked: q.kind === "choose" ? value : undefined });
+    const shown = revealed ? "revealed" : isCorrect ? (hint ? "assisted" : "correct") : verdict === "typo" ? "typo" : "wrong";
+    setFeedback({ verdict: shown, word: q.answerText, picked: q.kind === "choose" ? value : undefined, levelBefore: levelBefore, cardId: card.id });
+    // The effect follows the graded, saved answer; it decides nothing.
+    requestAnimationFrame(() => playVerdict(shown));
     if (q.kind === "type") word.play(undefined, true);
+  };
+
+  /** Gold for a clean right answer, a calm crimson for a miss; a hinted answer only gets a soft glow. */
+  const playVerdict = (verdict: Feedback["verdict"]) => {
+    const answerEl = document.querySelector("[data-fx-answer]");
+    const mark = document.querySelector("[data-fx-mark]");
+    if (verdict === "correct") fx.success(answerEl, mark);
+    else if (verdict === "assisted") fx.success(answerEl);
+    else fx.error(answerEl, mark);
   };
 
   /** Passage Cloze: each gap is an answer about its own card. */
@@ -189,7 +208,9 @@ function Training() {
       });
     }
     if (right === q.blanks.length) setScore((s) => s + 1);
-    setFeedback({ verdict: right === q.blanks.length ? "correct" : "wrong", word: "", picked: picks.join("|") });
+    const shown = right === q.blanks.length ? "correct" : "wrong";
+    setFeedback({ verdict: shown, word: "", picked: picks.join("|") });
+    requestAnimationFrame(() => playVerdict(shown));
   };
 
   const next = () => {
@@ -211,6 +232,23 @@ function Training() {
         <div className="realm-rise mx-auto max-w-lg text-center">
           <h1 className="text-2xl font-semibold">{G.roundDone}</h1>
           <p className="mt-2 text-muted">{fmt(G.roundSummary, { c: score, n: round.questions.length })}</p>
+          {/* The round is a finished quest. Its EXP is what the saved answers earned: all answers minus those
+              before the round, by the same rules as the home page (one award per card, skill and day). */}
+          {(() => {
+            const cardExp = (rows: typeof data.cardAttempts) => computeExp({ sessions: [], reviewLogs: [], activities: [], cardAttempts: rows }).total;
+            const earned = cardExp(data.cardAttempts) - cardExp(data.cardAttempts.filter((a) => a.attemptedAt < round.startedAt));
+            return (
+              <div className="mt-5">
+                <RewardChest
+                  title={FX.rewardTitle}
+                  rewards={[
+                    { label: FX.rewardExp, value: `+${earned}` },
+                    { label: FX.rewardQuest, value: `${G.roundDone} · ${FX.rewardDone}`, tone: "blue" },
+                  ]}
+                />
+              </div>
+            );
+          })()}
           {ups.length > 0 && (
             <ul className="mt-5 space-y-2">
               {ups.map((u) => (
@@ -319,7 +357,7 @@ function Training() {
                   ? isAnswer
                     ? "border-[var(--success)] bg-[var(--success)]/15"
                     : wrongPick
-                      ? "realm-hit border-[var(--error)] bg-[var(--error)]/15"
+                      ? "border-[var(--error)] bg-[var(--error)]/15"
                       : "border-white/10 opacity-50"
                   : "border-white/10 hover:border-[var(--primary)]/60";
                 return (
@@ -327,6 +365,7 @@ function Training() {
                     key={o.key}
                     type="button"
                     disabled={!!feedback}
+                    data-fx-answer={feedback && ((feedback.verdict === "correct" && isAnswer) || wrongPick) ? "" : undefined}
                     onClick={() => void submit(o.key)}
                     className={`flex min-h-12 items-center gap-2 rounded-xl border bg-white/5 px-4 py-2 text-left transition-[transform,opacity,background-color,border-color] duration-100 active:scale-[0.98] ${state}`}
                   >
@@ -351,6 +390,7 @@ function Training() {
               <input
                 id="train-answer"
                 ref={inputRef}
+                data-fx-answer={feedback ? "" : undefined}
                 lang="en"
                 value={answer}
                 onChange={(e) => setAnswer(e.target.value)}
@@ -360,7 +400,7 @@ function Training() {
                 spellCheck={false}
                 placeholder={hint ? fmt(G.hintShown, { c: q.accepted[0][0] }) : G.yourAnswer}
                 className={`h-14 w-full rounded-xl border bg-black/30 px-4 text-xl text-text placeholder:text-muted focus:border-[var(--primary)] focus:outline-none ${
-                  !feedback ? "border-white/15" : feedback.verdict === "correct" || feedback.verdict === "assisted" ? "border-[var(--success)]" : "realm-hit border-[var(--error)]"
+                  !feedback ? "border-white/15" : feedback.verdict === "correct" || feedback.verdict === "assisted" ? "border-[var(--success)]" : "border-[var(--error)]"
                 }`}
               />
               {!feedback && (
@@ -391,11 +431,13 @@ function Training() {
                     feedback.verdict === "correct" ? "bg-[var(--success)]/15 text-[var(--success)]" : feedback.verdict === "assisted" ? "bg-white/5 text-text" : "bg-[var(--error)]/10 text-text"
                   }`}
                 >
-                  {feedback.verdict === "correct" || feedback.verdict === "assisted" ? (
-                    <Check className="mt-0.5 size-4 shrink-0 text-[var(--success)]" aria-hidden />
-                  ) : (
-                    <X className="mt-0.5 size-4 shrink-0 text-[var(--error)]" aria-hidden />
-                  )}
+                  <span data-fx-mark className="mt-0.5 shrink-0">
+                    {feedback.verdict === "correct" || feedback.verdict === "assisted" ? (
+                      <Check className="size-4 text-[var(--success)]" aria-hidden />
+                    ) : (
+                      <X className="size-4 text-[var(--error)]" aria-hidden />
+                    )}
+                  </span>
                   <span lang={feedback.verdict === "correct" || feedback.verdict === "assisted" ? undefined : "en"}>
                     {feedback.verdict === "correct"
                       ? G.correct
@@ -409,6 +451,11 @@ function Training() {
                   </span>
                 </p>
               )}
+              {/* Only when the saved answers, replayed, put the card on a higher Box than before this answer. */}
+              {(() => {
+                const after = feedback.cardId ? data.mastery.get(feedback.cardId) : undefined;
+                return after && feedback.levelBefore && after.level > feedback.levelBefore ? <CardEvolution card={card} mastery={after} from={feedback.levelBefore} /> : null;
+              })()}
               {q.explain && (
                 <p className="mt-3 rounded-xl bg-white/5 px-4 py-3 text-sm" lang="en">
                   {q.explain}
