@@ -2,7 +2,11 @@
 
 import { Loading } from "@/components/ui/Loading";
 import Link from "next/link";
-import { BookOpen, Check, Hammer, Lock, Tent } from "lucide-react";
+import { BookOpen, Check, Hammer, Library, Lock, Tent } from "lucide-react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { getDB } from "@/lib/db";
+import { JA_VOCAB_THEME, JA_WORDS } from "@/data/japaneseVocab";
+import { useShelfText } from "@/components/grammar/wordsText";
 import { fmt, useI18n } from "@/i18n";
 import { art } from "@/components/game/Art";
 import { RealmFrame, StageLabel, realmPrimary, realmSecondary } from "@/components/game/ui";
@@ -16,6 +20,9 @@ export default function GrammarPage() {
   const G = t.grammar;
   const en = locale === "en";
   const { attempts, japanese, today } = useGrammarData();
+  const W = useShelfText();
+  // The Word Shelf: Japanese vocabulary cards collected from the workshop's words.
+  const shelf = useLiveQuery(() => getDB().vocabulary.filter((v) => !!v.themeIds?.includes(JA_VOCAB_THEME)).count(), []) ?? 0;
 
   if (!attempts) return <RealmFrame backdrop={false}><Loading label={t.loading} /></RealmFrame>;
 
@@ -29,6 +36,7 @@ export default function GrammarPage() {
   const nodes = [
     { key: "learn", icon: BookOpen, title: fmt(G.continueChapter, { chapter: en ? learnChapter.nameEn : learnChapter.name }), body: en ? learnChapter.loreEn : learnChapter.lore, href: learnChapter.id === "forge" ? null : `/grammar/play/?chapter=${learnChapter.id}`, cta: G.play },
     { key: "forge", icon: Hammer, title: G.forgeTitle, body: forgeState.unlocked ? fmt(G.nodeForgeBody, { done: forgeState.done, total: forgeState.total }) : G.locked, href: forgeState.unlocked ? "/grammar/play/?chapter=forge" : null, cta: G.play },
+    { key: "words", icon: Library, title: W.shelfLink, body: fmt(W.shelfBody, { n: shelf, total: JA_WORDS.length }), href: "/grammar/words/", cta: G.play },
     { key: "review", icon: Tent, title: G.nodeReview, body: due.size ? fmt(G.nodeReviewDue, { n: due.size }) : G.nodeReviewNone, href: due.size ? "/grammar/play/?review=1" : null, cta: G.play },
   ];
 
