@@ -15,7 +15,9 @@ import { recordCardAttempt } from "@/lib/db/cards";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
 import { IDLE_AFTER_MS } from "@/lib/evidence/timer";
 import { StudyTimerBar } from "@/components/learning/StudyTimerBar";
-import { sinById } from "@/data/realms";
+import { REGIONS, bossById, sinById, themeById } from "@/data/realms";
+import { regionState } from "@/lib/cards/region";
+import { useNames } from "@/lib/names";
 import { RealmFrame, StageLabel, realmGhost, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { useGameData } from "@/components/game/useGameData";
 import { useSpeech } from "@/hooks/useSpeech";
@@ -53,7 +55,14 @@ function Training() {
   const { canSpeak } = useSpeech();
 
   // The round is fixed when it starts, so live updates don't reshuffle the questions mid-way.
-  const [round, setRound] = useState<{ questions: TrainingQuestion[]; startStages: Map<string, MasteryLevel>; startedAt: string } | null>(null);
+  const [round, setRound] = useState<{ questions: TrainingQuestion[]; startStages: Map<string, MasteryLevel>; startedAt: string; gateWasOpen: boolean | null } | null>(null);
+  const N = useNames();
+  // The boss gate of this round's region, read from the same rule the world map uses. null when the
+  // round isn't in a region with a boss (sin lands have no boss yet), so no unlock can be claimed.
+  const region = themeId ? REGIONS.find((r) => r.available && r.themeId === themeId && r.bossId) : undefined;
+  const regionTheme = region ? themeById(region.themeId!) : undefined;
+  const regionBoss = region ? bossById(region.bossId!) : undefined;
+  const gateNow = data && regionTheme && regionBoss ? regionState(regionTheme, regionBoss, data, dueIds, today) : null;
   const [roundKey, setRoundKey] = useState(0);
   const built = useRef(-1);
   const [index, setIndex] = useState(0);
@@ -113,7 +122,7 @@ function Training() {
     // A full round ends with a short passage that brings several of its words back together.
     const passage = !cardParam && !retest && cards.length >= 4 ? passageQuestion(cards) : null;
     if (passage) questions.push(passage);
-    setRound({ questions, startStages: new Map(cards.map((c) => [c.id, data.mastery.get(c.id)?.level ?? 1])), startedAt: new Date().toISOString() });
+    setRound({ questions, startStages: new Map(cards.map((c) => [c.id, data.mastery.get(c.id)?.level ?? 1])), startedAt: new Date().toISOString(), gateWasOpen: gateNow ? gateNow.gate.open : null });
     setIndex(0);
     setScore(0);
     setFeedback(null);
@@ -244,6 +253,11 @@ function Training() {
                   rewards={[
                     { label: FX.rewardExp, value: `+${earned}` },
                     { label: FX.rewardQuest, value: `${G.roundDone} · ${FX.rewardDone}`, tone: "blue" },
+                    // Unlocked only if this round itself opened the gate: closed when the round began, open now,
+                    // and the boss not beaten before (so a re-opened gate never counts twice).
+                    ...(round.gateWasOpen === false && gateNow?.gate.open && !gateNow.cleared && regionBoss
+                      ? [{ label: FX.rewardUnlocked, value: `${G.nodes.gate} · ${N.boss(regionBoss)}`, tone: "violet" as const }]
+                      : []),
                   ]}
                 />
               </div>
