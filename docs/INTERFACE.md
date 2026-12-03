@@ -9,12 +9,12 @@ Four places plus a gear, named for what you do there (冒險 added 2026-12-02 fo
 | Place | Routes | Holds |
 | --- | --- | --- |
 | 今天 Today | `/`, `/review/` | The next action, today's progress, today's tasks. Review opens from here. |
-| 冒險 Adventure | `/world/`, `/collection/`, `/train/`, `/boss/`, `/battle/` | World map, card collection, card training, Boss Gate and battles. |
+| 冒險 Adventure | `/world/`, `/collection/`, `/train/`, `/boss/`, `/battle/`, `/grammar/` | World map (English / 日本語 tabs), card collection, card training, Boss Gate and battles, the Japanese Word Workshop (docs/JAPANESE_GRAMMAR.md). |
 | 學習 Learn | `/materials/`, `/library/` | Materials and units; chunks, words and Mistake Bank (switch at the top). |
 | 進度 Progress | `/stats/` | Weekly charts and the study log (incl. logging extra study). |
 | ⚙ Gear | `/settings/`, `/languages/` | Settings and languages (switch at the top). |
 
-Phone: the same five places as the sidebar (今日探索, 世界地圖, 單字卡冊, 學習, 成長紀錄) at the bottom, gear top-right (2026-12-03). Training and battles are focus screens: the tab bar is hidden and the screen has its own ✕ / leave.
+Phone: the same five places as the sidebar (今日探索, 世界地圖, 單字卡冊, 學習, 成長紀錄) at the bottom, gear top-right (2026-12-03). Training, battles and workshop rounds (`/grammar/play/`) are focus screens: the tab bar is hidden and the screen has its own ✕ / leave.
 
 ## Look
 

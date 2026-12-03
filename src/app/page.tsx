@@ -18,6 +18,8 @@ import { regionState } from "@/lib/cards/region";
 import { playerProgress } from "@/lib/game/progress";
 import { fmt, useI18n } from "@/i18n";
 import { useNames } from "@/lib/names";
+import { workshopNext } from "@/lib/japanese/progress";
+import { isGrammarCardId } from "@/data/japanese";
 import { getDB } from "@/lib/db";
 import { regenerateDailyPlan } from "@/lib/db/actions";
 import { parseDateKey } from "@/lib/dates";
@@ -126,6 +128,9 @@ export default function DashboardPage() {
   const regionName = N.regionFull(region);
   const sins = sinStates(data, dueIds);
   const retest = placementQuest(sins, placedToday(data.vocabulary, data.cardAttempts, today));
+  // The Japanese workshop joins the main quest when Japanese is an active language.
+  const japanese = activeLanguages.find((l) => l.code === "ja");
+  const grammarNext = japanese ? workshopNext(data.cardAttempts.filter((a) => isGrammarCardId(a.cardId)), today) : null;
   let quest: Quest | null = null;
   if (due > 0)
     quest = { eyebrow, title: fmt(Q.questRest, { n: due }), body: Q.questRestBody, href: "/review/?start=due", minutes: Math.max(2, Math.min(15, Math.ceil(due / 3))), exp: due * 5, secondary: planNext };
@@ -140,6 +145,8 @@ export default function DashboardPage() {
       exp: Math.min(PLACEMENT_ROUND, retest.left) * 3,
       secondary: planNext,
     };
+  else if (grammarNext?.kind === "review")
+    quest = { eyebrow, regionName: t.grammar.region, title: fmt(t.grammar.questReview, { n: grammarNext.due }), body: t.grammar.questReviewBody, href: "/grammar/play/?review=1", minutes: 5, exp: grammarNext.due * 3, secondary: planNext };
   else if (rs.recommended === "training" && (rs.weak.length > 0 || rs.belowSkilled.length > 0))
     quest = {
       eyebrow,
@@ -156,6 +163,8 @@ export default function DashboardPage() {
     quest = { eyebrow, regionName, title: fmt(Q.questDiscover, { theme: N.theme(theme), n: Math.min(DISCOVERY_BATCH, rs.undiscovered) }), body: Q.questDiscoverBody, href: "/world/", minutes: 3, exp: Math.min(DISCOVERY_BATCH, rs.undiscovered) * 5, secondary: planNext };
   else if (rs.gate.open && !rs.cleared)
     quest = { eyebrow, regionName, title: fmt(Q.questGate, { boss: N.boss(boss) }), body: Q.questGateBody, href: `/boss/?id=${boss.id}`, minutes: 8, exp: 20, secondary: planNext };
+  else if (grammarNext?.kind === "chapter")
+    quest = { eyebrow, regionName: t.grammar.region, title: fmt(t.grammar.questChapter, { chapter: N.en ? grammarNext.chapter.nameEn : grammarNext.chapter.name }), body: N.en ? grammarNext.chapter.loreEn : grammarNext.chapter.lore, href: `/grammar/play/?chapter=${grammarNext.chapter.id}`, minutes: 5, exp: 15, secondary: planNext };
   else if (next) quest = { eyebrow, title: hintText(next.hint, t), body: Q.mainBody, href: next.href, minutes: 5, exp: 10 };
 
   const recent = [...data.vocabulary]

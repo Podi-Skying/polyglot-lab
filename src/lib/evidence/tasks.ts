@@ -94,10 +94,10 @@ export function countEvidence(
       if (a.autoVerdict === "correct") c.autoCorrect++;
     }
   }
-  // Word-card training and boss answers are vocabulary practice.
+  // Word-card training and boss answers are vocabulary practice; the grammar workshop builds sentences, like chunks.
   for (const a of cardAttempts) {
     if (a.date !== date) continue;
-    const c = get(evidenceKey(a.languageId, "vocabulary"));
+    const c = get(evidenceKey(a.languageId, a.activityType === "grammar_workshop" ? "chunks" : "vocabulary"));
     c.attempts++;
     if (a.isCorrect && !a.answerRevealed) c.correct++;
   }

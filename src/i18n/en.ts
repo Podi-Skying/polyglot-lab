@@ -1,3 +1,4 @@
+import { grammarEn } from "./grammar.en";
 import type { Dictionary } from "./zh-Hant";
 import { learnEn } from "./learn.en";
 
@@ -6,6 +7,7 @@ export const en: Dictionary = {
   tagline: "Learn More. Speak Naturally. Think Globally.",
   loading: "Loading…",
   nav: { explore: "Today's quest", worldMap: "World map", cardBook: "Card book", growth: "Growth log", tagline: "Language Adventure", adventure: "Adventure", world: "World", collection: "Collection", today: "Today", learn: "Learn", progress: "Progress", materials: "Materials", review: "Review", library: "Library", languages: "Languages", stats: "Stats", settings: "Settings" },
+  grammar: grammarEn,
   learn: learnEn,
   methods: {
     chunks: "Chunks",

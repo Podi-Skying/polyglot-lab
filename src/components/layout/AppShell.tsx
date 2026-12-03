@@ -10,7 +10,7 @@ import { Divider, PlantSilhouette } from "@/components/game/Ornament";
 // One list of places for the sidebar and the bottom bar, named as on the design board.
 const SIDE = [
   { href: "/", key: "explore", icon: Sparkles, match: ["/", "/review/"] },
-  { href: "/world/", key: "worldMap", icon: MapIcon, match: ["/world/", "/train/", "/boss/", "/battle/"] },
+  { href: "/world/", key: "worldMap", icon: MapIcon, match: ["/world/", "/train/", "/boss/", "/battle/", "/grammar/"] },
   { href: "/collection/", key: "cardBook", icon: SquareLibrary, match: ["/collection/"] },
   { href: "/materials/", key: "learn", icon: BookOpen, match: ["/materials/", "/library/"] },
   { href: "/stats/", key: "growth", icon: BarChart3, match: ["/stats/"] },
@@ -28,7 +28,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // The home screen is a wide game board; reading and form pages keep a comfortable measure.
   const wide = pathname === "/" || pathname === "";
   // Training and battles are focus screens: no tab bar to tap by mistake, the screen has its own way out.
-  const focus = ["/train", "/battle"].some((p) => pathname.startsWith(p));
+  const focus = ["/train", "/battle", "/grammar/play"].some((p) => pathname.startsWith(p));
 
   return (
     <div className="relative isolate min-h-dvh md:flex">

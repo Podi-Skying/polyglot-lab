@@ -381,7 +381,7 @@ export interface RealLifeUse {
 export const CARD_SKILLS = ["recognition", "recall", "listening", "application"] as const;
 export type CardSkill = (typeof CARD_SKILLS)[number];
 
-export const CARD_ACTIVITIES = ["recognition", "recall", "listening", "spelling", "sentence_application", "delayed_review", "boss_battle"] as const;
+export const CARD_ACTIVITIES = ["recognition", "recall", "listening", "spelling", "sentence_application", "delayed_review", "boss_battle", "grammar_workshop"] as const;
 export type CardActivity = (typeof CARD_ACTIVITIES)[number];
 
 /** Leitner levels 1–7 (Kai's box): each level doubles the review interval. */
