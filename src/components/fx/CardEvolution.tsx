@@ -13,14 +13,17 @@ import type { MasteryLevel, Vocabulary } from "@/types";
  * it only shows one that the records confirm. The card keeps its size; its frame metal and rune are the
  * new level's (more ornate as the level climbs).
  */
-export function CardEvolution({ card, mastery, from }: { card: Vocabulary; mastery: CardMastery; from: MasteryLevel }) {
+/** Effect tier by the new Box: 1 = Box 2–3, 2 = Box 4–5, 3 = Box 6–7. Higher tiers add sparks and light. */
+export const evolutionTier = (level: MasteryLevel) => (level >= 6 ? 3 : level >= 4 ? 2 : 1);
+
+export function CardEvolution({ card, mastery, from, className = "" }: { card: Vocabulary; mastery: CardMastery; from: MasteryLevel; className?: string }) {
   const { t } = useI18n();
   const G = t.learn.game;
   const X = useFxText();
   const to = mastery.level;
   return (
-    <div className="mt-4 flex items-center gap-4 rounded-2xl border border-[var(--gold)]/30 bg-black/30 p-3" role="status">
-      <div className="fx-evolve w-40 shrink-0 rounded-2xl" style={{ ["--metal" as string]: "var(--fx-gold)" }}>
+    <div className={`mt-4 flex items-center gap-4 rounded-2xl border border-[var(--gold)]/30 bg-black/30 p-3 ${className}`} role="status" data-tier={evolutionTier(to)}>
+      <div className="fx-evolve w-40 shrink-0 rounded-2xl" data-tier={evolutionTier(to)} style={{ ["--metal" as string]: evolutionTier(to) === 3 ? "var(--fx-violet)" : "var(--fx-gold)" }}>
         <CardTile card={{ ...card, translation: "" }} mastery={mastery} compact framed />
       </div>
       <div className="min-w-0">

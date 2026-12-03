@@ -15,7 +15,20 @@ import { IDLE_AFTER_MS } from "@/lib/evidence/timer";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
 import { StudyTimerBar } from "@/components/learning/StudyTimerBar";
 import { RecallFeedback } from "@/components/learning/RecallFeedback";
-import { MISTAKE_CATEGORIES, type MistakeCategory } from "@/types";
+import { MISTAKE_CATEGORIES, type MasteryLevel, type MistakeCategory, type Vocabulary } from "@/types";
+import { getDB } from "@/lib/db";
+import { masteryMap, type CardMastery } from "@/lib/cards/mastery";
+import { CardEvolution } from "@/components/fx/CardEvolution";
+
+/** A vocabulary card's level replayed from its saved answers and reviews (the same rule as everywhere else). */
+async function savedMastery(vocabId: string): Promise<{ card: Vocabulary; mastery: CardMastery } | null> {
+  const db = getDB();
+  const card = await db.vocabulary.get(vocabId);
+  if (!card) return null;
+  const [attempts, logs] = await Promise.all([db.cardAttempts.where("cardId").equals(vocabId).toArray(), db.reviewLogs.toArray()]);
+  const mastery = masteryMap([card], attempts, logs.filter((l) => l.itemType === "vocabulary" && l.itemId === vocabId)).get(vocabId);
+  return mastery ? { card, mastery } : null;
+}
 
 export function ReviewSession({
   items,
@@ -45,6 +58,13 @@ export function ReviewSession({
   const [busy, setBusy] = useState(false);
   const [mistakeCat, setMistakeCat] = useState<MistakeCategory>("grammar");
   const [mistakeSaved, setMistakeSaved] = useState(false);
+  /** A card the saved review just moved up a Box: shown beside the next card, never blocking it. */
+  const [evolution, setEvolution] = useState<{ card: Vocabulary; mastery: CardMastery; from: MasteryLevel; key: number } | null>(null);
+  useEffect(() => {
+    if (!evolution) return;
+    const id = window.setTimeout(() => setEvolution(null), 3200);
+    return () => window.clearTimeout(id);
+  }, [evolution]);
   const startedAt = useRef(Date.now());
   const [now, setNow] = useState(Date.now());
 
@@ -79,7 +99,14 @@ export function ReviewSession({
       setBusy(true);
       try {
         if (current.kind === "unit") await recordRecall(current.item, answer, g, today, ladder);
-        else await reviewCard(current.card.id, g, today, ladder);
+        else {
+          const vocabId = current.card.itemType === "vocabulary" ? current.card.itemId : null;
+          const before = vocabId ? await savedMastery(vocabId) : null;
+          await reviewCard(current.card.id, g, today, ladder);
+          // Only when the saved review, replayed, puts the card on a higher Box.
+          const after = vocabId ? await savedMastery(vocabId) : null;
+          if (before && after && after.mastery.level > before.mastery.level) setEvolution({ card: after.card, mastery: after.mastery, from: before.mastery.level, key: Date.now() });
+        }
         setReviewed((r) => [...r, current]);
         setIndex((i) => i + 1);
         setRevealed(false);
@@ -116,6 +143,7 @@ export function ReviewSession({
           <Check className="size-6" aria-hidden />
         </div>
         <h2 className="text-xl font-semibold">{timeUp ? L.review.timeUp : L.review.doneTitle}</h2>
+        {evolution && <CardEvolution key={evolution.key} card={evolution.card} mastery={evolution.mastery} from={evolution.from} className="mx-auto max-w-sm text-left" />}
         <p className="mt-1 text-sm text-muted">{fmt(L.review.doneBody, { n: reviewed.length })}</p>
         {short && timeUp && <p className="mt-1 text-sm text-muted">{L.evidence.quickDone}</p>}
         {minutes > 0 && (
@@ -168,6 +196,7 @@ export function ReviewSession({
       </div>
       <ProgressBar value={index} max={items.length} label={L.review.title} className="mb-4" />
       <StudyTimerBar activeMs={timer.activeMs} status={timer.status} onPause={timer.pause} />
+      {evolution && <CardEvolution key={evolution.key} card={evolution.card} mastery={evolution.mastery} from={evolution.from} className="mb-4" />}
 
       <Card>
         <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">

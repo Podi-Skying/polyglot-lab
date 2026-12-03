@@ -433,6 +433,20 @@ body {
 .fx-evolve-rune { animation: fx-evolve-rune 700ms 450ms var(--fx-ease-out) both; }
 @keyframes fx-evolve-rune { from { opacity: 0; transform: scale(0.5) rotate(-40deg); filter: drop-shadow(0 0 0 transparent); } 60% { opacity: 1; filter: drop-shadow(0 0 8px var(--fx-gold)); } to { opacity: 1; transform: none; filter: drop-shadow(0 0 3px var(--fx-gold)); } }
 .fx-evolve-level { animation: realm-rise 300ms 650ms ease-out both; }
+/* Higher Boxes, finer magic: Box 4–5 send two sparks round the frame and hold a warmer glow;
+   Box 6–7 add a violet trail, a third spark and a soft halo. The card's size never changes. */
+.fx-evolve[data-tier="2"]::after {
+  background: conic-gradient(from var(--fx-turn), transparent 0 30%, var(--fx-gold-hot) 40%, var(--metal) 46%, transparent 54% 80%, var(--fx-gold-hot) 90%, var(--metal) 96%, transparent 100%);
+}
+.fx-evolve[data-tier="2"] { box-shadow: 0 0 22px -6px rgba(235, 201, 143, 0.55); }
+.fx-evolve[data-tier="3"]::after {
+  inset: -3px;
+  padding: 3px;
+  background: conic-gradient(from var(--fx-turn), transparent 0 18%, var(--fx-gold-hot) 25%, var(--fx-violet) 31%, transparent 38% 51%, var(--fx-gold-hot) 58%, var(--fx-violet) 64%, transparent 71% 84%, var(--fx-gold-hot) 91%, var(--fx-violet) 97%, transparent 100%);
+  animation-duration: 1300ms;
+}
+.fx-evolve[data-tier="3"] { box-shadow: 0 0 30px -6px rgba(198, 179, 240, 0.6), 0 0 14px -4px rgba(235, 201, 143, 0.5); }
+[data-tier="3"] .fx-evolve-rune { filter: drop-shadow(0 0 6px var(--fx-violet)); }
 
 /* The player chose fewer effects, or the system asks for reduced motion: calm the ambient layers too. */
 html[data-fx="reduced"] .realm-motes,
