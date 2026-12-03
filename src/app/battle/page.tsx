@@ -67,6 +67,12 @@ function Battle() {
   });
   const lastPhase = useRef<number | null>(null);
   const [phaseBanner, setPhaseBanner] = useState<{ key: number; idx: number } | null>(null);
+  // The banner fades out in its own animation; take it out of the page once it has.
+  useEffect(() => {
+    if (!phaseBanner) return;
+    const t = window.setTimeout(() => setPhaseBanner(null), 1300);
+    return () => window.clearTimeout(t);
+  }, [phaseBanner]);
 
   const run = live?.run;
   const boss = run && bossById(run.bossId);
