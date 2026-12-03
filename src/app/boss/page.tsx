@@ -6,8 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Check, Circle, Swords, Wand2 } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
 import { bossById, themeById } from "@/data/realms";
-import { autoDeck, gateStatus, type GateRequirement } from "@/lib/cards/battle";
-import { atLeast } from "@/lib/cards/mastery";
+import { autoDeck, gateStatus, isDeckEligible, type GateRequirement } from "@/lib/cards/battle";
 import { saveDeck, startBattle } from "@/lib/db/cards";
 import { useAppData } from "@/components/layout/AppProvider";
 import { CardTile, Meter, RealmFrame, realmGhost, realmPrimary, realmSecondary } from "@/components/game/ui";
@@ -39,7 +38,7 @@ function BossGate() {
   // Start from the saved deck, or an automatic one.
   useEffect(() => {
     if (!data || !boss || picked) return;
-    const valid = new Set(cards.filter((c) => atLeast(data.mastery.get(c.id)?.stage ?? "encountered", "learned")).map((c) => c.id));
+    const valid = new Set(cards.filter((c) => isDeckEligible(data.mastery.get(c.id))).map((c) => c.id));
     const fromSaved = saved?.cardIds.filter((id) => valid.has(id));
     setPicked(fromSaved?.length ? fromSaved : autoDeck(cards, data.mastery, boss.recommendedDeckSize));
   }, [data, boss, picked, saved, cards]);
@@ -110,7 +109,7 @@ function BossGate() {
             return (
               <li key={k} className="flex items-center gap-3 py-2.5 text-sm">
                 {r.met ? <Check className="size-5 text-[var(--success)]" aria-label="✓" /> : <Circle className="size-5 text-muted" aria-hidden />}
-                <span className="flex-1">{label}</span>
+                <span className="flex-1">{fmt(label, { l: r.level ?? 0 })}</span>
                 <span className={`tabular-nums ${r.met ? "text-[var(--success)]" : ""}`}>
                   {r.have} / {r.need}
                 </span>
@@ -127,6 +126,7 @@ function BossGate() {
                 <li key={r.key}>
                   {fmt(r.key === "collect" ? G.missingCollect : r.key === "trained" ? G.missingTrained : r.key === "skilled" ? G.missingSkilled : G.missingDeck, {
                     n: r.need - r.have,
+                    l: r.level ?? 0,
                   })}
                 </li>
               ))}
@@ -181,7 +181,7 @@ function BossGate() {
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {cards.map((c) => {
-              const eligible = atLeast(data.mastery.get(c.id)?.stage ?? "encountered", "learned");
+              const eligible = isDeckEligible(data.mastery.get(c.id));
               return (
                 <div key={c.id} title={eligible ? undefined : G.notEligible}>
                   <CardTile card={c} mastery={data.mastery.get(c.id)} compact selected={deckIds.includes(c.id)} disabled={!eligible} onClick={() => toggle(c.id)} />

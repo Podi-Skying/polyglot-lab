@@ -49,11 +49,12 @@ export interface BossDef {
   regionId: string;
   description: string;
   requiredCardCount: number;
-  /** At least this many cards at `trained` or better… */
+  /** At least this many cards at `masteryLevel` or higher… */
   minimumMasteryCount: number;
-  minimumMasteryStage: "trained";
-  /** …and this many at `skilled` or better. */
+  masteryLevel: number;
+  /** …and this many at `skilledLevel` or higher. */
   minimumSkilledCount: number;
+  skilledLevel: number;
   minimumDeckSize: number;
   recommendedDeckSize: number;
   recommendedLevel: number;
@@ -131,8 +132,9 @@ const FORGOTTEN_GUARDIAN: BossDef = {
   description: "洞窟深處的石像守衛吞下了旅人遺忘的情緒詞。每說對一個詞，它胸口的燈就暗一分。",
   requiredCardCount: 12,
   minimumMasteryCount: 8,
-  minimumMasteryStage: "trained",
+  masteryLevel: 2,
   minimumSkilledCount: 4,
+  skilledLevel: 3,
   minimumDeckSize: 8,
   recommendedDeckSize: 8,
   recommendedLevel: 3,
@@ -199,10 +201,52 @@ export const THEMES: ThemeDef[] = [EMOTIONS];
 export const BOSSES: BossDef[] = [FORGOTTEN_GUARDIAN];
 
 export const REGIONS: RegionDef[] = [
-  { id: "forgotten-cavern", name: "遺忘洞窟", nameEn: "The Forgotten Cavern", subject: "情緒", themeId: "emotions", bossId: "forgotten-guardian", lore: "霧氣裡漂著被遺忘的情緒詞。把它們找回來，守衛才會讓路。", available: true },
-  { id: "verdant-hollow", name: "蒼綠谷地", nameEn: "The Verdant Hollow", subject: "自然", lore: "自然與天氣的詞彙長在谷地的樹下。", available: false },
-  { id: "sunken-archive", name: "沉沒書庫", nameEn: "The Sunken Archive", subject: "學習", lore: "學習與記憶的詞彙沉在水底的書架間。", available: false },
+  { id: "forgotten-cavern", name: "遺忘洞窟", nameEn: "The Forgotten Cavern", subject: "新手", themeId: "emotions", bossId: "forgotten-guardian", lore: "霧氣裡漂著被遺忘的情緒詞。把它們找回來，守衛才會讓路。", available: true },
 ];
+
+/* ------------------------------- the seven sins ------------------------------ */
+
+/**
+ * Kai's seven-sin world (docs/SEVEN_SINS.md): each sin is a vocabulary
+ * collection, a region and, later, a boss. Order, characters and elements are
+ * this project's own game setting, not a claim about any tradition. Words come
+ * from the learner's own imported list, so no word list ships with the site.
+ */
+export interface SinDef {
+  id: "pride" | "envy" | "wrath" | "sloth" | "greed" | "gluttony" | "lust";
+  nameZh: string;
+  nameEn: string;
+  character: string;
+  element: string;
+  elementEn: string;
+  /** Accent colour for the sin's medallion and frame. */
+  color: string;
+  topics: string;
+}
+
+export const SINS: SinDef[] = [
+  { id: "pride", nameZh: "傲慢", nameEn: "Pride", character: "Lucifer", element: "光", elementEn: "Light", color: "#f2dc9b", topics: "自信、權威、判斷、論證" },
+  { id: "envy", nameZh: "嫉妒", nameEn: "Envy", character: "Leviathan", element: "水", elementEn: "Water", color: "#7fb6e0", topics: "比較、慾望、情緒、競爭" },
+  { id: "wrath", nameZh: "憤怒", nameEn: "Wrath", character: "Samael", element: "火", elementEn: "Fire", color: "#e8876a", topics: "衝突、批評、反抗、強烈情緒" },
+  { id: "sloth", nameZh: "怠惰", nameEn: "Sloth", character: "Belphegor", element: "土", elementEn: "Earth", color: "#b9a27a", topics: "惰性、效率、行動、習慣" },
+  { id: "greed", nameZh: "貪婪", nameEn: "Greed", character: "Mammon", element: "金屬", elementEn: "Metal", color: "#c9cfd6", topics: "財富、交易、資源、利益" },
+  { id: "gluttony", nameZh: "暴食", nameEn: "Gluttony", character: "Beelzebub", element: "冰", elementEn: "Ice", color: "#a8e3ef", topics: "過量、食慾、消耗、滿足" },
+  { id: "lust", nameZh: "色慾", nameEn: "Lust", character: "Asmodeus", element: "木", elementEn: "Wood", color: "#9fd39a", topics: "吸引力、感官、魅力、人際關係" },
+];
+
+export const sinById = (id: string) => SINS.find((x) => x.id === id);
+/** The sin named by a sheet's character or sin column (Lucifer, pride, 傲慢 …). */
+export const sinByName = (name: string) => {
+  const n = name.trim().toLowerCase();
+  return SINS.find((x) => [x.id, x.nameEn.toLowerCase(), x.nameZh, x.character.toLowerCase()].includes(n));
+};
+
+/** Re-test cards per round, and the suggested number per day (about five minutes). */
+export const PLACEMENT_ROUND = 10;
+export const PLACEMENT_DAILY = 20;
+/** The sin boss gate from Kai's spec (§6.2), shown as progress until the sin bosses open. */
+export const SIN_GATE = { collect: 10, level: 3, atLevel: 5 };
+
 
 export const themeById = (id: string) => THEMES.find((t) => t.id === id);
 export const bossById = (id: string) => BOSSES.find((b) => b.id === id);

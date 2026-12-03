@@ -13,6 +13,7 @@ import type {
 } from "@/types";
 import { newId } from "@/lib/id";
 import { applyReview } from "@/lib/scheduling/srs";
+import { LEITNER_DAYS, masteryFor } from "@/lib/cards/mastery";
 import { deriveUnitStatus, isUnitReady } from "@/lib/scheduling/units";
 import type { CourseFrame } from "@/data/courses";
 import { scoreRecall } from "@/lib/evidence/recall";
@@ -61,6 +62,26 @@ export async function removeCard(itemType: ReviewItemType, itemId: string, db: P
   await db.reviewCards.delete(card.id);
 }
 
+/**
+ * Keep a word card's review date on its Leitner level (lib/cards/mastery.ts),
+ * whichever screen the answer came from. An imported card waiting for its
+ * re-test has no review card yet, so 800 old words never flood the review queue.
+ * Callers run this inside a transaction that covers vocabulary, cardAttempts,
+ * reviewCards and reviewLogs.
+ */
+export async function syncLeitnerDue(vocabId: string, today: string, db: PolyglotDB = getDB()) {
+  const v = await db.vocabulary.get(vocabId);
+  if (!v) return;
+  const rc = await getCard("vocabulary", vocabId, db);
+  const [attempts, logs] = await Promise.all([db.cardAttempts.where("cardId").equals(vocabId).toArray(), rc ? db.reviewLogs.where("cardId").equals(rc.id).toArray() : []]);
+  const m = masteryFor(attempts, logs, { start: v.createdAt.slice(0, 10), legacy: v.legacy });
+  if (m.needsPlacement) return;
+  const card = rc ?? (await ensureCard("vocabulary", vocabId, v.languageId, today, db));
+  // Missed last time: practise again today.
+  const dueDate = m.shaky ? today : m.nextDue;
+  await db.reviewCards.update(card.id, { dueDate, intervalDays: LEITNER_DAYS[m.level], step: m.level - 1 });
+}
+
 /** Grade a card, log it, and keep a unit's derived status in sync. */
 export async function reviewCard(
   cardId: string,
@@ -69,7 +90,7 @@ export async function reviewCard(
   ladder: number[],
   db: PolyglotDB = getDB(),
 ): Promise<ReviewCard | undefined> {
-  return db.transaction("rw", [db.reviewCards, db.reviewLogs, db.learningUnits, db.learningActivities, db.materials], async () => {
+  return db.transaction("rw", [db.reviewCards, db.reviewLogs, db.learningUnits, db.learningActivities, db.materials, db.vocabulary, db.cardAttempts], async () => {
     const card = await db.reviewCards.get(cardId);
     if (!card) return undefined;
     const next = applyReview(card, grade, today, ladder);
@@ -87,6 +108,10 @@ export async function reviewCard(
       reviewedAt: nowIso(),
     });
     if (card.itemType === "unit") await recomputeUnitStatus(card.itemId, db);
+    if (card.itemType === "vocabulary") {
+      await syncLeitnerDue(card.itemId, today, db);
+      return (await db.reviewCards.get(card.id)) ?? next;
+    }
     return next;
   });
 }

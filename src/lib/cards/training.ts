@@ -46,7 +46,8 @@ export function trainingQuestion(
     ).map((c) => ({ cardId: c.id, label: c.translation }));
 
   if (skill === "application") {
-    const sentence = card.exampleSentence ? blankOut(card.exampleSentence, formsOf(card)) : null;
+    // An example sentence, or one of the learner's own collocations that contains the word.
+    const sentence = [card.exampleSentence, ...(card.collocations ?? [])].map((x) => (x ? blankOut(x, formsOf(card)) : null)).find(Boolean) ?? null;
     if (sentence)
       return {
         ...base,
@@ -68,7 +69,7 @@ export function trainingQuestion(
       meaning: card.translation,
     };
   }
-  if (opts.canSpeak && mastery && mastery.stage !== "encountered" && mastery.scores.listening < 50) {
+  if (opts.canSpeak && mastery && mastery.attempts > 0 && mastery.scores.listening < 50) {
     return { ...base, id: `train-${card.id}-l`, skill: "listening", activity: "listening", kind: "choose", word: card.word, options: options() };
   }
   return { ...base, id: `train-${card.id}-g`, skill: "recognition", activity: "recognition", kind: "choose", word: card.word, options: options() };
@@ -79,10 +80,10 @@ export function trainingQuestion(
  * so a five-minute session always works on what is closest to slipping.
  */
 export function pickTrainingCards(cards: Vocabulary[], mastery: Map<string, CardMastery>, size: number, dueIds: Set<string> = new Set()): Vocabulary[] {
-  const order = ["encountered", "learned", "trained", "skilled", "mastered"];
   const key = (c: Vocabulary) => {
     const m = mastery.get(c.id);
-    return (dueIds.has(c.id) || m?.shaky ? -10 : 0) + order.indexOf(m?.stage ?? "encountered");
+    // Re-tests first (an imported card waits for one), then due and missed cards, then the lowest levels.
+    return (m?.needsPlacement ? -20 : 0) + (dueIds.has(c.id) || m?.shaky ? -10 : 0) + (m?.level ?? 0);
   };
   return [...cards].sort((a, b) => key(a) - key(b)).slice(0, size);
 }

@@ -206,6 +206,20 @@ export const vocabularySchema = z.object({
   materialId: id.optional(),
   learningUnitId: id.optional(),
   themeIds: z.array(id).max(50).optional(),
+  collocations: z.array(text(500)).max(30).optional(),
+  definitionSource: z.literal("auto").optional(),
+  audioUrl: z.string().url().max(500).optional(),
+  legacy: z
+    .object({
+      level: z.number().int().min(1).max(7),
+      firstLearned: text(20).optional(),
+      lastReviewed: text(20).optional(),
+      nextReview: text(20).optional(),
+      code: text(50).optional(),
+      character: text(50).optional(),
+      importedAt: timestamp,
+    })
+    .optional(),
   createdAt: timestamp,
   updatedAt: timestamp,
 });

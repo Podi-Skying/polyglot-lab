@@ -11,7 +11,8 @@ import { TaskList } from "@/components/dashboard/TaskList";
 import { TodayProgress } from "@/components/dashboard/TodayProgress";
 import { BossPanel, Hero, QuestCard, RecentCards, StatusBar, TodayTile, WorldMini, type Quest } from "@/components/dashboard/Adventure";
 import { hintText } from "@/components/dashboard/hintText";
-import { bossById, DISCOVERY_BATCH, REGIONS, themeById, TRAINING_ROUND } from "@/data/realms";
+import { bossById, DISCOVERY_BATCH, PLACEMENT_ROUND, REGIONS, themeById, TRAINING_ROUND } from "@/data/realms";
+import { placedToday, placementQuest, sinStates } from "@/lib/cards/sins";
 import { masteryMap } from "@/lib/cards/mastery";
 import { regionState } from "@/lib/cards/region";
 import { playerProgress } from "@/lib/game/progress";
@@ -69,7 +70,7 @@ export default function DashboardPage() {
       decks,
       openMistakes,
       mastery: masteryMap(
-        vocabulary.map((v) => v.id),
+        vocabulary,
         cardAttempts,
         allLogs.filter((l) => l.itemType === "vocabulary"),
       ),
@@ -115,14 +116,27 @@ export default function DashboardPage() {
   const theme = themeById(region.themeId!)!;
   const boss = bossById(region.bossId!)!;
   const dueIds = new Set(data.cards.filter((c) => c.itemType === "vocabulary" && c.dueDate <= today).map((c) => c.itemId));
-  const rs = regionState(theme, boss, data, dueIds);
+  const rs = regionState(theme, boss, data, dueIds, today);
   const Q = t.learn.quest;
   const planNext = next && next.hint.kind !== "cards" ? { href: next.href, label: `${Q.otherQuest}：${hintText(next.hint, t)}` } : undefined;
   const eyebrow: Quest["eyebrow"] = questState === "recover" ? "recover" : questState === "new" ? "welcome" : "main";
   const regionName = `${region.name} · ${region.nameEn}`;
+  const sins = sinStates(data, dueIds);
+  const retest = placementQuest(sins, placedToday(data.vocabulary, data.cardAttempts, today));
   let quest: Quest | null = null;
   if (due > 0)
     quest = { eyebrow, title: fmt(Q.questRest, { n: due }), body: Q.questRestBody, href: "/review/?start=due", minutes: Math.max(2, Math.min(15, Math.ceil(due / 3))), exp: due * 5, secondary: planNext };
+  else if (retest)
+    quest = {
+      eyebrow,
+      regionName: `${retest.sin.nameZh} · ${retest.sin.character}`,
+      title: fmt(Q.questRetest, { sin: retest.sin.nameZh, n: Math.min(PLACEMENT_ROUND, retest.left) }),
+      body: fmt(Q.questRetestBody, { n: retest.pending }),
+      href: `/train/?theme=${retest.sin.id}&retest=1`,
+      minutes: 5,
+      exp: Math.min(PLACEMENT_ROUND, retest.left) * 3,
+      secondary: planNext,
+    };
   else if (rs.recommended === "training" && (rs.weak.length > 0 || rs.belowSkilled.length > 0))
     quest = {
       eyebrow,
@@ -194,7 +208,7 @@ export default function DashboardPage() {
           </div>
         </div>
         <div className="min-w-0 space-y-6 md:max-[1399px]:grid md:max-[1399px]:grid-cols-2 md:max-[1399px]:items-start md:max-[1399px]:gap-6 md:max-[1399px]:space-y-0">
-          <WorldMini cleared={new Set(data.battleRuns.filter((r) => r.status === "victory").map((r) => r.bossId))} />
+          <WorldMini sins={sins} cleared={new Set(data.battleRuns.filter((r) => r.status === "victory").map((r) => r.bossId))} />
           <BossPanel boss={boss} theme={theme} region={rs} />
         </div>
       </div>

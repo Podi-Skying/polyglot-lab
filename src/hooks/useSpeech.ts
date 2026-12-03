@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 /** The browser's own text-to-speech (free, offline on most systems). Absent → listening questions are skipped. */
-export function useSpeech(lang = "en-US") {
+export function useSpeech(lang = "en-GB") {
   const [canSpeak, setCanSpeak] = useState(false);
   useEffect(() => {
     setCanSpeak(typeof window !== "undefined" && "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined");

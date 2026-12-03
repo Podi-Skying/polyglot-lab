@@ -29,7 +29,7 @@ export function useGameData() {
       battleRuns,
       decks,
       mastery: masteryMap(
-        vocabulary.map((v) => v.id),
+        vocabulary,
         cardAttempts,
         vocabLogs,
       ),

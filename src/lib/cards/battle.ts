@@ -1,7 +1,7 @@
-import type { BattleRun, CardSkill, MasteryStage, Vocabulary } from "@/types";
+import type { BattleRun, CardSkill, Vocabulary } from "@/types";
 import type { BossDef, BossQuestion, QuestionType, ThemeDef } from "@/data/realms";
 import { themeCardId } from "@/data/realms";
-import { atLeast, type CardMastery } from "./mastery";
+import type { CardMastery } from "./mastery";
 import { checkAnswer, type AnswerVerdict } from "./answer";
 
 /* ---------------------------------- gate ---------------------------------- */
@@ -11,6 +11,8 @@ export interface GateRequirement {
   have: number;
   need: number;
   met: boolean;
+  /** The level counted, for the level requirements. */
+  level?: number;
 }
 
 export interface GateStatus {
@@ -23,13 +25,14 @@ export interface GateStatus {
 const pct = (have: number, need: number) => (need <= 0 ? 100 : Math.min(100, Math.round((have / need) * 100)));
 
 export function gateStatus(boss: BossDef, collected: Vocabulary[], mastery: Map<string, CardMastery>, deckSize: number): GateStatus {
-  const stages = collected.map((c) => mastery.get(c.id)?.stage ?? "encountered");
-  const count = (min: MasteryStage) => stages.filter((s) => atLeast(s, min)).length;
-  const r = (key: GateRequirement["key"], have: number, need: number): GateRequirement => ({ key, have, need, met: have >= need });
+  // An imported card counts only once it has been re-tested.
+  const levels = collected.map((c) => mastery.get(c.id)).map((m) => (m && !m.needsPlacement ? m.level : 0));
+  const count = (min: number) => levels.filter((l) => l >= min).length;
+  const r = (key: GateRequirement["key"], have: number, need: number, level?: number): GateRequirement => ({ key, have, need, met: have >= need, level });
   const requirements = [
     r("collect", collected.length, boss.requiredCardCount),
-    r("trained", count("trained"), boss.minimumMasteryCount),
-    r("skilled", count("skilled"), boss.minimumSkilledCount),
+    r("trained", count(boss.masteryLevel), boss.minimumMasteryCount, boss.masteryLevel),
+    r("skilled", count(boss.skilledLevel), boss.minimumSkilledCount, boss.skilledLevel),
     r("deck", deckSize, boss.minimumDeckSize),
   ];
   return {
@@ -37,13 +40,16 @@ export function gateStatus(boss: BossDef, collected: Vocabulary[], mastery: Map<
     open: requirements.every((x) => x.met),
     readiness: {
       collection: pct(collected.length, boss.requiredCardCount),
-      mastery: pct(count("trained"), boss.minimumMasteryCount),
-      application: pct(count("skilled"), boss.minimumSkilledCount),
+      mastery: pct(count(boss.masteryLevel), boss.minimumMasteryCount),
+      application: pct(count(boss.skilledLevel), boss.minimumSkilledCount),
     },
   };
 }
 
 /* ---------------------------------- deck ---------------------------------- */
+
+/** A card can join a deck once it has at least one answer on record and, if imported, has been re-tested. */
+export const isDeckEligible = (m: CardMastery | undefined) => !!m && !m.needsPlacement && (m.attempts > 0 || m.successfulRecallCount > 0);
 
 /**
  * Auto-build (spec §7.2): theme cards that are at least trained, strongest
@@ -52,10 +58,10 @@ export function gateStatus(boss: BossDef, collected: Vocabulary[], mastery: Map<
 export function autoDeck(collected: Vocabulary[], mastery: Map<string, CardMastery>, size: number): string[] {
   const rank = (c: Vocabulary) => {
     const m = mastery.get(c.id);
-    const stage = m ? ["encountered", "learned", "trained", "skilled", "mastered"].indexOf(m.stage) : 0;
-    return stage * 10 - (m?.shaky ? 3 : 0);
+    return (m?.level ?? 0) * 10 - (m?.shaky ? 3 : 0);
   };
-  const eligible = collected.filter((c) => atLeast(mastery.get(c.id)?.stage ?? "encountered", "learned"));
+  // Any card that has been answered can join; a re-test is still pending for imported ones.
+  const eligible = collected.filter((c) => isDeckEligible(mastery.get(c.id)));
   return [...eligible].sort((a, b) => rank(b) - rank(a)).slice(0, size).map((c) => c.id);
 }
 

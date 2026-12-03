@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { MasteryStage, Vocabulary } from "@/types";
+import type { MasteryLevel, Vocabulary } from "@/types";
 import { useI18n } from "@/i18n";
 import type { CardMastery } from "@/lib/cards/mastery";
 import { CaveBackdrop, StageSigil } from "./Art";
@@ -48,25 +48,35 @@ export function GameSwitch({ current }: { current: "world" | "collection" }) {
   );
 }
 
-const STAGE_RING: Record<MasteryStage, string> = {
-  encountered: "border-dashed border-white/15",
-  learned: "border-white/20",
-  trained: "border-[var(--mist)]/50 realm-mist",
-  skilled: "border-[var(--success)]/60",
-  mastered: "border-[var(--gold)]/70 realm-glow",
+const STAGE_RING: Record<MasteryLevel, string> = {
+  1: "border-dashed border-white/15",
+  2: "border-white/20",
+  3: "border-white/30",
+  4: "border-[var(--mist)]/50 realm-mist",
+  5: "border-[var(--success)]/60",
+  6: "border-[var(--lavender)]/60",
+  7: "border-[var(--gold)]/70 realm-glow",
 };
 
-const STAGE_TEXT: Record<MasteryStage, string> = {
-  encountered: "text-muted",
-  learned: "text-text",
-  trained: "text-[var(--mist)]",
-  skilled: "text-[var(--success)]",
-  mastered: "text-[var(--gold)]",
+const STAGE_TEXT: Record<MasteryLevel, string> = {
+  1: "text-muted",
+  2: "text-text",
+  3: "text-text",
+  4: "text-[var(--mist)]",
+  5: "text-[var(--success)]",
+  6: "text-[var(--lavender)]",
+  7: "text-[var(--gold)]",
 };
 
-export function StageLabel({ stage }: { stage: MasteryStage }) {
+/** "Lv.4 穩定", or 待檢定 for an imported card that hasn't been re-tested. */
+export function StageLabel({ level, placement }: { level: MasteryLevel; placement?: boolean }) {
   const { t } = useI18n();
-  return <span className={`text-xs font-semibold tracking-wide ${STAGE_TEXT[stage]}`}>{t.learn.game.stages[stage]}</span>;
+  if (placement) return <span className="text-xs font-semibold tracking-wide text-[var(--warning)]">{t.learn.game.placement}</span>;
+  return (
+    <span className={`text-xs font-semibold tracking-wide ${STAGE_TEXT[level]}`}>
+      Lv.{level} {t.learn.game.stages[level]}
+    </span>
+  );
 }
 
 /** One word card. Readability first: word, meaning, stage; decoration stays in the corner. */
@@ -88,7 +98,7 @@ export function CardTile({
   compact?: boolean;
 }) {
   const { t } = useI18n();
-  const stage = mastery?.stage ?? "encountered";
+  const level = mastery?.level ?? 1;
   const Tag = onClick ? "button" : "div";
   return (
     <Tag
@@ -98,13 +108,13 @@ export function CardTile({
       aria-pressed={onClick && selected !== undefined ? selected : undefined}
       className={`relative flex h-full w-full min-w-0 flex-col rounded-2xl border bg-gradient-to-b from-[#1a212b] to-[#121820] text-left transition-transform duration-100 ${
         compact ? "p-3" : "p-4"
-      } ${STAGE_RING[stage]} ${onClick ? "active:scale-[0.98] disabled:opacity-40" : ""} ${selected ? "ring-2 ring-[var(--primary)]" : ""}`}
+      } ${STAGE_RING[level]} ${onClick ? "active:scale-[0.98] disabled:opacity-40" : ""} ${selected ? "ring-2 ring-[var(--primary)]" : ""}`}
     >
-      <StageSigil stage={stage} className={`absolute top-3 right-3 ${compact ? "size-6" : "size-8"}`} />
+      <StageSigil level={level} className={`absolute top-3 right-3 ${compact ? "size-6" : "size-8"}`} />
       <span className={`pr-8 font-semibold break-words ${compact || card.word.length > 10 ? "text-base" : "text-lg"}`}>{card.word}</span>
       <span className="mt-0.5 text-sm text-muted">{card.translation}</span>
       <span className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-        <StageLabel stage={stage} />
+        <StageLabel level={level} placement={mastery?.needsPlacement} />
         {due && <span className="text-xs text-[var(--warning)]">· {t.learn.game.due}</span>}
         {!due && mastery?.shaky && <span className="text-xs text-[var(--error)]">· {t.learn.game.shaky}</span>}
       </span>

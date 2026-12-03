@@ -5,11 +5,11 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Check, Lightbulb, Volume2 } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
-import type { MasteryStage } from "@/types";
-import { TRAINING_ROUND } from "@/data/realms";
+import type { MasteryLevel } from "@/types";
+import { PLACEMENT_ROUND, TRAINING_ROUND } from "@/data/realms";
 import { checkAnswer, fillBlank } from "@/lib/cards/answer";
 import { pickTrainingCards, trainingQuestion, type TrainingQuestion } from "@/lib/cards/training";
-import { atLeast, isClean } from "@/lib/cards/mastery";
+import { isClean } from "@/lib/cards/mastery";
 import { recordCardAttempt } from "@/lib/db/cards";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
 import { IDLE_AFTER_MS } from "@/lib/evidence/timer";
@@ -17,6 +17,7 @@ import { StudyTimerBar } from "@/components/learning/StudyTimerBar";
 import { RealmFrame, StageLabel, realmGhost, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { useGameData } from "@/components/game/useGameData";
 import { useSpeech } from "@/hooks/useSpeech";
+import { Pronounce } from "@/components/game/Pronounce";
 
 export default function TrainPage() {
   return (
@@ -34,11 +35,13 @@ function Training() {
   const params = useSearchParams();
   const themeId = params.get("theme");
   const cardParam = params.get("card");
+  // ?retest=1: a round of imported cards waiting for their re-test.
+  const retest = params.get("retest") === "1";
   const { data, today, dueIds } = useGameData();
   const { canSpeak, speak } = useSpeech();
 
   // The round is fixed when it starts, so live updates don't reshuffle the questions mid-way.
-  const [round, setRound] = useState<{ questions: TrainingQuestion[]; startStages: Map<string, MasteryStage> } | null>(null);
+  const [round, setRound] = useState<{ questions: TrainingQuestion[]; startStages: Map<string, MasteryLevel> } | null>(null);
   const [roundKey, setRoundKey] = useState(0);
   const built = useRef(-1);
   const [index, setIndex] = useState(0);
@@ -57,7 +60,8 @@ function Training() {
       : themeId
         ? data.vocabulary.filter((v) => v.themeIds?.includes(themeId))
         : data.vocabulary;
-    const cards = pickTrainingCards(pool, data.mastery, cardParam ? 1 : TRAINING_ROUND, dueIds);
+    const source = retest ? pool.filter((v) => data.mastery.get(v.id)?.needsPlacement) : pool;
+    const cards = pickTrainingCards(source, data.mastery, cardParam ? 1 : retest ? PLACEMENT_ROUND : TRAINING_ROUND, dueIds);
     const distractorPool = themeId ? pool : data.vocabulary;
     const questions = cards.map((c) => {
       const m = data.mastery.get(c.id);
@@ -67,14 +71,14 @@ function Training() {
         delayed: !!lastClean && lastClean.date < today,
       });
     });
-    setRound({ questions, startStages: new Map(cards.map((c) => [c.id, data.mastery.get(c.id)?.stage ?? "encountered"])) });
+    setRound({ questions, startStages: new Map(cards.map((c) => [c.id, data.mastery.get(c.id)?.level ?? 1])) });
     setIndex(0);
     setScore(0);
     setFeedback(null);
     setAnswer("");
     setHint(false);
     startedAt.current = Date.now();
-  }, [data, roundKey, cardParam, themeId, dueIds, canSpeak, today]);
+  }, [data, roundKey, cardParam, themeId, retest, dueIds, canSpeak, today]);
 
   const q = round?.questions[index];
   const card = q && data?.vocabulary.find((v) => v.id === q.cardId);
@@ -132,9 +136,9 @@ function Training() {
 
   if (done) {
     const ups = [...round.startStages].flatMap(([id, before]) => {
-      const now = data.mastery.get(id)?.stage ?? "encountered";
+      const now = data.mastery.get(id)?.level ?? 1;
       const v = data.vocabulary.find((x) => x.id === id);
-      return v && now !== before && atLeast(now, before) ? [{ word: v.word, stage: now }] : [];
+      return v && now > before ? [{ word: v.word, stage: now }] : [];
     });
     return (
       <RealmFrame>
@@ -145,7 +149,7 @@ function Training() {
             <ul className="mt-5 space-y-2">
               {ups.map((u) => (
                 <li key={u.word} className="realm-glow rounded-xl bg-black/30 px-4 py-3 text-sm">
-                  {fmt(G.stageUp, { word: u.word, stage: G.stages[u.stage] })}
+                  {fmt(G.stageUp, { word: u.word, level: u.stage, stage: G.stages[u.stage] })}
                 </li>
               ))}
             </ul>
@@ -164,7 +168,7 @@ function Training() {
   }
 
   if (!q || !card) return null;
-  const stage = data.mastery.get(card.id)?.stage ?? "encountered";
+  const mastery = data.mastery.get(card.id);
   const title =
     q.skill === "listening" ? G.listenChoose : q.skill === "recognition" ? G.chooseMeaning : q.skill === "application" ? G.fillSentence : G.typeWord;
 
@@ -183,7 +187,7 @@ function Training() {
         <section key={q.id} className="realm-rise mt-3 rounded-3xl border border-white/10 bg-black/30 p-5 sm:p-6">
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm text-muted">{title}</p>
-            <StageLabel stage={stage} />
+            <StageLabel level={mastery?.level ?? 1} placement={mastery?.needsPlacement} />
           </div>
 
           {q.skill === "listening" ? (
@@ -291,6 +295,14 @@ function Training() {
                         ? fmt(G.revealed, { w: feedback.word })
                         : fmt(G.wrong, { w: `${feedback.word}（${card.translation}）` })}
               </p>
+              {/* After every answer: the word, how it sounds and how it is used. */}
+              <div className="mt-3 rounded-xl bg-black/25 p-3 text-sm">
+                <p className="font-semibold">
+                  {card.word} <span className="font-normal text-muted">{card.partOfSpeech} {card.translation}</span>
+                </p>
+                <Pronounce card={card} />
+                {!!card.collocations?.length && <p className="mt-1 text-muted">{G.collocations}：{card.collocations.join(" · ")}</p>}
+              </div>
               <button type="button" onClick={next} className={`${realmPrimary} mt-3 w-full`} autoFocus>
                 {index + 1 >= round.questions.length ? G.finish : G.next}
               </button>

@@ -1,5 +1,5 @@
 import { getDB, type PolyglotDB } from "./index";
-import { ensureCard, saveMistake } from "./learning";
+import { ensureCard, saveMistake, syncLeitnerDue } from "./learning";
 import type { BattleEvent, BattleRun, CardAttempt, Deck, Vocabulary } from "@/types";
 import { newId } from "@/lib/id";
 import { bossById, DISCOVERY_BATCH, themeById, themeCardId, type BossDef } from "@/data/realms";
@@ -62,17 +62,11 @@ export async function themeCards(themeId: string, db: PolyglotDB = getDB()): Pro
 
 /* --------------------------------- evidence -------------------------------- */
 
-/** Bring a card's review forward to today (a wrong answer means it needs practice soon). */
-async function dueToday(cardId: string, languageId: string, today: string, db: PolyglotDB) {
-  const card = await ensureCard("vocabulary", cardId, languageId, today, db);
-  if (card.dueDate > today) await db.reviewCards.update(card.id, { dueDate: today });
-}
-
 export async function recordCardAttempt(input: Omit<CardAttempt, "id" | "attemptedAt">, db: PolyglotDB = getDB()): Promise<CardAttempt> {
   const attempt: CardAttempt = { ...input, id: newId(), attemptedAt: nowIso() };
-  await db.transaction("rw", db.cardAttempts, db.reviewCards, async () => {
+  await db.transaction("rw", [db.cardAttempts, db.reviewCards, db.reviewLogs, db.vocabulary], async () => {
     await db.cardAttempts.add(attempt);
-    if (!attempt.isCorrect) await dueToday(attempt.cardId, attempt.languageId, attempt.date, db);
+    await syncLeitnerDue(attempt.cardId, attempt.date, db);
   });
   return attempt;
 }
@@ -133,7 +127,7 @@ export async function answerBattle(
   today: string,
   db: PolyglotDB = getDB(),
 ): Promise<BattleAnswerResult | null> {
-  return db.transaction("rw", [db.battleRuns, db.battleEvents, db.cardAttempts, db.reviewCards, db.mistakes, db.reviewLogs], async () => {
+  return db.transaction("rw", [db.battleRuns, db.battleEvents, db.cardAttempts, db.reviewCards, db.mistakes, db.reviewLogs, db.vocabulary], async () => {
     const run = await db.battleRuns.get(runId);
     if (!run || run.status !== "in_progress" || run.cursor !== cursor) return null;
     const boss = bossById(run.bossId);
@@ -175,6 +169,7 @@ export async function answerBattle(
       battleRunId: run.id,
       attemptedAt: event.createdAt,
     });
+    await syncLeitnerDue(cardId, today, db);
 
     let next = advanceRun(run, boss, damage);
     if (next.status !== "in_progress") next = await finishBattle(next, boss, today, db);
@@ -207,7 +202,7 @@ async function finishBattle(run: BattleRun, boss: BossDef, today: string, db: Po
       today,
       db,
     );
-    await dueToday(e.cardId, run.languageId, today, db);
+    // syncLeitnerDue already brought the missed card forward to today.
   }
   return { ...run, earnedExp: exp, completedAt: nowIso() };
 }

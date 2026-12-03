@@ -9,6 +9,7 @@ import { blankOut, checkAnswer } from "@/lib/cards/answer";
 import { cardAttemptExp, computeExp } from "@/lib/game/progress";
 import { BOSSES, THEMES, bossById, themeById, themeCardId } from "@/data/realms";
 import { exportBackup } from "@/lib/storage/backup";
+import { addDays } from "@/lib/dates";
 import { parseBackup } from "@/lib/validation/backup";
 
 const TODAY = "2026-12-02";
@@ -60,30 +61,56 @@ describe("answers", () => {
   });
 });
 
-describe("mastery", () => {
-  it("climbs only on clean evidence and never drops a proven stage", () => {
-    expect(masteryFor([]).stage).toBe("encountered");
-    expect(masteryFor([att({ skill: "recognition", activityType: "recognition" })]).stage).toBe("learned");
-    expect(masteryFor([att({ hintUsed: true })]).stage).toBe("encountered");
-    expect(masteryFor([att({ answerRevealed: true, isCorrect: false })]).stage).toBe("encountered");
-    const trained = [att({})];
-    expect(masteryFor(trained).stage).toBe("trained");
-    const skilled = [...trained, att({ skill: "application", activityType: "sentence_application", questionId: "q1" })];
-    expect(masteryFor(skilled).stage).toBe("skilled");
-    const missed = masteryFor([...skilled, att({ isCorrect: false })]);
-    expect(missed.stage).toBe("skilled");
+describe("mastery (Leitner levels)", () => {
+  const D = (n: number) => addDays(TODAY, n);
+  const at = (n: number, p: Partial<CardAttempt> = {}) => att({ date: D(n), ...p });
+
+  it("climbs one level per on-time clean answer, with doubling intervals", () => {
+    expect(masteryFor([]).level).toBe(1);
+    // Day 0: learning the word doesn't move it; the first interval is a day.
+    expect(masteryFor([at(0, { skill: "recognition", activityType: "recognition" }), at(0)]).level).toBe(1);
+    const l2 = [at(0), at(1)];
+    expect(masteryFor(l2).level).toBe(2);
+    expect(masteryFor(l2).nextDue).toBe(D(3));
+    // Early answers and repeats on the same day don't climb.
+    expect(masteryFor([...l2, at(1), at(2)]).level).toBe(2);
+    expect(masteryFor([...l2, at(3)]).level).toBe(3);
+    // Hints and peeking never count.
+    expect(masteryFor([at(0), at(1, { hintUsed: true })]).level).toBe(1);
+  });
+
+  it("drops two levels on a miss, and Level 5–6 need sentences", () => {
+    const l4 = [at(0), at(1), at(3), at(7)];
+    expect(masteryFor(l4).level).toBe(4);
+    const missed = masteryFor([...l4, at(15, { isCorrect: false })]);
+    expect(missed.level).toBe(2);
     expect(missed.shaky).toBe(true);
-    const later = [...skilled, att({ date: "2026-12-04" }), att({ date: "2026-12-04", skill: "application", activityType: "boss_battle", questionId: "q2" })];
-    expect(masteryFor(later).stage).toBe("mastered");
-    // The same sentence again is not a second context.
-    expect(masteryFor([...skilled, att({ date: "2026-12-04" }), att({ skill: "application", questionId: "q1" })]).stage).toBe("skilled");
+    // Recall alone stops at 4…
+    expect(masteryFor([...l4, at(15)]).level).toBe(4);
+    // …a sentence opens 5, and a second, different one opens 6.
+    const app = (n: number, q: string) => at(n, { skill: "application", activityType: "sentence_application", questionId: q });
+    const l5 = [...l4, app(15, "q1")];
+    expect(masteryFor(l5).level).toBe(5);
+    expect(masteryFor([...l5, app(31, "q1")]).level).toBe(5);
+    expect(masteryFor([...l5, app(31, "q2")]).level).toBe(6);
+  });
+
+  it("places an imported card on its first answer, never trusting the old level", () => {
+    const legacy = { level: 7, importedAt: "2026-12-01T00:00:00.000Z" };
+    const waiting = masteryFor([], [], { legacy });
+    expect(waiting.needsPlacement).toBe(true);
+    expect(waiting.nextDue <= TODAY).toBe(true);
+    expect(masteryFor([at(0)], [], { legacy }).level).toBe(4);
+    expect(masteryFor([at(0, { isCorrect: false })], [], { legacy }).level).toBe(1);
+    expect(masteryFor([at(0)], [], { legacy: { ...legacy, level: 2 } }).level).toBe(2);
   });
 
   it("counts flashcard reviews as recall evidence", () => {
-    const log: ReviewLog = { id: "l", cardId: "rc", itemType: "vocabulary", itemId: "c1", languageId: "lang-en", grade: "good", date: TODAY, prevIntervalDays: 2, nextIntervalDays: 4, reviewedAt: "" };
-    const m = masteryFor([], [log]);
-    expect(m.stage).toBe("trained");
-    expect(m.successfulDelayedRecallCount).toBe(1);
+    const log = (date: string, grade: ReviewLog["grade"] = "good"): ReviewLog => ({ id: date, cardId: "rc", itemType: "vocabulary", itemId: "c1", languageId: "lang-en", grade, date, prevIntervalDays: 1, nextIntervalDays: 2, reviewedAt: `${date}T09:00:00.000Z` });
+    const m = masteryFor([], [log(D(0)), log(D(1))]);
+    expect(m.level).toBe(2);
+    expect(m.successfulRecallCount).toBe(2);
+    expect(masteryFor([], [log(D(0)), log(D(1)), log(D(3), "again")]).level).toBe(1);
   });
 });
 
@@ -121,17 +148,15 @@ describe("collection, gate and battle", () => {
 
   async function readyDeck() {
     await discoverCards("emotions", "lang-en", TODAY, 14, db);
-    for (const w of themeById("emotions")!.words) {
-      const cardId = themeCardId("emotions", w.key);
-      await recordCardAttempt({ cardId, languageId: "lang-en", date: TODAY, activityType: "recall", skill: "recall", isCorrect: true, hintUsed: false, answerRevealed: false }, db);
-      await recordCardAttempt(
-        { cardId, languageId: "lang-en", date: TODAY, activityType: "sentence_application", skill: "application", isCorrect: true, hintUsed: false, answerRevealed: false, questionId: `t-${w.key}` },
-        db,
-      );
-    }
+    // Day 0, day 1 and day 3: Level 3 for every card.
+    for (const date of [TODAY, "2026-12-03", "2026-12-05"])
+      for (const w of themeById("emotions")!.words) {
+        const cardId = themeCardId("emotions", w.key);
+        await recordCardAttempt({ cardId, languageId: "lang-en", date, activityType: "recall", skill: "recall", isCorrect: true, hintUsed: false, answerRevealed: false }, db);
+      }
     const cards = await db.vocabulary.toArray();
     const mastery = masteryMap(
-      cards.map((c) => c.id),
+      cards.map((c) => ({ id: c.id })),
       await db.cardAttempts.toArray(),
       [],
     );

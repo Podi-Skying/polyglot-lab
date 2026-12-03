@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { Check, ChevronRight, Circle, Clock, Feather, Flame, Layers, Lock, RotateCcw, Sparkles, Zap } from "lucide-react";
 import type { Language, Vocabulary } from "@/types";
-import { MASTERY_STAGES } from "@/types";
 import { fmt, useI18n } from "@/i18n";
 import { REGIONS, type BossDef, type ThemeDef } from "@/data/realms";
 import type { PlayerProgress } from "@/lib/game/progress";
@@ -11,6 +10,8 @@ import type { CardMastery } from "@/lib/cards/mastery";
 import type { RegionState } from "@/lib/cards/region";
 import { art, CardArt, CatExplorer, CaveBackdrop, GuardianArt, IslandArt, StoneGate } from "@/components/game/Art";
 import { Crest, OrnateFrame } from "@/components/game/Ornament";
+import { SinMedallion } from "@/components/game/SinMedallion";
+import type { SinState } from "@/lib/cards/sins";
 import { StageLabel } from "@/components/game/ui";
 
 const greeting = (h: number) => (h < 12 ? "morning" : h < 18 ? "afternoon" : "evening");
@@ -194,17 +195,17 @@ export function RecentCards({ cards, mastery }: { cards: Vocabulary[]; mastery: 
       <div className="grid grid-cols-2 gap-3 @lg:grid-cols-4">
         {cards.map((c) => {
           const m = mastery.get(c.id);
-          const stage = m?.stage ?? "encountered";
+          const level = m?.level ?? 1;
           const s = m?.scores;
           const avg = s ? Math.round((s.recognition + s.recall + s.application + s.retention) / 4) : 0;
           return (
             <Link key={c.id} href="/collection/" className="group relative block aspect-[3/4] min-w-0 transition-transform duration-100 hover:-translate-y-0.5 active:scale-[0.98]">
-              <CardArt id={c.id} stage={stage} />
+              <CardArt id={c.id} level={level} />
               <span className="absolute inset-x-[9%] bottom-[7%] text-center">
                 <span className={`block font-semibold break-words text-text drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] ${c.word.length > 9 ? "text-base" : "text-lg"}`}>{c.word}</span>
                 <span className="block truncate text-xs text-text/75">{c.translation}</span>
                 <span className="block text-xs">
-                  <span className="text-text/80">Lv.{MASTERY_STAGES.indexOf(stage) + 1}</span> · <StageLabel stage={stage} />
+                  <StageLabel level={level} placement={m?.needsPlacement} />
                 </span>
                 <span className="mx-auto mt-1 block h-1.5 w-4/5 overflow-hidden rounded-full bg-white/15">
                   <span className="block h-full rounded-full bg-[var(--success)]" style={{ width: `${Math.max(avg, 4)}%` }} />
@@ -258,33 +259,36 @@ export function TodayTile({ verified, total, due }: { verified: number; total: n
   );
 }
 
-const ISLAND: Record<string, "cavern" | "hollow" | "archive"> = { "forgotten-cavern": "cavern", "verdant-hollow": "hollow", "sunken-archive": "archive" };
-
-/** Regions as floating islands on a dotted path: the open one glows, the rest wait behind locks. */
-export function WorldMini({ cleared }: { cleared: Set<string> }) {
+/** The tutorial island, then the seven sins as seals on a dotted path; a sin with no cards yet is dim. */
+export function WorldMini({ cleared, sins }: { cleared: Set<string>; sins: SinState[] }) {
   const { t } = useI18n();
+  const tutorial = REGIONS[0];
   return (
     <OrnateFrame crest className="p-5">
       <Link href="/world/" className="group block">
         <BoardHeading title={t.learn.quest.worldMap} action={<ChevronRight className="size-5 text-muted transition-transform group-hover:translate-x-0.5" aria-hidden />} />
-        <ol className="relative mt-1 grid grid-cols-3 items-end gap-1">
-          <svg viewBox="0 0 300 60" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-[16%] top-[30%] h-10 w-[68%]" aria-hidden>
-            <path d="M0 40 C60 0 100 0 150 25 S240 60 300 30" fill="none" stroke="#c9cfd6" strokeOpacity="0.45" strokeWidth="1.6" strokeDasharray="2 6" strokeLinecap="round" />
-          </svg>
-          {REGIONS.map((r, i) => (
-            <li key={r.id} className={`relative flex flex-col items-center text-center ${i === 1 ? "-translate-y-3" : ""}`}>
-              <span className="relative">
-                <IslandArt kind={ISLAND[r.id] ?? "cavern"} locked={!r.available} className={`h-24 w-28 sm:h-28 sm:w-36 ${r.available ? "drop-shadow-[0_0_18px_rgba(235,201,143,0.45)]" : ""}`} />
-                {!r.available && <Lock className="absolute top-1/2 left-1/2 size-7 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#0e1522]/70 p-1.5 text-text/90" aria-hidden />}
-              </span>
-              <span className={`font-display text-sm ${r.available ? "text-text" : "text-muted"}`}>
-                {r.name}
-                {r.available && r.bossId && cleared.has(r.bossId) && <Check className="ml-1 inline size-4 text-[var(--success)]" aria-label="✓" />}
-              </span>
-              <span className="text-xs text-muted">（{r.subject}）</span>
-            </li>
-          ))}
-        </ol>
+        <div className="flex items-center gap-3">
+          <span className="flex shrink-0 flex-col items-center text-center">
+            <IslandArt kind="cavern" className="h-20 w-24 drop-shadow-[0_0_18px_rgba(235,201,143,0.45)] sm:h-24 sm:w-28" />
+            <span className="font-display text-sm">
+              {tutorial.name}
+              {tutorial.bossId && cleared.has(tutorial.bossId) && <Check className="ml-1 inline size-4 text-[var(--success)]" aria-label="✓" />}
+            </span>
+            <span className="text-xs text-muted">（{tutorial.subject}）</span>
+          </span>
+          <ol className="relative grid min-w-0 flex-1 grid-cols-4 gap-x-1 gap-y-2">
+            <svg viewBox="0 0 300 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
+              <path d="M10 25 H290 M290 25 C300 50 300 50 290 75 H10" fill="none" stroke="#c9cfd6" strokeOpacity="0.3" strokeWidth="1.4" strokeDasharray="2 6" strokeLinecap="round" />
+            </svg>
+            {sins.map(({ sin, cards, pending }) => (
+              <li key={sin.id} className="relative flex flex-col items-center text-center" title={`${sin.nameZh} · ${sin.character}`}>
+                <SinMedallion sin={sin} dim={!cards.length} className="size-10 text-base" />
+                <span className={`mt-0.5 text-xs ${cards.length ? "text-text" : "text-muted"}`}>{sin.nameZh}</span>
+                {cards.length > 0 && <span className={`text-[0.65rem] tabular-nums ${pending ? "text-[var(--warning)]" : "text-muted"}`}>{pending ? `${pending}↻` : cards.length}</span>}
+              </li>
+            ))}
+          </ol>
+        </div>
       </Link>
     </OrnateFrame>
   );
@@ -297,6 +301,7 @@ export function BossPanel({ boss, theme, region }: { boss: BossDef; theme: Theme
   const G = t.learn.game;
   const rows = region.gate.requirements.filter((r) => r.key !== "deck");
   const labels = { collect: G.reqCollect, trained: G.reqTrained, skilled: G.reqSkilled, deck: G.reqDeck };
+  const label = (r: (typeof rows)[number]) => fmt(labels[r.key], { l: r.level ?? 0 });
   const collectMet = rows[0]?.met;
   const open = region.gate.open;
   const action = open
@@ -326,7 +331,7 @@ export function BossPanel({ boss, theme, region }: { boss: BossDef; theme: Theme
           {rows.map((r) => (
             <li key={r.key} className="flex items-center gap-3 py-2.5">
               {r.met ? <Check className="size-5 rounded-full bg-[var(--success)] p-0.5 text-[#0e1522]" aria-label="✓" /> : <Circle className="size-5 text-muted" aria-hidden />}
-              <span className="flex-1">{labels[r.key]}</span>
+              <span className="flex-1">{label(r)}</span>
               <span className="tabular-nums">
                 {r.have} / {r.need}
               </span>

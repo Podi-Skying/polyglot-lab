@@ -2,33 +2,40 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Volume2, X } from "lucide-react";
+import { FileUp, X } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
-import { MASTERY_STAGES, type MasteryStage, type Vocabulary } from "@/types";
-import { THEMES } from "@/data/realms";
+import { MASTERY_LEVELS, type MasteryLevel, type Vocabulary } from "@/types";
+import { SINS, THEMES } from "@/data/realms";
 import type { CardMastery } from "@/lib/cards/mastery";
 import { CardTile, GameSwitch, Meter, RealmFrame, StageLabel, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { StageSigil } from "@/components/game/Art";
 import { useGameData } from "@/components/game/useGameData";
-import { useSpeech } from "@/hooks/useSpeech";
+import { Pronounce } from "@/components/game/Pronounce";
+import { ImportSheet } from "@/components/game/ImportSheet";
 
 export default function CollectionPage() {
   const { t } = useI18n();
   const G = t.learn.game;
-  const { data, dueIds } = useGameData();
+  const { data, dueIds, english } = useGameData();
+  const [importing, setImporting] = useState(false);
+  // /collection/?import=1 opens the importer (linked from the world map).
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("import")) setImporting(true);
+  }, []);
   const [theme, setTheme] = useState<string>("all");
-  const [stage, setStage] = useState<MasteryStage | "all">("all");
+  const [stage, setStage] = useState<MasteryLevel | "all">("all");
   const [open, setOpen] = useState<string | null>(null);
 
   if (!data) return <RealmFrame>{t.loading}</RealmFrame>;
 
   const themed = theme === "all" ? data.vocabulary : theme === "other" ? data.vocabulary.filter((v) => !v.themeIds?.length) : data.vocabulary.filter((v) => v.themeIds?.includes(theme));
   const cards = themed
-    .filter((v) => stage === "all" || (data.mastery.get(v.id)?.stage ?? "encountered") === stage)
+    .filter((v) => stage === "all" || (data.mastery.get(v.id)?.level ?? 1) === stage)
     .sort((a, b) => a.word.localeCompare(b.word));
-  const counts = Object.fromEntries(MASTERY_STAGES.map((s) => [s, themed.filter((v) => (data.mastery.get(v.id)?.stage ?? "encountered") === s).length]));
+  const counts = Object.fromEntries(MASTERY_LEVELS.map((s) => [s, themed.filter((v) => (data.mastery.get(v.id)?.level ?? 1) === s).length]));
   const opened = open ? data.vocabulary.find((v) => v.id === open) : undefined;
   const hasOther = data.vocabulary.some((v) => !v.themeIds?.length);
+  const importer = importing && english ? <ImportSheet languageId={english.id} onClose={() => setImporting(false)} /> : null;
 
   return (
     <RealmFrame>
@@ -38,25 +45,33 @@ export default function CollectionPage() {
           <h1 className="text-2xl font-semibold">{G.collectionTitle}</h1>
           <p className="mt-1 text-sm text-muted">{fmt(G.cards, { n: data.vocabulary.length })}</p>
         </div>
-        {data.vocabulary.length > 0 && (
-          <Link href={`/train/${theme !== "all" && theme !== "other" ? `?theme=${theme}` : ""}`} className={realmPrimary}>
-            {G.train}
-          </Link>
-        )}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setImporting(true)} className={realmSecondary}>
+            <FileUp className="size-4" aria-hidden />
+            {G.import.open}
+          </button>
+          {data.vocabulary.length > 0 && (
+            <Link href={`/train/${theme !== "all" && theme !== "other" ? `?theme=${theme}` : ""}`} className={realmPrimary}>
+              {G.train}
+            </Link>
+          )}
+        </div>
       </div>
 
       {data.vocabulary.length === 0 ? (
         <div className="mt-8 rounded-2xl border border-white/10 bg-black/25 p-6 text-center">
           <p className="text-sm text-muted">{G.emptyCollection}</p>
-          <Link href="/world/" className={`${realmPrimary} mt-4`}>
-            {G.goWorld}
-          </Link>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <Link href="/world/" className={realmPrimary}>
+              {G.goWorld}
+            </Link>
+          </div>
         </div>
       ) : (
         <>
           {(THEMES.length > 0 || hasOther) && (
             <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label={G.region}>
-              {[{ id: "all", name: G.filterAll }, ...THEMES.map((x) => ({ id: x.id, name: x.name })), ...(hasOther ? [{ id: "other", name: t.nav.library }] : [])].map((x) => (
+              {[{ id: "all", name: G.filterAll }, ...THEMES.map((x) => ({ id: x.id, name: x.name })), ...SINS.filter((x) => data.vocabulary.some((v) => v.themeIds?.includes(x.id))).map((x) => ({ id: x.id, name: x.nameZh })), ...(hasOther ? [{ id: "other", name: t.nav.library }] : [])].map((x) => (
                 <Chip key={x.id} active={theme === x.id} onClick={() => setTheme(x.id)}>
                   {x.name}
                 </Chip>
@@ -67,10 +82,10 @@ export default function CollectionPage() {
             <Chip active={stage === "all"} onClick={() => setStage("all")}>
               {G.filterAll}
             </Chip>
-            {MASTERY_STAGES.map((s) => (
+            {MASTERY_LEVELS.map((s) => (
               <Chip key={s} active={stage === s} onClick={() => setStage(s)}>
-                <StageSigil stage={s} className="size-4" />
-                {G.stages[s]} <span className="tabular-nums text-muted">{counts[s]}</span>
+                <StageSigil level={s} className="size-4" />
+                Lv.{s} {G.stages[s]} <span className="tabular-nums text-muted">{counts[s]}</span>
               </Chip>
             ))}
           </div>
@@ -91,6 +106,7 @@ export default function CollectionPage() {
           onClose={() => setOpen(null)}
         />
       )}
+      {importer}
     </RealmFrame>
   );
 }
@@ -113,8 +129,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
 function CardDetail({ card, mastery, nextReview, onClose }: { card: Vocabulary; mastery?: CardMastery; nextReview?: string; onClose: () => void }) {
   const { t } = useI18n();
   const G = t.learn.game;
-  const { canSpeak, speak } = useSpeech();
-  const stage = mastery?.stage ?? "encountered";
+  const level = mastery?.level ?? 1;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -131,19 +146,16 @@ function CardDetail({ card, mastery, nextReview, onClose }: { card: Vocabulary; 
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start gap-3">
-          <StageSigil stage={stage} className="size-12 shrink-0" />
+          <StageSigil level={level} className="size-12 shrink-0" />
           <div className="min-w-0 flex-1">
             <h2 className="flex items-center gap-2 text-2xl font-semibold">
               {card.word}
-              {canSpeak && (
-                <button type="button" onClick={() => speak(card.word)} aria-label={G.speak} className="rounded-full p-1.5 text-[var(--primary)] hover:bg-white/5">
-                  <Volume2 className="size-5" aria-hidden />
-                </button>
-              )}
             </h2>
+            <Pronounce card={card} className="mt-1" />
             <p className="text-muted">
               {card.partOfSpeech && <span className="mr-1">{card.partOfSpeech}</span>}
               {card.translation}
+              {card.definitionSource === "auto" && <span className="ml-1 rounded bg-white/10 px-1.5 text-xs">{G.autoFilled}</span>}
             </p>
           </div>
           <button type="button" onClick={onClose} aria-label={t.learn.common.close} className="rounded-full p-2 text-muted hover:bg-white/5">
@@ -152,8 +164,21 @@ function CardDetail({ card, mastery, nextReview, onClose }: { card: Vocabulary; 
         </div>
 
         <p className="mt-4">
-          <StageLabel stage={stage} /> <span className="text-xs text-muted">· {G.stageHints[stage]}</span>
+          <StageLabel level={level} placement={mastery?.needsPlacement} />{" "}
+          <span className="text-xs text-muted">· {mastery?.needsPlacement ? G.placementHint : G.stageHints[level]}</span>
+          {card.legacy && <span className="mt-1 block text-xs text-muted">{fmt(G.legacyLevel, { n: card.legacy.level })}{card.legacy.firstLearned ? ` · ${card.legacy.firstLearned}` : ""}{card.legacy.code ? ` · ${card.legacy.code}` : ""}</span>}
         </p>
+
+        {!!card.collocations?.length && (
+          <div className="mt-4 rounded-xl bg-black/25 p-3 text-sm">
+            <p className="text-xs text-muted">{G.collocations}</p>
+            <ul className="mt-1 space-y-0.5">
+              {card.collocations.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {card.exampleSentence && (
           <div className="mt-4 rounded-xl bg-black/25 p-3 text-sm">

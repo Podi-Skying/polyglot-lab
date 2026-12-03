@@ -267,10 +267,29 @@ export interface Vocabulary {
   source?: string;
   materialId?: string;
   learningUnitId?: string;
-  /** Vocabulary themes this card belongs to (card game: docs/CARD_BOSS_SYSTEM.md). */
+  /** Vocabulary themes this card belongs to (card game: docs/CARD_BOSS_SYSTEM.md). Seven-sin cards carry the sin id. */
   themeIds?: string[];
+  collocations?: string[];
+  /** Where `translation` came from when it wasn't written by the learner. */
+  definitionSource?: "auto";
+  /** A recorded pronunciation (public dictionary audio), looked up once and kept. */
+  audioUrl?: string;
+  /** A Leitner record carried over from an imported sheet. History only: the card is re-tested before it counts. */
+  legacy?: LegacyLeitner;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface LegacyLeitner {
+  level: number;
+  firstLearned?: string;
+  lastReviewed?: string;
+  nextReview?: string;
+  /** The sheet's own id, e.g. D001-L7. */
+  code?: string;
+  /** The sin character named in the sheet, e.g. Lucifer. */
+  character?: string;
+  importedAt: string;
 }
 
 export const MISTAKE_CATEGORIES = [
@@ -365,8 +384,9 @@ export type CardSkill = (typeof CARD_SKILLS)[number];
 export const CARD_ACTIVITIES = ["recognition", "recall", "listening", "spelling", "sentence_application", "delayed_review", "boss_battle"] as const;
 export type CardActivity = (typeof CARD_ACTIVITIES)[number];
 
-export const MASTERY_STAGES = ["encountered", "learned", "trained", "skilled", "mastered"] as const;
-export type MasteryStage = (typeof MASTERY_STAGES)[number];
+/** Leitner levels 1–7 (Kai's box): each level doubles the review interval. */
+export const MASTERY_LEVELS = [1, 2, 3, 4, 5, 6, 7] as const;
+export type MasteryLevel = (typeof MASTERY_LEVELS)[number];
 
 /** One answer about one card: the only thing mastery and card EXP are computed from. */
 export interface CardAttempt {

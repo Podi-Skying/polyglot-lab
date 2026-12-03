@@ -1,6 +1,6 @@
 "use client";
 
-import type { MasteryStage } from "@/types";
+import type { MasteryLevel } from "@/types";
 import { BASE_PATH } from "@/lib/basePath";
 
 /*
@@ -71,9 +71,9 @@ export function IslandArt({ kind, locked, className = "" }: { kind: "cavern" | "
   return <Art name={`island-${kind}`} className={`${locked ? "brightness-[0.45] grayscale-[0.7]" : ""} ${className}`} />;
 }
 
-/** A rune sigil that gains detail with each mastery stage. */
-export function StageSigil({ stage, className = "" }: { stage: MasteryStage; className?: string }) {
-  const n = ["encountered", "learned", "trained", "skilled", "mastered"].indexOf(stage);
+/** A rune sigil that gains detail with each pair of levels. */
+export function StageSigil({ level, className = "" }: { level: MasteryLevel; className?: string }) {
+  const n = level >= 7 ? 4 : level >= 5 ? 3 : level >= 4 ? 2 : level >= 2 ? 1 : 0;
   const color = n >= 4 ? "#d9b45f" : n >= 3 ? "#74c9ad" : n >= 2 ? "#9cc3e0" : "#6b7480";
   return (
     <svg viewBox="0 0 40 40" className={className} aria-hidden>
@@ -86,24 +86,26 @@ export function StageSigil({ stage, className = "" }: { stage: MasteryStage; cla
   );
 }
 
-/** Frame tint per stage: grey, silver, mist blue, teal, then the full gold with a glow. */
-const FRAME: Record<MasteryStage, string> = {
-  encountered: "grayscale brightness-75",
-  learned: "grayscale brightness-110",
-  trained: "hue-rotate-[170deg] saturate-[0.8]",
-  skilled: "hue-rotate-[120deg] saturate-[0.7]",
-  mastered: "drop-shadow-[0_0_10px_rgba(235,201,143,0.7)]",
+/** Frame tint per level: grey, silver, mist blue, teal, lavender, then the full gold with a glow. */
+const FRAME: Record<MasteryLevel, string> = {
+  1: "grayscale brightness-75",
+  2: "grayscale brightness-100",
+  3: "grayscale brightness-125",
+  4: "hue-rotate-[170deg] saturate-[0.8]",
+  5: "hue-rotate-[120deg] saturate-[0.7]",
+  6: "hue-rotate-[230deg] saturate-[0.6]",
+  7: "drop-shadow-[0_0_10px_rgba(235,201,143,0.7)]",
 };
 
 /** A word card's face: the cat portrait inside the painted gold frame, with a dark foot for the text. */
-export function CardArt({ id, stage, className = "" }: { id: string; stage: MasteryStage; className?: string }) {
+export function CardArt({ id, level, className = "" }: { id: string; level: MasteryLevel; className?: string }) {
   return (
     <span className={`absolute inset-0 block ${className}`} aria-hidden>
       <span className="absolute inset-[4%] overflow-hidden rounded-[0.9rem] bg-[#141d2b]">
         <Art name={portraitFor(id)} className="size-full !object-cover" />
         <span className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#0b111c] via-[#0b111c]/80 to-transparent" />
       </span>
-      <Art name="card-frame" className={`absolute inset-0 size-full !object-fill ${FRAME[stage]}`} />
+      <Art name="card-frame" className={`absolute inset-0 size-full !object-fill ${FRAME[level]}`} />
     </span>
   );
 }

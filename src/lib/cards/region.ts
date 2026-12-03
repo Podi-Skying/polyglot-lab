@@ -1,7 +1,7 @@
 import type { BattleRun, Deck, Mistake, Vocabulary } from "@/types";
 import type { BossDef, ThemeDef } from "@/data/realms";
 import { themeCardId } from "@/data/realms";
-import { atLeast, type CardMastery } from "./mastery";
+import { isDueCard, type CardMastery } from "./mastery";
 import { gateStatus, type GateStatus } from "./battle";
 
 export type RegionNode = "discovery" | "training" | "rest" | "gate";
@@ -29,13 +29,20 @@ export function regionState(
   boss: BossDef,
   data: { vocabulary: Vocabulary[]; mastery: Map<string, CardMastery>; decks: Deck[]; battleRuns: BattleRun[]; openMistakes: Mistake[] },
   dueIds: Set<string>,
+  today: string,
 ): RegionState {
   const cards = data.vocabulary.filter((v) => v.themeIds?.includes(theme.id));
   const ids = new Set(cards.map((c) => c.id));
   const undiscovered = theme.words.filter((w) => !ids.has(themeCardId(theme.id, w.key))).length;
-  const stageOf = (id: string) => data.mastery.get(id)?.stage ?? "encountered";
-  const weak = cards.filter((c) => !atLeast(stageOf(c.id), "trained") || data.mastery.get(c.id)?.shaky);
-  const belowSkilled = cards.filter((c) => !atLeast(stageOf(c.id), "skilled"));
+  const m = (id: string) => data.mastery.get(id);
+  // Training only helps a card that is new, waiting for a re-test, missed last time, or due to climb.
+  // A card that isn't due yet can't move up, so it isn't sent back to training.
+  const workable = (c: Vocabulary) => {
+    const x = m(c.id);
+    return !x || x.attempts === 0 || x.needsPlacement || x.shaky || isDueCard(x, today);
+  };
+  const weak = cards.filter((c) => workable(c) && ((m(c.id)?.level ?? 1) < boss.masteryLevel || m(c.id)?.needsPlacement || m(c.id)?.shaky || !m(c.id)?.attempts));
+  const belowSkilled = cards.filter((c) => workable(c) && (m(c.id)?.level ?? 1) < boss.skilledLevel);
   const due = cards.filter((c) => dueIds.has(c.id)).length;
   const mistakes = data.openMistakes.filter((m) => m.context === "boss").length;
   const deck = data.decks.find((d) => d.themeId === theme.id);

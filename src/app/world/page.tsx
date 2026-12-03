@@ -5,9 +5,11 @@ import Link from "next/link";
 import { Castle, Footprints, Lock, Sparkles, Swords, Tent } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
 import { art } from "@/components/game/Art";
-import { BOSSES, DISCOVERY_BATCH, REGIONS, themeById } from "@/data/realms";
+import { BOSSES, DISCOVERY_BATCH, REGIONS, SIN_GATE, themeById } from "@/data/realms";
 import { discoverCards } from "@/lib/db/cards";
 import { regionState, type RegionNode } from "@/lib/cards/region";
+import { sinStates } from "@/lib/cards/sins";
+import { SinMedallion } from "@/components/game/SinMedallion";
 import { CardTile, GameSwitch, RealmFrame, realmPrimary } from "@/components/game/ui";
 import { useGameData } from "@/components/game/useGameData";
 
@@ -50,7 +52,7 @@ export default function WorldPage() {
 
           const theme = themeById(region.themeId)!;
           const boss = BOSSES.find((b) => b.id === region.bossId)!;
-          const { cards, undiscovered, due, mistakes, gate, cleared, recommended } = regionState(theme, boss, data, dueIds);
+          const { cards, undiscovered, due, mistakes, gate, cleared, recommended } = regionState(theme, boss, data, dueIds, today);
 
           const discover = async () => {
             if (!english) return;
@@ -105,7 +107,7 @@ export default function WorldPage() {
               title: `${G.nodes.gate} · ${boss.nameZh}`,
               body: cleared
                 ? G.cleared
-                : `${G.reqCollect} ${gate.requirements[0].have}/${gate.requirements[0].need} · ${G.reqTrained} ${gate.requirements[1].have}/${gate.requirements[1].need} · ${G.reqSkilled} ${gate.requirements[2].have}/${gate.requirements[2].need}`,
+                : `${G.reqCollect} ${gate.requirements[0].have}/${gate.requirements[0].need} · ${fmt(G.reqTrained, { l: gate.requirements[1].level ?? 0 })} ${gate.requirements[1].have}/${gate.requirements[1].need} · ${fmt(G.reqSkilled, { l: gate.requirements[2].level ?? 0 })} ${gate.requirements[2].have}/${gate.requirements[2].need}`,
               action: (
                 <Link href={`/boss/?id=${boss.id}`} className={recommended === "gate" ? realmPrimary : nodeLink}>
                   {G.toGate}
@@ -178,6 +180,72 @@ export default function WorldPage() {
           );
         })}
       </div>
+
+      {/* The seven sins: Kai's own word collections, one region each. */}
+      <section className="mt-10">
+        <h2 className="font-display text-2xl">{G.sins.title}</h2>
+        <p className="mt-1 text-sm text-muted">{G.sins.subtitle}</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {sinStates(data, dueIds).map((st) => {
+            const { sin, cards, pending, due, levels, gate } = st;
+            const placed = levels.reduce((a, b) => a + b, 0);
+            return (
+              <section key={sin.id} className="rounded-2xl border border-white/10 bg-black/25 p-4" style={{ borderColor: cards.length ? `${sin.color}55` : undefined }}>
+                <div className="flex items-center gap-3">
+                  <SinMedallion sin={sin} dim={!cards.length} className="size-12 shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-display text-lg">
+                      {sin.nameZh} <span className="text-sm text-muted">{sin.nameEn}</span>
+                    </h3>
+                    <p className="text-xs text-muted">
+                      {sin.character} · {fmt(G.sins.element, { e: sin.element })} · {sin.topics}
+                    </p>
+                  </div>
+                </div>
+                {cards.length === 0 ? (
+                  <Link href="/collection/?import=1" className={`${nodeLink} mt-3 w-full`}>
+                    {G.import.open}
+                  </Link>
+                ) : (
+                  <>
+                    <p className="mt-3 text-sm tabular-nums">
+                      {fmt(G.cards, { n: cards.length })}
+                      {pending > 0 && <span className="text-[var(--warning)]"> · {fmt(G.sins.pending, { n: pending })}</span>}
+                      {due > 0 && <span className="text-[var(--mist)]"> · {fmt(G.sins.due, { n: due })}</span>}
+                    </p>
+                    {placed > 0 && (
+                      <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-white/10" title={levels.map((n, i) => `Lv.${i + 1}: ${n}`).join(" · ")}>
+                        {levels.map((n, i) => (
+                          <span key={i} style={{ width: `${(n / cards.length) * 100}%`, background: sin.color, opacity: 0.35 + i * 0.1 }} />
+                        ))}
+                      </div>
+                    )}
+                    <p className="mt-2 text-xs text-muted">
+                      {fmt(G.sins.gate, { boss: sin.character, c: Math.min(gate.collect, SIN_GATE.collect), cn: SIN_GATE.collect, l: SIN_GATE.level, a: Math.min(gate.atLevel, SIN_GATE.atLevel), an: SIN_GATE.atLevel })}
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {pending > 0 ? (
+                        <Link href={`/train/?theme=${sin.id}&retest=1`} className={realmPrimary}>
+                          {G.sins.retest}
+                        </Link>
+                      ) : (
+                        <Link href={`/train/?theme=${sin.id}`} className={realmPrimary}>
+                          {G.train}
+                        </Link>
+                      )}
+                      {due > 0 && (
+                        <Link href="/review/?start=due" className={nodeLink}>
+                          {t.learn.today.startReview}
+                        </Link>
+                      )}
+                    </div>
+                  </>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      </section>
     </RealmFrame>
   );
 }
