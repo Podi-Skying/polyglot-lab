@@ -482,6 +482,9 @@ export const learnEn: typeof learnZh = {
     cambridge: "Cambridge",
     cambridgeHint: "Open in the Cambridge Dictionary to hear UK and US audio",
     noVoice: "This device couldn't read the word aloud. Check it isn't on silent, or add an English voice in system settings.",
+    readAloud: "Read the sentence aloud",
+    definitionCue: "Definition",
+    correctShort: "Correct!",
     voiceLoading: "Downloading the natural voice ({n}%), about 90 MB, once. The device voice reads until then.",
     import: {
       title: "Import a word sheet",
@@ -597,7 +600,7 @@ export const learnEn: typeof learnZh = {
     recommendedLevel: "Recommended Lv. {n}",
     clearedTimes: "Defeated {n}×",
     phaseNames: ["Phase 1: Recognition", "Phase 2: Recall", "Phase 3: Application"],
-    phaseHelp: ["Choose the card that fits the situation", "Write the word from the Chinese cue", "No cue. Read the situation and write the word"],
+    phaseHelp: ["Choose the card that fits the situation", "Write the word that matches the definition", "No cue. Read the situation and write the word"],
     bossHp: "Boss HP",
     hit: "Hit! −{n}",
     hitHalf: "Hit (with a hint) −{n}",

@@ -12,6 +12,8 @@ export interface ThemeWord {
   forms?: string[];
   partOfSpeech: string;
   meaning: string;
+  /** A short English definition (original wording), the cue English-only questions use. */
+  definition: string;
   /** Training sentence (the boss uses different ones, so the boss is a new context). */
   example: string;
   exampleTranslation: string;
@@ -26,7 +28,7 @@ export interface BossQuestion {
   type: QuestionType;
   /** English sentence with ______ for the blank. */
   prompt: string;
-  /** Chinese gloss shown in recall questions. */
+  /** English-definition cue shown in recall questions (English in English, no Chinese go-between). */
   gloss?: string;
   /** Other words that are also right (typed questions). */
   accepted?: string[];
@@ -101,20 +103,20 @@ const EMOTIONS: ThemeDef = {
   name: "情緒與心理狀態",
   nameEn: "Emotions & states of mind",
   words: [
-    { key: "anxious", word: "anxious", partOfSpeech: "adj.", meaning: "焦慮的、不安的", example: "She felt anxious while waiting for her test results.", exampleTranslation: "等待檢查結果時，她感到很焦慮。" },
-    { key: "calm", word: "calm", partOfSpeech: "adj.", meaning: "平靜的、冷靜的", example: "Take a deep breath and try to stay calm.", exampleTranslation: "深呼吸，試著保持冷靜。" },
-    { key: "frustrated", word: "frustrated", partOfSpeech: "adj.", meaning: "挫折的、懊惱的", example: "He got frustrated when the computer crashed again.", exampleTranslation: "電腦又當機時，他很懊惱。" },
-    { key: "relieved", word: "relieved", partOfSpeech: "adj.", meaning: "鬆了一口氣的", example: "I was relieved to hear that everyone was safe.", exampleTranslation: "聽到大家都平安，我鬆了一口氣。" },
-    { key: "confident", word: "confident", partOfSpeech: "adj.", meaning: "有自信的、有把握的", example: "After weeks of practice, she felt confident about the speech.", exampleTranslation: "練習了幾週後，她對這場演講很有把握。" },
-    { key: "overwhelmed", word: "overwhelmed", partOfSpeech: "adj.", meaning: "不知所措的、招架不住的", example: "On my first day at work, I felt overwhelmed by all the new information.", exampleTranslation: "上班第一天，大量新資訊讓我招架不住。" },
-    { key: "resilient", word: "resilient", partOfSpeech: "adj.", meaning: "有韌性的、能很快恢復的", example: "Children are often more resilient than adults think.", exampleTranslation: "孩子往往比大人以為的更有韌性。" },
-    { key: "disappointed", word: "disappointed", partOfSpeech: "adj.", meaning: "失望的", example: "The fans were disappointed when the concert was cancelled.", exampleTranslation: "演唱會取消時，粉絲們很失望。" },
-    { key: "hesitant", word: "hesitant", partOfSpeech: "adj.", meaning: "猶豫的、遲疑的", example: "She was hesitant to ask a question in front of the class.", exampleTranslation: "她不太敢在全班面前發問。" },
-    { key: "determined", word: "determined", partOfSpeech: "adj.", meaning: "下定決心的、堅決的", example: "He was determined to finish the marathon.", exampleTranslation: "他下定決心要跑完馬拉松。" },
-    { key: "exhausted", word: "exhausted", partOfSpeech: "adj.", meaning: "精疲力盡的", example: "After the long hike, we were completely exhausted.", exampleTranslation: "長途健行之後，我們完全累壞了。" },
-    { key: "reassured", word: "reassured", partOfSpeech: "adj.", meaning: "放心的、安心的", example: "I felt reassured after talking to the doctor.", exampleTranslation: "跟醫生談過之後，我放心多了。" },
-    { key: "grateful", word: "grateful", partOfSpeech: "adj.", meaning: "感激的", example: "I'm really grateful for your help this week.", exampleTranslation: "這週謝謝你的幫忙，我真的很感激。" },
-    { key: "embarrassed", word: "embarrassed", partOfSpeech: "adj.", meaning: "尷尬的、難為情的", example: "He was embarrassed when he called his teacher 'Mum'.", exampleTranslation: "他不小心叫老師「媽媽」時很尷尬。" },
+    { key: "anxious", word: "anxious", partOfSpeech: "adj.", meaning: "焦慮的、不安的", definition: "worried and nervous about something that might happen", example: "She felt anxious while waiting for her test results.", exampleTranslation: "等待檢查結果時，她感到很焦慮。" },
+    { key: "calm", word: "calm", partOfSpeech: "adj.", meaning: "平靜的、冷靜的", definition: "peaceful and quiet, not upset or excited", example: "Take a deep breath and try to stay calm.", exampleTranslation: "深呼吸，試著保持冷靜。" },
+    { key: "frustrated", word: "frustrated", partOfSpeech: "adj.", meaning: "挫折的、懊惱的", definition: "annoyed because you cannot do or change something", example: "He got frustrated when the computer crashed again.", exampleTranslation: "電腦又當機時，他很懊惱。" },
+    { key: "relieved", word: "relieved", partOfSpeech: "adj.", meaning: "鬆了一口氣的", definition: "happy because a worry or problem has ended", example: "I was relieved to hear that everyone was safe.", exampleTranslation: "聽到大家都平安，我鬆了一口氣。" },
+    { key: "confident", word: "confident", partOfSpeech: "adj.", meaning: "有自信的、有把握的", definition: "sure of yourself and of what you can do", example: "After weeks of practice, she felt confident about the speech.", exampleTranslation: "練習了幾週後，她對這場演講很有把握。" },
+    { key: "overwhelmed", word: "overwhelmed", partOfSpeech: "adj.", meaning: "不知所措的、招架不住的", definition: "feeling there is far too much to deal with at once", example: "On my first day at work, I felt overwhelmed by all the new information.", exampleTranslation: "上班第一天，大量新資訊讓我招架不住。" },
+    { key: "resilient", word: "resilient", partOfSpeech: "adj.", meaning: "有韌性的、能很快恢復的", definition: "able to recover quickly after something difficult", example: "Children are often more resilient than adults think.", exampleTranslation: "孩子往往比大人以為的更有韌性。" },
+    { key: "disappointed", word: "disappointed", partOfSpeech: "adj.", meaning: "失望的", definition: "sad because something was not as good as you hoped", example: "The fans were disappointed when the concert was cancelled.", exampleTranslation: "演唱會取消時，粉絲們很失望。" },
+    { key: "hesitant", word: "hesitant", partOfSpeech: "adj.", meaning: "猶豫的、遲疑的", definition: "slow to act or speak because you feel unsure", example: "She was hesitant to ask a question in front of the class.", exampleTranslation: "她不太敢在全班面前發問。" },
+    { key: "determined", word: "determined", partOfSpeech: "adj.", meaning: "下定決心的、堅決的", definition: "having firmly decided to do something, whatever happens", example: "He was determined to finish the marathon.", exampleTranslation: "他下定決心要跑完馬拉松。" },
+    { key: "exhausted", word: "exhausted", partOfSpeech: "adj.", meaning: "精疲力盡的", definition: "extremely tired, with no energy left", example: "After the long hike, we were completely exhausted.", exampleTranslation: "長途健行之後，我們完全累壞了。" },
+    { key: "reassured", word: "reassured", partOfSpeech: "adj.", meaning: "放心的、安心的", definition: "less worried because someone or something has comforted you", example: "I felt reassured after talking to the doctor.", exampleTranslation: "跟醫生談過之後，我放心多了。" },
+    { key: "grateful", word: "grateful", partOfSpeech: "adj.", meaning: "感激的", definition: "feeling thankful for something someone did for you", example: "I'm really grateful for your help this week.", exampleTranslation: "這週謝謝你的幫忙，我真的很感激。" },
+    { key: "embarrassed", word: "embarrassed", partOfSpeech: "adj.", meaning: "尷尬的、難為情的", definition: "feeling awkward or ashamed in front of other people", example: "He was embarrassed when he called his teacher 'Mum'.", exampleTranslation: "他不小心叫老師「媽媽」時很尷尬。" },
   ],
 };
 
@@ -167,21 +169,21 @@ const FORGOTTEN_GUARDIAN: BossDef = {
     q("grateful", "context_selection", "A stranger found my wallet and returned it with all the money inside. I was so ______ to her.", { distractors: ["frustrated", "hesitant", "anxious"] }),
     q("embarrassed", "context_selection", "She tripped on the stairs in front of the whole school, and her face turned red. She felt ______.", { distractors: ["confident", "calm", "determined"] }),
 
-    // Phase 2: recall the word from a Chinese cue.
-    q("anxious", "active_recall", "Many travellers feel ______ before a long flight.", { gloss: "焦慮的、不安的", accepted: ["nervous"] }),
-    q("calm", "active_recall", "The sea was ______ this morning, without a single wave.", { gloss: "平靜的" }),
-    q("frustrated", "active_recall", "Learners often feel ______ when they can't express their ideas.", { gloss: "挫折的、懊惱的" }),
-    q("relieved", "active_recall", "We were ______ when the missing dog finally came home.", { gloss: "鬆了一口氣的" }),
-    q("confident", "active_recall", "You don't need to be perfect to sound ______ in English.", { gloss: "有自信的" }),
-    q("overwhelmed", "active_recall", "Don't try to learn everything at once, or you'll feel ______.", { gloss: "不知所措的、招架不住的" }),
-    q("resilient", "active_recall", "A ______ learner keeps going after a bad day.", { gloss: "有韌性的、能很快恢復的" }),
-    q("disappointed", "active_recall", "I was ______ that my best friend forgot my birthday.", { gloss: "失望的" }),
-    q("hesitant", "active_recall", "Many people are ______ to speak a new language in public.", { gloss: "猶豫的、遲疑的" }),
-    q("determined", "active_recall", "I'm ______ to practise English every day this year.", { gloss: "下定決心的" }),
-    q("exhausted", "active_recall", "The players were ______ after two hours of extra time.", { gloss: "精疲力盡的" }),
-    q("reassured", "active_recall", "Hearing your voice on the phone made me feel ______.", { gloss: "放心的、安心的" }),
-    q("grateful", "active_recall", "We are ______ to everyone who supported us.", { gloss: "感激的", accepted: ["thankful"] }),
-    q("embarrassed", "active_recall", "Don't feel ______ about making mistakes when you speak.", { gloss: "尷尬的、難為情的" }),
+    // Phase 2: recall the word from an English definition.
+    q("anxious", "active_recall", "Many travellers feel ______ before a long flight.", { gloss: "worried and nervous about something that might happen", accepted: ["nervous"] }),
+    q("calm", "active_recall", "The sea was ______ this morning, without a single wave.", { gloss: "peaceful and quiet, not upset or excited" }),
+    q("frustrated", "active_recall", "Learners often feel ______ when they can't express their ideas.", { gloss: "annoyed because you cannot do or change something" }),
+    q("relieved", "active_recall", "We were ______ when the missing dog finally came home.", { gloss: "happy because a worry or problem has ended" }),
+    q("confident", "active_recall", "You don't need to be perfect to sound ______ in English.", { gloss: "sure of yourself and of what you can do" }),
+    q("overwhelmed", "active_recall", "Don't try to learn everything at once, or you'll feel ______.", { gloss: "feeling there is far too much to deal with at once" }),
+    q("resilient", "active_recall", "A ______ learner keeps going after a bad day.", { gloss: "able to recover quickly after something difficult" }),
+    q("disappointed", "active_recall", "I was ______ that my best friend forgot my birthday.", { gloss: "sad because something was not as good as you hoped" }),
+    q("hesitant", "active_recall", "Many people are ______ to speak a new language in public.", { gloss: "slow to act or speak because you feel unsure" }),
+    q("determined", "active_recall", "I'm ______ to practise English every day this year.", { gloss: "having firmly decided to do something, whatever happens" }),
+    q("exhausted", "active_recall", "The players were ______ after two hours of extra time.", { gloss: "extremely tired, with no energy left" }),
+    q("reassured", "active_recall", "Hearing your voice on the phone made me feel ______.", { gloss: "less worried because someone or something has comforted you" }),
+    q("grateful", "active_recall", "We are ______ to everyone who supported us.", { gloss: "feeling thankful for something someone did for you", accepted: ["thankful"] }),
+    q("embarrassed", "active_recall", "Don't feel ______ about making mistakes when you speak.", { gloss: "feeling awkward or ashamed in front of other people" }),
 
     // Phase 3: a new situation, no cue — infer the feeling and write it.
     q("anxious", "contextual_application", "I kept checking my phone, worried that bad news could arrive at any minute. I felt ______.", { accepted: ["nervous", "worried"] }),

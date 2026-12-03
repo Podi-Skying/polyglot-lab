@@ -486,6 +486,9 @@ export const learnZh = {
     cambridge: "Cambridge",
     cambridgeHint: "在 Cambridge 字典開啟，聽英音和美音",
     noVoice: "這台裝置念不出英文：請確認沒有開靜音，或在系統設定加入英文語音。",
+    readAloud: "朗讀這句",
+    definitionCue: "Definition",
+    correctShort: "答對了！",
     voiceLoading: "正在下載自然語音（{n}%），約 90 MB，只需一次。下載完前先用裝置內建語音。",
     import: {
       title: "匯入單字表",
@@ -604,7 +607,7 @@ export const learnZh = {
     clearedTimes: "已擊敗 {n} 次",
     // battle
     phaseNames: ["第一階段：辨認", "第二階段：回憶", "第三階段：應用"],
-    phaseHelp: ["選出最符合情境的單字卡", "看中文提示，寫出單字", "沒有提示。讀懂情境，寫出單字"],
+    phaseHelp: ["選出最符合情境的單字卡", "看英文解釋，寫出單字", "沒有提示。讀懂情境，寫出單字"],
     bossHp: "Boss HP",
     hit: "命中！-{n}",
     hitHalf: "命中（用了提示）-{n}",

@@ -22,6 +22,7 @@ import { useSpeech } from "@/hooks/useSpeech";
 import { useWordAudio } from "@/hooks/useWordAudio";
 import { enrichCard, enrichCards, needsLookup } from "@/lib/dictionary/enrich";
 import { Pronounce } from "@/components/game/Pronounce";
+import { SayButton } from "@/components/game/SayButton";
 
 export default function TrainPage() {
   return (
@@ -291,11 +292,20 @@ function Training() {
                 {q.pattern}
               </p>
             )}
-            {q.sentence && (
-              <p className="mt-3 text-xl leading-relaxed">
-                <Marked text={feedback && q.sentence.includes("______") ? fillBlank(q.sentence, q.type === "collocation" ? (q.options?.find((o) => o.key === q.answerKey)?.label ?? "") : card.word) : q.sentence} mark={q.highlight} />
-              </p>
-            )}
+            {q.sentence &&
+              (() => {
+                const shown = feedback && q.sentence.includes("______") ? fillBlank(q.sentence, q.type === "collocation" ? (q.options?.find((o) => o.key === q.answerKey)?.label ?? "") : card.word) : q.sentence;
+                // Read-aloud on every sentence, except where it would give the answer away or voice a deliberate mistake.
+                const sayable = !listening && q.type !== "error-correction";
+                return (
+                  <div className="mt-3 flex items-start gap-2">
+                    <p className="flex-1 text-xl leading-relaxed">
+                      <Marked text={shown} mark={q.highlight} />
+                    </p>
+                    {sayable && <SayButton text={shown} className="-mr-2" />}
+                  </div>
+                );
+              })()}
           </div>
 
           {q.kind === "passage" ? (
@@ -477,6 +487,7 @@ function Passage({ q, done, picks, onCheck, checkLabel }: { q: TrainingQuestion;
               </select>
               {done && !right && <span className="text-sm text-[var(--success)]">({b.answer})</span>}
               {after}
+              {done && <SayButton text={`${before}${b.answer}${after}`} className="ml-1 inline-flex align-middle" />}
             </li>
           );
         })}

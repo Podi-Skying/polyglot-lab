@@ -17,6 +17,7 @@ import { abandonBattle, answerBattle, type BattleAnswerResult } from "@/lib/db/c
 import { useAppData } from "@/components/layout/AppProvider";
 import { CardTile, Meter, RealmFrame, realmGhost, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { GuardianArt, CatExplorer } from "@/components/game/Art";
+import { SayButton } from "@/components/game/SayButton";
 import { useGameData } from "@/components/game/useGameData";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
 import { IDLE_AFTER_MS } from "@/lib/evidence/timer";
@@ -112,7 +113,7 @@ function Battle() {
               <span className="text-muted">{G.leaveConfirm}</span>
               <button
                 type="button"
-                className="rounded-lg px-2 py-1 text-[var(--error)] hover:bg-white/5"
+                className="inline-flex min-h-11 items-center rounded-lg px-3 text-[var(--error)] hover:bg-white/5"
                 onClick={async () => {
                   await abandonBattle(run.id);
                   router.push(`/boss/?id=${boss.id}`);
@@ -120,12 +121,12 @@ function Battle() {
               >
                 {G.leave}
               </button>
-              <button type="button" className="rounded-lg px-2 py-1 text-muted hover:bg-white/5" onClick={() => setConfirmLeave(false)}>
+              <button type="button" className="inline-flex min-h-11 items-center rounded-lg px-3 text-muted hover:bg-white/5" onClick={() => setConfirmLeave(false)}>
                 {t.learn.common.cancel}
               </button>
             </span>
           ) : (
-            <button type="button" className="rounded-lg px-2 py-1 text-xs text-muted hover:bg-white/5" onClick={() => setConfirmLeave(true)}>
+            <button type="button" className="-mr-2 inline-flex min-h-11 items-center rounded-lg px-3 text-sm text-muted hover:bg-white/5 hover:text-text" onClick={() => setConfirmLeave(true)}>
               {G.leave}
             </button>
           )}
@@ -165,13 +166,28 @@ function Battle() {
               </p>
             </div>
             <p className="mt-0.5 text-xs text-muted">{G.phaseHelp[phaseIdx]}</p>
-            <p className="mt-3 text-lg leading-relaxed">{result && word ? fillBlank(q.prompt, word.word) : q.prompt}</p>
-            {/* English-only cue: the word's English definition when the dictionary has one (no Chinese gloss). */}
-            {q.type !== "context_selection" && !result && cardOf(q.answer) && definitionOf(cardOf(q.answer)!) && (
-              <p className="mt-1 text-sm text-[var(--primary)]" lang="en">
-                {definitionOf(cardOf(q.answer)!)}
-              </p>
-            )}
+            {(() => {
+              const sentence = result && word ? fillBlank(q.prompt, word.word) : q.prompt;
+              return (
+                <div className="mt-3 flex items-start gap-2">
+                  <p lang="en" className="flex-1 text-lg leading-relaxed">{sentence}</p>
+                  <SayButton text={sentence} className="-mt-1 -mr-2" />
+                </div>
+              );
+            })()}
+            {/* English-only cue: the theme's own definition, else the dictionary's (never a Chinese gloss). */}
+            {(() => {
+              if (q.type === "context_selection" || result) return null;
+              const card = cardOf(q.answer);
+              const cue = q.gloss ?? (card ? definitionOf(card) : undefined);
+              if (!cue) return null;
+              return (
+                <p lang="en" className="mt-2 rounded-xl border-l-2 border-[var(--primary)]/60 bg-white/5 px-3 py-2 text-sm text-text/85">
+                  <span className="mr-1 text-xs tracking-wide text-muted uppercase">{G.definitionCue}</span>
+                  {cue}
+                </p>
+              );
+            })()}
 
             {q.type === "context_selection" ? (
               <div className="mt-4 grid grid-cols-2 gap-2">
@@ -240,9 +256,21 @@ function Battle() {
 
             {result && (
               <div className="realm-rise mt-4">
-                {!result.correct && word && (
-                  <p className="rounded-xl bg-white/5 px-4 py-3 text-sm">
-                    {result.typo ? fmt(G.typo, { w: word.word }) : fmt(G.wrong, { w: `${word.word}（${word.meaning}）` })}
+                {word && (
+                  <p
+                    role="status"
+                    className={`rounded-xl border px-4 py-3 text-sm ${result.correct ? "border-[var(--success)]/40 bg-[var(--success)]/10" : "border-[var(--error)]/40 bg-[var(--error)]/10"}`}
+                  >
+                    {result.correct ? (
+                      <span className="font-semibold text-[var(--success)]">{G.correctShort} </span>
+                    ) : result.typo ? (
+                      fmt(G.typo, { w: word.word })
+                    ) : (
+                      fmt(G.wrong, { w: word.word })
+                    )}
+                    <span lang="en" className="mt-1 block text-text/80">
+                      <b>{word.word}</b>: {word.definition}
+                    </span>
                   </p>
                 )}
                 <button type="button" autoFocus onClick={next} className={`${realmPrimary} mt-3 w-full`}>

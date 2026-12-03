@@ -14,6 +14,7 @@ import { CardTile, Meter, RealmFrame, StageLabel, realmPrimary, realmSecondary }
 import { StageSigil } from "@/components/game/Art";
 import { useGameData } from "@/components/game/useGameData";
 import { Pronounce } from "@/components/game/Pronounce";
+import { SayButton } from "@/components/game/SayButton";
 import { ImportSheet } from "@/components/game/ImportSheet";
 import { useModal } from "@/hooks/useModal";
 
@@ -239,7 +240,10 @@ function CardDetail({ card, mastery, nextReview, onClose }: { card: Vocabulary; 
         {card.exampleSentence && (
           <div className="mt-4 rounded-xl bg-black/25 p-3 text-sm">
             <p className="text-xs text-muted">{G.example}</p>
-            <p className="mt-1">{card.exampleSentence}</p>
+            <div className="mt-1 flex items-start gap-1">
+              <p lang="en" className="flex-1">{card.exampleSentence}</p>
+              <SayButton text={card.exampleSentence} className="-my-2 -mr-2" />
+            </div>
             {card.exampleTranslation && <p className="mt-0.5 text-muted">{card.exampleTranslation}</p>}
           </div>
         )}
