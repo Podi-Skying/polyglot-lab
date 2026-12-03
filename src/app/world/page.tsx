@@ -206,8 +206,6 @@ export default function WorldPage() {
                           {card.exampleSentence && (
                             <p className="mt-1.5 px-1 text-xs text-muted">
                               {card.exampleSentence}
-                              <br />
-                              {card.exampleTranslation}
                             </p>
                           )}
                         </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { glossOf } from "@/lib/cards/gloss";
 import Link from "next/link";
 import { Check, ChevronRight, Circle, Clock, Feather, Flame, Layers, Lock, RotateCcw, Sparkles, Zap } from "lucide-react";
 import type { Language, Vocabulary } from "@/types";
@@ -209,7 +210,7 @@ export function RecentCards({ cards, mastery }: { cards: Vocabulary[]; mastery: 
               <CardArt id={c.id} level={level} />
               <span className="absolute inset-x-[9%] bottom-[14.5%] text-center">
                 <span className={`block font-semibold break-words text-text drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] ${c.word.length > 9 ? "text-base" : "text-lg"}`}>{c.word}</span>
-                <span className="block truncate text-xs text-text/75">{c.translation}</span>
+                <span className="block truncate text-xs text-text/75">{glossOf(c)}</span>
                 <span className="block text-xs">
                   <StageLabel level={level} placement={m?.needsPlacement} />
                 </span>

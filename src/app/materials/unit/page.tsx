@@ -1,5 +1,6 @@
 "use client";
 
+import { glossOf } from "@/lib/cards/gloss";
 import { Loading } from "@/components/ui/Loading";
 import { Suspense, useState } from "react";
 import Link from "next/link";
@@ -170,7 +171,7 @@ function UnitView() {
                 {data.words.map((w) => (
                   <li key={w.id}>
                     <Badge className="mr-1.5">{L.itemTypes.vocabulary}</Badge>
-                    <span lang={lang?.code}>{w.word}</span> <span className="text-muted">— {w.translation}</span>
+                    <span lang={lang?.code}>{w.word}</span> {glossOf(w) && <span className="text-muted">— {glossOf(w)}</span>}
                   </li>
                 ))}
               </ul>

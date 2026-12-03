@@ -1,6 +1,7 @@
 "use client";
 
-import { definitionOf, dictionaryExampleOf } from "@/lib/cards/training";
+import { glossOf } from "@/lib/cards/gloss";
+import { dictionaryExampleOf } from "@/lib/cards/training";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Eye, Timer } from "lucide-react";
 import { REVIEW_GRADES, type Language, type ReviewGrade } from "@/types";
@@ -355,7 +356,7 @@ function Back({ item }: { item: ReviewItem }) {
       if (item.item.languageId === "lang-en")
         return (
           <dl lang="en">
-            <p className="text-lg font-medium">{[item.item.partOfSpeech, definitionOf(item.item)].filter(Boolean).join(" · ") || item.item.word}</p>
+            <p className="text-lg font-medium">{[item.item.partOfSpeech, glossOf(item.item)].filter(Boolean).join(" · ") || item.item.word}</p>
             {row("Pronunciation", item.item.pronunciation)}
             {row("Example", item.item.exampleSentence ?? dictionaryExampleOf(item.item))}
             {row("Collocations", item.item.collocations?.join(" · "))}

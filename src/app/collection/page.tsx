@@ -1,5 +1,6 @@
 "use client";
 
+import { glossOf, isEnglishCard } from "@/lib/cards/gloss";
 import { Loading } from "@/components/ui/Loading";
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -269,8 +270,8 @@ function CardDetail({ card, mastery, nextReview, onClose }: { card: Vocabulary; 
             <Pronounce card={card} className="mt-1" />
             <p className="text-muted">
               {card.partOfSpeech && <span className="mr-1">{card.partOfSpeech}</span>}
-              {card.translation}
-              {card.definitionSource === "auto" && <span className="ml-1 rounded bg-white/10 px-1.5 text-xs">{G.autoFilled}</span>}
+              {glossOf(card)}
+              {card.definitionSource === "auto" && !isEnglishCard(card) && <span className="ml-1 rounded bg-white/10 px-1.5 text-xs">{G.autoFilled}</span>}
             </p>
           </div>
           <button type="button" onClick={onClose} aria-label={t.learn.common.close} className="rounded-full p-2 text-muted hover:bg-white/5">
@@ -302,7 +303,7 @@ function CardDetail({ card, mastery, nextReview, onClose }: { card: Vocabulary; 
               <p lang="en" className="flex-1">{card.exampleSentence}</p>
               <SayButton text={card.exampleSentence} className="-my-2 -mr-2" />
             </div>
-            {card.exampleTranslation && <p className="mt-0.5 text-muted">{card.exampleTranslation}</p>}
+            {card.exampleTranslation && !isEnglishCard(card) && <p className="mt-0.5 text-muted">{card.exampleTranslation}</p>}
           </div>
         )}
 

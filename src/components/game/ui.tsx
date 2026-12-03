@@ -1,5 +1,6 @@
 "use client";
 
+import { glossOf } from "@/lib/cards/gloss";
 import type { MasteryLevel, Vocabulary } from "@/types";
 import { useI18n } from "@/i18n";
 import type { CardMastery } from "@/lib/cards/mastery";
@@ -159,7 +160,7 @@ export function CardTile({
       )}
       <StageSigil level={level} className={`absolute top-3 right-3 ${compact ? "size-6" : "size-8"}`} />
       <span className={`pr-8 font-semibold break-words ${compact || card.word.length > 10 ? "text-base" : "text-lg"}`}>{card.word}</span>
-      <span className="mt-0.5 text-sm text-muted">{card.translation}</span>
+      {glossOf(card) && <span className="mt-0.5 text-sm text-muted">{glossOf(card)}</span>}
       <span className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
         {cefr && cefr(card.word, card.partOfSpeech) && <CefrBadge level={cefr(card.word, card.partOfSpeech)!.level} />}
         <StageLabel level={level} placement={mastery?.needsPlacement} />

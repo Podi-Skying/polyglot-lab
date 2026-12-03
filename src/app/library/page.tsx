@@ -1,5 +1,6 @@
 "use client";
 
+import { glossOf } from "@/lib/cards/gloss";
 import { Loading } from "@/components/ui/Loading";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -203,7 +204,7 @@ export default function LibraryPage() {
                       key={v.id}
                       lang={langById.get(v.languageId)}
                       title={v.pronunciation ? `${v.word}（${v.pronunciation}）` : v.word}
-                      subtitle={[v.partOfSpeech, v.translation].filter(Boolean).join(" · ")}
+                      subtitle={[v.partOfSpeech, glossOf(v)].filter(Boolean).join(" · ")}
                       detail={v.mnemonic ? `💡 ${v.mnemonic}` : v.exampleSentence}
                       badges={[L.vocabCategories[v.category]]}
                       card={cardOf.get(`vocabulary:${v.id}`)}
