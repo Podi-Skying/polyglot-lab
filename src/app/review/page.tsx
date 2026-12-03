@@ -150,7 +150,7 @@ function Review() {
             </div>
           </Disclosure>
 
-          <Link href="/library/" className="block text-center text-sm font-medium text-primary hover:underline">
+          <Link href="/library/" className="mx-auto flex min-h-11 w-fit items-center text-sm font-medium text-primary hover:underline">
             {L.review.manageCards}
           </Link>
         </div>

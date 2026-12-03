@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Check, Circle, Swords, Wand2 } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
-import { bossById, themeById } from "@/data/realms";
+import { BOSSES, bossById, themeById } from "@/data/realms";
 import { autoDeck, gateStatus, isDeckEligible, type GateRequirement } from "@/lib/cards/battle";
 import { saveDeck, startBattle } from "@/lib/db/cards";
 import { useAppData } from "@/components/layout/AppProvider";
@@ -25,7 +25,8 @@ function BossGate() {
   const { t } = useI18n();
   const G = t.learn.game;
   const router = useRouter();
-  const boss = bossById(useSearchParams().get("id") ?? "");
+  // /boss/ with no id opens the first boss rather than a dead end.
+  const boss = bossById(useSearchParams().get("id") ?? BOSSES[0].id);
   const theme = boss && themeById(boss.themeId);
   const { data, today, english } = useGameData();
   const { languages } = useAppData();
@@ -118,22 +119,6 @@ function BossGate() {
           })}
         </ul>
 
-        {missing.length > 0 && (
-          <div className="mt-4 rounded-xl bg-white/5 p-4 text-sm">
-            <p className="font-medium">{G.missing}</p>
-            <ul className="mt-1 list-inside list-disc text-muted">
-              {missing.map((r) => (
-                <li key={r.key}>
-                  {fmt(r.key === "collect" ? G.missingCollect : r.key === "trained" ? G.missingTrained : r.key === "skilled" ? G.missingSkilled : G.missingDeck, {
-                    n: r.need - r.have,
-                    l: r.level ?? 0,
-                  })}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           <Meter label={G.readyCollection} value={gate.readiness.collection} />
           <Meter label={G.readyMastery} value={gate.readiness.mastery} />
@@ -144,16 +129,16 @@ function BossGate() {
       {/* One clear next action: fight when ready, otherwise the practice that unlocks it. */}
       <div className="mt-5 flex flex-col gap-2 sm:flex-row">
         {gate.open ? (
-          <button type="button" onClick={() => void begin()} disabled={busy} className={`${realmPrimary} flex-1`}>
+          <button type="button" onClick={() => void begin()} disabled={busy} className={`${realmPrimary} shrink-0 sm:flex-1`}>
             <Swords className="size-5" aria-hidden />
             {G.startBattle}
           </button>
         ) : req("collect").met ? (
-          <Link href={`/train/?theme=${theme.id}`} className={`${realmPrimary} flex-1`}>
+          <Link href={`/train/?theme=${theme.id}`} className={`${realmPrimary} shrink-0 sm:flex-1`}>
             {G.trainCards}
           </Link>
         ) : (
-          <Link href="/world/" className={`${realmPrimary} flex-1`}>
+          <Link href="/world/" className={`${realmPrimary} shrink-0 sm:flex-1`}>
             {G.learnMissing}
           </Link>
         )}

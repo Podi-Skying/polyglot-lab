@@ -2,20 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, BookOpen, CalendarCheck, Compass, Map as MapIcon, Settings, Sparkles, SquareLibrary } from "lucide-react";
+import { BarChart3, BookOpen, Map as MapIcon, Settings, Sparkles, SquareLibrary } from "lucide-react";
 import { useI18n } from "@/i18n";
 import { BASE_PATH } from "@/lib/basePath";
 import { Divider, PlantSilhouette } from "@/components/game/Ornament";
 
-// Four places, named for what you do there. Review opens from Today; the library sits
-// under Learn next to materials; languages and settings share the gear (spec: fewer choices).
-const NAV = [
-  { href: "/", key: "today", icon: CalendarCheck, match: ["/", "/review/"] },
-  { href: "/world/", key: "adventure", icon: Compass, match: ["/world/", "/collection/", "/train/", "/boss/", "/battle/"] },
-  { href: "/materials/", key: "learn", icon: BookOpen, match: ["/materials/", "/library/"] },
-  { href: "/stats/", key: "progress", icon: BarChart3, match: ["/stats/"] },
-] as const;
-// The sidebar has room for the design board's fuller list; the bottom bar keeps the four places.
+// One list of places for the sidebar and the bottom bar, named as on the design board.
 const SIDE = [
   { href: "/", key: "explore", icon: Sparkles, match: ["/", "/review/"] },
   { href: "/world/", key: "worldMap", icon: MapIcon, match: ["/world/", "/train/", "/boss/", "/battle/"] },
@@ -35,6 +27,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { t } = useI18n();
   // The home screen is a wide game board; reading and form pages keep a comfortable measure.
   const wide = pathname === "/" || pathname === "";
+  // Training and battles are focus screens: no tab bar to tap by mistake, the screen has its own way out.
+  const focus = ["/train", "/battle"].some((p) => pathname.startsWith(p));
 
   return (
     <div className="relative isolate min-h-dvh md:flex">
@@ -85,7 +79,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Top bar: mobile. The gear holds languages and settings; the bottom bar holds the three places. */}
       <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-[#0b111c]/90 px-4 backdrop-blur md:hidden">
-        <Link href="/" className="font-display flex items-center gap-2 text-lg">
+        <Link href="/" className="font-display flex min-h-11 items-center gap-2 text-lg">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={`${BASE_PATH}/icon.svg`} alt="" width={28} height={28} className="rounded-lg" />
           {t.appName}
@@ -100,16 +94,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </Link>
       </header>
 
-      <main className="min-w-0 flex-1 pb-24 md:pb-0">
+      <main className={`min-w-0 flex-1 md:pb-0 ${focus ? "pb-[env(safe-area-inset-bottom)]" : "pb-24"}`}>
         <div className={`mx-auto w-full px-4 py-6 sm:px-6 lg:py-8 ${wide ? "max-w-[96rem] lg:px-8" : "max-w-5xl lg:px-10 lg:py-10"}`}>{children}</div>
       </main>
 
       {/* Bottom navigation: mobile */}
+      {!focus && (
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-[var(--gold)]/20 bg-[#0b111c]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-[var(--gold)]/20 bg-[#0b111c]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
       >
-        {NAV.map(({ href, key, icon: Icon, match }) => {
+        {SIDE.map(({ href, key, icon: Icon, match }) => {
           const active = isActive(pathname, match);
           return (
             <Link
@@ -126,6 +121,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           );
         })}
       </nav>
+      )}
     </div>
   );
 }

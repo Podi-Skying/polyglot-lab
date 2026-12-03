@@ -36,6 +36,7 @@ export function useGameData() {
     };
   }, []);
   const english = languages.find((l) => l.code === "en") ?? languages[0];
-  const dueIds = new Set((data?.reviewCards ?? []).filter((c) => c.dueDate <= today).map((c) => c.itemId));
+  // A card that has never been answered needs training, not review, so it isn't counted as due.
+  const dueIds = new Set((data?.reviewCards ?? []).filter((c) => c.dueDate <= today && data?.mastery.get(c.itemId)?.attempts).map((c) => c.itemId));
   return { data, today, english, dueIds };
 }

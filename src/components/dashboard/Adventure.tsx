@@ -41,7 +41,7 @@ export function StatusBar({ player, languages, menu }: { player: PlayerProgress;
           />
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2 text-sm">
+      <div className="flex w-full flex-wrap items-center gap-2 text-sm sm:w-auto">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#0e1522]/70 px-3 py-1 tabular-nums">
           <Zap className="size-4 text-[var(--gold)]" aria-hidden />
           {fmt(Q.todayExp, { n: n(today.total) })}
@@ -54,11 +54,11 @@ export function StatusBar({ player, languages, menu }: { player: PlayerProgress;
         )}
         {player.skills.length > 1 &&
           player.skills.map((s) => (
-            <span key={s.languageId} className="rounded-full border border-white/10 bg-[#0e1522]/70 px-3 py-1 tabular-nums">
+            <span key={s.languageId} className="hidden rounded-full border border-white/10 bg-[#0e1522]/70 px-3 py-1 tabular-nums sm:inline-block">
               {fmt(Q.skill, { name: languages.find((l) => l.id === s.languageId)?.name ?? s.languageId, n: s.level.level })}
             </span>
           ))}
-        {menu}
+        {menu && <span className="ml-auto sm:ml-0">{menu}</span>}
       </div>
     </header>
   );
@@ -69,16 +69,16 @@ export function Hero() {
   const { t } = useI18n();
   const Q = t.learn.quest;
   return (
-    <section className="relative h-64 overflow-hidden [mask-image:linear-gradient(to_bottom,black_80%,transparent),linear-gradient(to_right,transparent,black_6%,black_94%,transparent)] [mask-composite:intersect] sm:h-80 lg:h-[23rem]">
+    <section className="relative h-52 overflow-hidden [mask-image:linear-gradient(to_bottom,black_80%,transparent),linear-gradient(to_right,transparent,black_6%,black_94%,transparent)] [mask-composite:intersect] sm:h-80 lg:h-[23rem]">
       <CaveBackdrop className="absolute inset-0 h-full w-full scale-[1.06] [mask-image:none]" />
       <div className="realm-motes absolute inset-0" aria-hidden />
       {/* The cat and the gate stand above the part the quest card covers. */}
-      <StoneGate className="pointer-events-none absolute right-[3%] bottom-12 h-40 w-32 drop-shadow-[0_0_30px_rgba(235,201,143,0.45)] sm:bottom-14 sm:h-60 sm:w-48 lg:right-[10%] lg:h-72 lg:w-56" />
-      <CatExplorer className="pointer-events-none absolute right-[34%] bottom-12 h-32 w-28 drop-shadow-[0_8px_16px_rgba(0,0,0,0.6)] sm:bottom-14 sm:h-48 sm:w-40 lg:right-[32%] lg:h-60 lg:w-48" />
+      <StoneGate className="pointer-events-none absolute right-[3%] bottom-12 h-36 w-28 drop-shadow-[0_0_30px_rgba(235,201,143,0.45)] sm:bottom-14 sm:h-60 sm:w-48 lg:right-[10%] lg:h-72 lg:w-56" />
+      <CatExplorer className="pointer-events-none absolute right-[30%] bottom-12 h-24 w-20 drop-shadow-[0_8px_16px_rgba(0,0,0,0.6)] sm:bottom-14 sm:h-48 sm:w-40 lg:right-[32%] lg:h-60 lg:w-48" />
       <div className="absolute inset-y-0 left-0 w-3/5 bg-gradient-to-r from-[#0e1522]/85 via-[#0e1522]/45 to-transparent" aria-hidden />
       <div className="relative max-w-md p-5 sm:p-8">
         <h1 className="font-display text-3xl leading-tight text-text drop-shadow-[0_2px_8px_rgba(0,0,0,0.7)] sm:text-4xl lg:text-5xl">{Q[greeting(new Date().getHours())]}</h1>
-        <p className="mt-2 max-w-[13rem] text-sm text-text/85 drop-shadow sm:max-w-none sm:text-base">{Q.heroSub}</p>
+        <p className="mt-2 max-w-[9.5rem] text-sm text-text/85 drop-shadow sm:max-w-none sm:text-base">{Q.heroSub}</p>
       </div>
     </section>
   );
@@ -130,18 +130,18 @@ export function QuestCard({ quest, quickHref }: { quest: Quest | null; quickHref
               <ChevronRight className="size-5" aria-hidden />
             </Link>
           </div>
-          <div className="mt-3 flex flex-wrap justify-end gap-x-4 gap-y-1 text-sm">
+          <div className="mt-1 flex flex-wrap justify-end gap-x-4 text-sm">
             {comeback ? (
-              <Link href={quest.href} className="text-[var(--mist)] hover:underline">
+              <Link href={quest.href} className="inline-flex min-h-11 items-center text-[var(--mist)] hover:underline">
                 {Q.fullQuest}
               </Link>
             ) : (
-              <Link href={quickHref} className="text-[var(--mist)] hover:underline">
+              <Link href={quickHref} className="inline-flex min-h-11 items-center text-[var(--mist)] hover:underline">
                 {t.learn.evidence.quick}
               </Link>
             )}
             {quest.secondary && (
-              <Link href={quest.secondary.href} className="text-[var(--mist)] hover:underline">
+              <Link href={quest.secondary.href} className="inline-flex min-h-11 items-center text-[var(--mist)] hover:underline">
                 {quest.secondary.label}
               </Link>
             )}
@@ -187,7 +187,7 @@ export function RecentCards({ cards, mastery }: { cards: Vocabulary[]; mastery: 
         title={Q.recentCards}
         sub={Q.recentCardsEn}
         action={
-          <Link href="/collection/" className="shrink-0 text-sm text-text/80 hover:text-text">
+          <Link href="/collection/" className="inline-flex min-h-11 shrink-0 items-center text-sm text-text/80 hover:text-text">
             {Q.seeAll} ›
           </Link>
         }

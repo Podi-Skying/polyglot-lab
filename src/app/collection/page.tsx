@@ -12,6 +12,7 @@ import { StageSigil } from "@/components/game/Art";
 import { useGameData } from "@/components/game/useGameData";
 import { Pronounce } from "@/components/game/Pronounce";
 import { ImportSheet } from "@/components/game/ImportSheet";
+import { useModal } from "@/hooks/useModal";
 
 export default function CollectionPage() {
   const { t } = useI18n();
@@ -71,7 +72,7 @@ export default function CollectionPage() {
         <>
           {(THEMES.length > 0 || hasOther) && (
             <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label={G.region}>
-              {[{ id: "all", name: G.filterAll }, ...THEMES.map((x) => ({ id: x.id, name: x.name })), ...SINS.filter((x) => data.vocabulary.some((v) => v.themeIds?.includes(x.id))).map((x) => ({ id: x.id, name: x.nameZh })), ...(hasOther ? [{ id: "other", name: t.nav.library }] : [])].map((x) => (
+              {[{ id: "all", name: G.filterAll }, ...THEMES.map((x) => ({ id: x.id, name: x.name })), ...SINS.filter((x) => data.vocabulary.some((v) => v.themeIds?.includes(x.id))).map((x) => ({ id: x.id, name: x.nameZh })), ...(hasOther ? [{ id: "other", name: G.filterOther }] : [])].map((x) => (
                 <Chip key={x.id} active={theme === x.id} onClick={() => setTheme(x.id)}>
                   {x.name}
                 </Chip>
@@ -82,7 +83,7 @@ export default function CollectionPage() {
             <Chip active={stage === "all"} onClick={() => setStage("all")}>
               {G.filterAll}
             </Chip>
-            {MASTERY_LEVELS.map((s) => (
+            {MASTERY_LEVELS.filter((s) => counts[s] > 0 || stage === s).map((s) => (
               <Chip key={s} active={stage === s} onClick={() => setStage(s)}>
                 <StageSigil level={s} className="size-4" />
                 Lv.{s} {G.stages[s]} <span className="tabular-nums text-muted">{counts[s]}</span>
@@ -130,19 +131,17 @@ function CardDetail({ card, mastery, nextReview, onClose }: { card: Vocabulary; 
   const { t } = useI18n();
   const G = t.learn.game;
   const level = mastery?.level ?? 1;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const dialog = useModal<HTMLDivElement>(onClose);
   const s = mastery?.scores;
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/60 sm:items-center" onClick={onClose}>
+    <div className="realm-scrim fixed inset-0 z-40 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center" onClick={onClose}>
       <div
+        ref={dialog}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={card.word}
-        className="realm realm-rise max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl border border-white/10 p-6 sm:max-w-md sm:rounded-3xl"
+        className="realm realm-rise outline-none max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl border border-white/10 p-6 sm:max-w-md sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start gap-3">

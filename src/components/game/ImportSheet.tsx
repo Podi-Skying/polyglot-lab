@@ -5,6 +5,7 @@ import { FileUp, X } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
 import { SINS } from "@/data/realms";
 import { applyImport, fillMissingDefinitions, planImport, type ImportPlan, type ImportResult } from "@/lib/import/leitner";
+import { useModal } from "@/hooks/useModal";
 import { realmGhost, realmPrimary, realmSecondary } from "./ui";
 
 /**
@@ -21,14 +22,8 @@ export function ImportSheet({ languageId, onClose }: { languageId: string; onClo
   const [fill, setFill] = useState<{ done: number; total: number; filled?: number } | null>(null);
   const abort = useRef<AbortController | null>(null);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !busy && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      abort.current?.abort();
-    };
-  }, [onClose, busy]);
+  const dialog = useModal<HTMLDivElement>(onClose, busy);
+  useEffect(() => () => abort.current?.abort(), []);
 
   const read = async (file: File) => {
     setError(null);
@@ -61,12 +56,14 @@ export function ImportSheet({ languageId, onClose }: { languageId: string; onClo
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/60 sm:items-center" onClick={() => !busy && onClose()}>
+    <div className="realm-scrim fixed inset-0 z-40 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center" onClick={() => !busy && onClose()}>
       <div
+        ref={dialog}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={I.title}
-        className="realm realm-rise max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl border border-white/10 p-6 sm:max-w-lg sm:rounded-3xl"
+        className="realm realm-rise outline-none max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl border border-white/10 p-6 sm:max-w-lg sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">

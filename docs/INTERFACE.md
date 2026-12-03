@@ -14,7 +14,7 @@ Four places plus a gear, named for what you do there (冒險 added 2026-12-02 fo
 | 進度 Progress | `/stats/` | Weekly charts and the study log (incl. logging extra study). |
 | ⚙ Gear | `/settings/`, `/languages/` | Settings and languages (switch at the top). |
 
-Phone: four tabs at the bottom, gear top-right.
+Phone: the same five places as the sidebar (今日探索, 世界地圖, 單字卡冊, 學習, 成長紀錄) at the bottom, gear top-right (2026-12-03). Training and battles are focus screens: the tab bar is hidden and the screen has its own ✕ / leave.
 
 ## Look
 
@@ -28,3 +28,7 @@ Dark fantasy palette from Kai's design board (2026-12-02), used everywhere: cave
 4. **Rows are tap targets.** A task row opens that task; no separate checkbox to hunt for.
 5. **Plain, specific labels.** No step numbers, no page subtitles that repeat the title.
 6. **Immediate feedback.** Buttons and links scale slightly on press (100 ms); under `prefers-reduced-motion` the scale is removed and transitions are instant.
+7. **Answers are marked where they are.** After a choice, the right option turns teal with ✓ and a wrong pick turns coral with ✕ and a short shake; a typed answer's box does the same.
+8. **Tap targets are at least 44 px tall**, text links included.
+9. **Dialogs are modal.** Focus moves into the dialog, Tab stays inside, Escape closes it, the page behind doesn't scroll, and focus returns to what opened it (`src/hooks/useModal.ts`).
+10. **A card nobody has answered yet goes to training, not review.** It isn't counted as due until its first answer.

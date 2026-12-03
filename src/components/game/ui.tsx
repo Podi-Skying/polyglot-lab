@@ -7,7 +7,7 @@ import type { CardMastery } from "@/lib/cards/mastery";
 import { CaveBackdrop, StageSigil } from "./Art";
 
 export const realmPrimary =
-  "inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-5 text-base font-semibold text-[var(--on-primary)] shadow-sm transition-transform duration-100 hover:brightness-110 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100";
+  "inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-5 text-base font-semibold text-[var(--on-primary)] shadow-sm transition-transform duration-100 hover:brightness-110 active:scale-[0.97] disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-muted disabled:shadow-none disabled:hover:brightness-100 disabled:active:scale-100";
 export const realmSecondary =
   "inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border bg-surface-muted px-4 text-sm font-medium text-text transition-transform duration-100 hover:border-[var(--primary)]/60 active:scale-[0.97] disabled:opacity-40";
 export const realmGhost =

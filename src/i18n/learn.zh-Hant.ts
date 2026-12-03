@@ -523,6 +523,7 @@ export const learnZh = {
     legacyLevel: "舊紀錄 Lv.{n}",
     skills: { recognition: "辨認", recall: "回憶", listening: "聽辨", application: "應用", retention: "長期保留" },
     filterAll: "全部",
+    filterOther: "未分類",
     cards: "{n} 張卡",
     emptyCollection: "收藏冊還是空的。到世界地圖探索第一個區域，就能拿到第一批卡。",
     goWorld: "前往世界地圖",

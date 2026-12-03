@@ -65,7 +65,15 @@ function Battle() {
   }, [q, result]);
 
   if (!live || !data) return <RealmFrame backdrop={false}>{t.loading}</RealmFrame>;
-  if (!run || !boss || !theme) return <RealmFrame>{G.noRun}</RealmFrame>;
+  if (!run || !boss || !theme)
+    return (
+      <RealmFrame>
+        <p>{G.noRun}</p>
+        <Link href="/world/" className={`${realmPrimary} mt-4`}>
+          {G.backWorld}
+        </Link>
+      </RealmFrame>
+    );
 
   const submit = async (value: string) => {
     if (result || !q) return;

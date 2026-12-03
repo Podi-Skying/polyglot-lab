@@ -43,7 +43,10 @@ export function regionState(
   };
   const weak = cards.filter((c) => workable(c) && ((m(c.id)?.level ?? 1) < boss.masteryLevel || m(c.id)?.needsPlacement || m(c.id)?.shaky || !m(c.id)?.attempts));
   const belowSkilled = cards.filter((c) => workable(c) && (m(c.id)?.level ?? 1) < boss.skilledLevel);
-  const due = cards.filter((c) => dueIds.has(c.id)).length;
+  // A card never answered is "due" in the review queue from the day it's found, but it needs a
+  // first training round, not a review: new cards go to training first.
+  const fresh = cards.filter((c) => !m(c.id)?.attempts).length;
+  const due = cards.filter((c) => dueIds.has(c.id) && m(c.id)?.attempts).length;
   const mistakes = data.openMistakes.filter((m) => m.context === "boss").length;
   const deck = data.decks.find((d) => d.themeId === theme.id);
   const gate = gateStatus(boss, cards, data.mastery, deck?.cardIds.length ?? Math.min(cards.length, boss.recommendedDeckSize));
@@ -51,7 +54,9 @@ export function regionState(
   const recommended: RegionNode =
     cards.length === 0
       ? "discovery"
-      : due > 0 || mistakes > 0
+      : fresh > 0
+        ? "training"
+        : due > 0 || mistakes > 0
         ? "rest"
         : gate.open && !cleared
           ? "gate"

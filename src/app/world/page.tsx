@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
 import { Castle, Footprints, Lock, Sparkles, Swords, Tent } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
@@ -20,6 +20,12 @@ export default function WorldPage() {
   const { data, today, english, dueIds } = useGameData();
   const [found, setFound] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  // New cards are dealt where you can see them.
+  const revealRef = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+  }, []);
 
   if (!data) return <RealmFrame>{t.loading}</RealmFrame>;
 
@@ -151,15 +157,17 @@ export default function WorldPage() {
               </ol>
 
               {found.length > 0 && (
-                <div className="realm-rise mt-5 border-t border-white/10 pt-5">
+                <div key={found[0]} ref={revealRef} className="realm-rise mt-5 scroll-mt-24 border-t border-white/10 pt-5">
                   <p className="mb-3 text-sm font-medium text-[var(--gold)]">{fmt(G.discovered, { n: found.length })}</p>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    {found.map((id) => {
+                    {found.map((id, i) => {
                       const card = data.vocabulary.find((v) => v.id === id);
                       if (!card) return null;
                       return (
-                        <div key={id}>
-                          <CardTile card={card} mastery={data.mastery.get(id)} />
+                        <div key={id} className="realm-deal" style={{ animationDelay: `${i * 90}ms` }}>
+                          <div>
+                            <CardTile card={card} mastery={data.mastery.get(id)} />
+                          </div>
                           {card.exampleSentence && (
                             <p className="mt-1.5 px-1 text-xs text-muted">
                               {card.exampleSentence}
@@ -185,70 +193,85 @@ export default function WorldPage() {
       <section className="mt-10">
         <h2 className="font-display text-2xl">{G.sins.title}</h2>
         <p className="mt-1 text-sm text-muted">{G.sins.subtitle}</p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          {sinStates(data, dueIds).map((st) => {
-            const { sin, cards, pending, due, levels, gate } = st;
-            const placed = levels.reduce((a, b) => a + b, 0);
-            return (
-              <section key={sin.id} className="rounded-2xl border border-white/10 bg-black/25 p-4" style={{ borderColor: cards.length ? `${sin.color}55` : undefined }}>
-                <div className="flex items-center gap-3">
-                  <SinMedallion sin={sin} dim={!cards.length} className="size-12 shrink-0" />
-                  <div className="min-w-0 flex-1">
-                    <h3 className="font-display text-lg">
-                      {sin.nameZh} <span className="text-sm text-muted">{sin.nameEn}</span>
-                    </h3>
-                    <p className="text-xs text-muted">
-                      {sin.character} · {fmt(G.sins.element, { e: sin.element })} · {sin.topics}
-                    </p>
-                  </div>
+        {(() => {
+          const all = sinStates(data, dueIds);
+          const active = all.filter((st) => st.cards.length > 0);
+          const empty = all.filter((st) => st.cards.length === 0);
+          // One gold action on the screen: the first sin that still has cards to re-test (Pride first).
+          const lead = (active.find((st) => st.pending > 0) ?? active[0])?.sin.id;
+          return (
+            <>
+              {active.length > 0 && (
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {active.map((st) => {
+                    const { sin, cards, pending, due, levels, gate } = st;
+                    const placed = levels.reduce((a, b) => a + b, 0);
+                    const action = pending > 0 ? { href: `/train/?theme=${sin.id}&retest=1`, label: G.sins.retest } : { href: `/train/?theme=${sin.id}`, label: G.train };
+                    return (
+                      <section key={sin.id} className="rounded-2xl border bg-black/25 p-4" style={{ borderColor: `${sin.color}55` }}>
+                        <div className="flex items-center gap-3">
+                          <SinMedallion sin={sin} className="size-12 shrink-0" />
+                          <div className="min-w-0 flex-1">
+                            <h3 className="font-display text-lg">
+                              {sin.nameZh} <span className="text-sm text-muted">{sin.nameEn}</span>
+                            </h3>
+                            <p className="text-xs text-muted">
+                              {sin.character} · {fmt(G.sins.element, { e: sin.element })} · {sin.topics}
+                            </p>
+                          </div>
+                        </div>
+                        <p className="mt-3 text-sm tabular-nums">
+                          {fmt(G.cards, { n: cards.length })}
+                          {pending > 0 && <span className="text-[var(--warning)]"> · {fmt(G.sins.pending, { n: pending })}</span>}
+                          {due > 0 && <span className="text-[var(--mist)]"> · {fmt(G.sins.due, { n: due })}</span>}
+                        </p>
+                        {placed > 0 && (
+                          <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-white/10" title={levels.map((n, i) => `Lv.${i + 1}: ${n}`).join(" · ")}>
+                            {levels.map((n, i) => (
+                              <span key={i} style={{ width: `${(n / cards.length) * 100}%`, background: sin.color, opacity: 0.35 + i * 0.1 }} />
+                            ))}
+                          </div>
+                        )}
+                        <p className="mt-2 text-xs text-muted">
+                          {fmt(G.sins.gate, { boss: sin.character, c: Math.min(gate.collect, SIN_GATE.collect), cn: SIN_GATE.collect, l: SIN_GATE.level, a: Math.min(gate.atLevel, SIN_GATE.atLevel), an: SIN_GATE.atLevel })}
+                        </p>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <Link href={action.href} className={sin.id === lead ? realmPrimary : nodeLink}>
+                            {action.label}
+                          </Link>
+                          {due > 0 && (
+                            <Link href="/review/?start=due" className={nodeLink}>
+                              {t.learn.today.startReview}
+                            </Link>
+                          )}
+                        </div>
+                      </section>
+                    );
+                  })}
                 </div>
-                {cards.length === 0 ? (
-                  <Link href="/collection/?import=1" className={`${nodeLink} mt-3 w-full`}>
+              )}
+              {empty.length > 0 && (
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-dashed border-white/10 p-4">
+                  <ul className="flex flex-1 flex-wrap gap-x-4 gap-y-3">
+                    {empty.map(({ sin }) => (
+                      <li key={sin.id} className="flex items-center gap-2" title={`${sin.character} · ${sin.topics}`}>
+                        <SinMedallion sin={sin} dim className="size-9 shrink-0" />
+                        <span className="text-sm text-muted">{sin.nameZh}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <Link href="/collection/?import=1" className={active.length ? nodeLink : realmPrimary}>
                     {G.import.open}
                   </Link>
-                ) : (
-                  <>
-                    <p className="mt-3 text-sm tabular-nums">
-                      {fmt(G.cards, { n: cards.length })}
-                      {pending > 0 && <span className="text-[var(--warning)]"> · {fmt(G.sins.pending, { n: pending })}</span>}
-                      {due > 0 && <span className="text-[var(--mist)]"> · {fmt(G.sins.due, { n: due })}</span>}
-                    </p>
-                    {placed > 0 && (
-                      <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-white/10" title={levels.map((n, i) => `Lv.${i + 1}: ${n}`).join(" · ")}>
-                        {levels.map((n, i) => (
-                          <span key={i} style={{ width: `${(n / cards.length) * 100}%`, background: sin.color, opacity: 0.35 + i * 0.1 }} />
-                        ))}
-                      </div>
-                    )}
-                    <p className="mt-2 text-xs text-muted">
-                      {fmt(G.sins.gate, { boss: sin.character, c: Math.min(gate.collect, SIN_GATE.collect), cn: SIN_GATE.collect, l: SIN_GATE.level, a: Math.min(gate.atLevel, SIN_GATE.atLevel), an: SIN_GATE.atLevel })}
-                    </p>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {pending > 0 ? (
-                        <Link href={`/train/?theme=${sin.id}&retest=1`} className={realmPrimary}>
-                          {G.sins.retest}
-                        </Link>
-                      ) : (
-                        <Link href={`/train/?theme=${sin.id}`} className={realmPrimary}>
-                          {G.train}
-                        </Link>
-                      )}
-                      {due > 0 && (
-                        <Link href="/review/?start=due" className={nodeLink}>
-                          {t.learn.today.startReview}
-                        </Link>
-                      )}
-                    </div>
-                  </>
-                )}
-              </section>
-            );
-          })}
-        </div>
+                </div>
+              )}
+            </>
+          );
+        })()}
       </section>
     </RealmFrame>
   );
 }
 
 const nodeLink =
-  "inline-flex h-10 items-center justify-center rounded-xl border border-white/10 px-4 text-sm font-medium text-text transition-transform duration-100 hover:border-[var(--primary)]/50 active:scale-[0.97] disabled:opacity-40";
+  "inline-flex h-11 items-center justify-center rounded-xl border border-white/10 px-4 text-sm font-medium text-text transition-transform duration-100 hover:border-[var(--primary)]/50 active:scale-[0.97] disabled:opacity-40";

@@ -93,7 +93,8 @@ export default function DashboardPage() {
   const evidence = new Map(data.tasks.map((task) => [task.id, taskEvidence(task, data.sessions, counts)]));
   const planned = data.tasks.filter((x) => x.status !== "skipped");
   const next = nextStep(data.tasks, evidence, hints);
-  const due = data.cards.filter((c) => activeIds.has(c.languageId) && c.dueDate <= today).length;
+  // A word card nobody has answered yet goes to training first, not to the review queue's count.
+  const due = data.cards.filter((c) => activeIds.has(c.languageId) && c.dueDate <= today && !(c.itemType === "vocabulary" && !data.mastery.get(c.itemId)?.attempts)).length;
   const hasCards = data.cards.some((c) => activeIds.has(c.languageId));
   const player = playerProgress(
     {
@@ -115,7 +116,7 @@ export default function DashboardPage() {
   const region = REGIONS.find((r) => r.available && r.themeId && r.bossId)!;
   const theme = themeById(region.themeId!)!;
   const boss = bossById(region.bossId!)!;
-  const dueIds = new Set(data.cards.filter((c) => c.itemType === "vocabulary" && c.dueDate <= today).map((c) => c.itemId));
+  const dueIds = new Set(data.cards.filter((c) => c.itemType === "vocabulary" && c.dueDate <= today && data.mastery.get(c.itemId)?.attempts).map((c) => c.itemId));
   const rs = regionState(theme, boss, data, dueIds, today);
   const Q = t.learn.quest;
   const planNext = next && next.hint.kind !== "cards" ? { href: next.href, label: `${Q.otherQuest}：${hintText(next.hint, t)}` } : undefined;

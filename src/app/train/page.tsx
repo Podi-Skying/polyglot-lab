@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Check, Lightbulb, Volume2 } from "lucide-react";
+import { Check, Lightbulb, Volume2, X } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
 import type { MasteryLevel } from "@/types";
 import { PLACEMENT_ROUND, TRAINING_ROUND } from "@/data/realms";
@@ -27,7 +27,7 @@ export default function TrainPage() {
   );
 }
 
-type Feedback = { verdict: "correct" | "assisted" | "typo" | "wrong" | "revealed"; word: string };
+type Feedback = { verdict: "correct" | "assisted" | "typo" | "wrong" | "revealed"; word: string; picked?: string };
 
 function Training() {
   const { t } = useI18n();
@@ -122,7 +122,7 @@ function Training() {
       responseDurationMs: Date.now() - startedAt.current,
     });
     if (isCorrect && !hint) setScore((s) => s + 1);
-    setFeedback({ verdict: revealed ? "revealed" : isCorrect ? (hint ? "assisted" : "correct") : verdict === "typo" ? "typo" : "wrong", word: card.word });
+    setFeedback({ verdict: revealed ? "revealed" : isCorrect ? (hint ? "assisted" : "correct") : verdict === "typo" ? "typo" : "wrong", word: card.word, picked: q.kind === "choose" ? value : undefined });
     if (q.kind === "type") speak(card.word);
   };
 
@@ -176,7 +176,12 @@ function Training() {
     <RealmFrame backdrop={false}>
       <div className="mx-auto max-w-lg">
         <div className="mb-4 flex items-center justify-between gap-3 text-sm text-muted">
-          <span>{G.trainingTitle}</span>
+          <span className="flex items-center gap-1">
+            <Link href="/world/" aria-label={G.backWorld} title={G.backWorld} className="-ml-2 inline-flex size-11 items-center justify-center rounded-full hover:bg-white/5 hover:text-text">
+              <X className="size-5" aria-hidden />
+            </Link>
+            {G.trainingTitle}
+          </span>
           <span className="tabular-nums">{fmt(G.trainingOf, { i: index + 1, n: round.questions.length })}</span>
         </div>
         <div className="mb-5 h-1 overflow-hidden rounded-full bg-white/10">
@@ -199,7 +204,7 @@ function Training() {
             <p className="mt-3 flex items-center gap-2 text-3xl font-semibold">
               {q.word}
               {canSpeak && (
-                <button type="button" onClick={() => speak(q.word ?? "")} aria-label={G.speak} className="rounded-full p-1.5 text-[var(--primary)] hover:bg-white/5">
+                <button type="button" onClick={() => speak(q.word ?? "")} aria-label={G.speak} className="inline-flex size-11 items-center justify-center rounded-full text-[var(--primary)] hover:bg-white/5">
                   <Volume2 className="size-5" aria-hidden />
                 </button>
               )}
@@ -221,16 +226,25 @@ function Training() {
             <div className="mt-5 grid gap-2">
               {q.options?.map((o) => {
                 const isAnswer = o.cardId === q.cardId;
-                const state = feedback ? (isAnswer ? "border-[var(--success)] bg-[var(--success)]/10" : "opacity-50") : "hover:border-[var(--primary)]/60";
+                const wrongPick = !!feedback && !isAnswer && feedback.picked === o.cardId;
+                const state = feedback
+                  ? isAnswer
+                    ? "border-[var(--success)] bg-[var(--success)]/15"
+                    : wrongPick
+                      ? "realm-hit border-[var(--error)] bg-[var(--error)]/15"
+                      : "border-white/10 opacity-50"
+                  : "border-white/10 hover:border-[var(--primary)]/60";
                 return (
                   <button
                     key={o.cardId}
                     type="button"
                     disabled={!!feedback}
                     onClick={() => void submit(o.cardId)}
-                    className={`min-h-12 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-left transition-transform duration-100 active:scale-[0.98] ${state}`}
+                    className={`flex min-h-12 items-center gap-2 rounded-xl border bg-white/5 px-4 py-2 text-left transition-[transform,opacity,background-color,border-color] duration-100 active:scale-[0.98] ${state}`}
                   >
-                    {o.label}
+                    <span className="flex-1">{o.label}</span>
+                    {feedback && isAnswer && <Check className="size-5 shrink-0 text-[var(--success)]" aria-label="✓" />}
+                    {wrongPick && <X className="size-5 shrink-0 text-[var(--error)]" aria-label="✕" />}
                   </button>
                 );
               })}
@@ -256,7 +270,9 @@ function Training() {
                 autoCapitalize="none"
                 spellCheck={false}
                 placeholder={hint ? fmt(G.hintShown, { c: card.word[0] }) : G.yourAnswer}
-                className="h-14 w-full rounded-xl border border-white/15 bg-black/30 px-4 text-xl text-text placeholder:text-muted focus:border-[var(--primary)] focus:outline-none"
+                className={`h-14 w-full rounded-xl border bg-black/30 px-4 text-xl text-text placeholder:text-muted focus:border-[var(--primary)] focus:outline-none ${
+                  !feedback ? "border-white/15" : feedback.verdict === "correct" || feedback.verdict === "assisted" ? "border-[var(--success)]" : "realm-hit border-[var(--error)]"
+                }`}
               />
               {!feedback && (
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -281,10 +297,15 @@ function Training() {
           {feedback && (
             <div className="realm-rise mt-5" aria-live="polite">
               <p
-                className={`rounded-xl px-4 py-3 text-sm font-medium ${
+                className={`flex items-start gap-2 rounded-xl px-4 py-3 text-sm font-medium ${
                   feedback.verdict === "correct" ? "bg-[var(--success)]/15 text-[var(--success)]" : feedback.verdict === "assisted" ? "bg-white/5 text-text" : "bg-[var(--error)]/10 text-text"
                 }`}
               >
+                {feedback.verdict === "correct" || feedback.verdict === "assisted" ? (
+                  <Check className="mt-0.5 size-4 shrink-0 text-[var(--success)]" aria-hidden />
+                ) : (
+                  <X className="mt-0.5 size-4 shrink-0 text-[var(--error)]" aria-hidden />
+                )}
                 {feedback.verdict === "correct"
                   ? G.correct
                   : feedback.verdict === "assisted"

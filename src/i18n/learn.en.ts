@@ -519,6 +519,7 @@ export const learnEn: typeof learnZh = {
     legacyLevel: "Old record Lv.{n}",
     skills: { recognition: "Recognition", recall: "Recall", listening: "Listening", application: "Application", retention: "Retention" },
     filterAll: "All",
+    filterOther: "Unsorted",
     cards: "{n} cards",
     emptyCollection: "Your collection is empty. Explore the first region on the world map to find your first cards.",
     goWorld: "Open the world map",
