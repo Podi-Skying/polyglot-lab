@@ -17,6 +17,7 @@ import { StudyTimerBar } from "@/components/learning/StudyTimerBar";
 import { RealmFrame, StageLabel, realmGhost, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { useGameData } from "@/components/game/useGameData";
 import { useSpeech } from "@/hooks/useSpeech";
+import { useWordAudio } from "@/hooks/useWordAudio";
 import { Pronounce } from "@/components/game/Pronounce";
 
 export default function TrainPage() {
@@ -38,7 +39,7 @@ function Training() {
   // ?retest=1: a round of imported cards waiting for their re-test.
   const retest = params.get("retest") === "1";
   const { data, today, dueIds } = useGameData();
-  const { canSpeak, speak } = useSpeech();
+  const { canSpeak } = useSpeech();
 
   // The round is fixed when it starts, so live updates don't reshuffle the questions mid-way.
   const [round, setRound] = useState<{ questions: TrainingQuestion[]; startStages: Map<string, MasteryLevel> } | null>(null);
@@ -82,12 +83,15 @@ function Training() {
 
   const q = round?.questions[index];
   const card = q && data?.vocabulary.find((v) => v.id === q.cardId);
+  const word = useWordAudio(card);
   const timer = useStudyTimer(card ? { languageId: card.languageId, method: "vocabulary" } : null, today, IDLE_AFTER_MS.flashcards);
 
   useEffect(() => {
     if (q?.kind === "type" && !feedback) inputRef.current?.focus();
-    if (q?.skill === "listening" && !feedback) speak(q.word ?? "");
-  }, [q, feedback, speak]);
+    if (q?.skill === "listening" && !feedback) word.play(q.word, true);
+    // Only when the question changes: replaying on every render would repeat the word.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, feedback]);
 
   if (!data || !round) return <RealmFrame backdrop={false}>{t.loading}</RealmFrame>;
 
@@ -123,7 +127,7 @@ function Training() {
     });
     if (isCorrect && !hint) setScore((s) => s + 1);
     setFeedback({ verdict: revealed ? "revealed" : isCorrect ? (hint ? "assisted" : "correct") : verdict === "typo" ? "typo" : "wrong", word: card.word, picked: q.kind === "choose" ? value : undefined });
-    if (q.kind === "type") speak(card.word);
+    if (q.kind === "type") word.play(undefined, true);
   };
 
   const next = () => {
@@ -196,20 +200,21 @@ function Training() {
           </div>
 
           {q.skill === "listening" ? (
-            <button type="button" onClick={() => speak(q.word ?? "")} className={`${realmSecondary} mt-4 h-16 w-full text-lg`}>
+            <button type="button" onClick={() => word.play(q.word)} className={`${realmSecondary} mt-4 h-16 w-full text-lg`}>
               <Volume2 className="size-6" aria-hidden />
               {G.speak}
             </button>
           ) : q.word ? (
             <p className="mt-3 flex items-center gap-2 text-3xl font-semibold">
               {q.word}
-              {canSpeak && (
-                <button type="button" onClick={() => speak(q.word ?? "")} aria-label={G.speak} className="inline-flex size-11 items-center justify-center rounded-full text-[var(--primary)] hover:bg-white/5">
+              {word.canPlay && (
+                <button type="button" onClick={() => word.play(q.word)} aria-label={G.speak} className="inline-flex size-11 items-center justify-center rounded-full text-[var(--primary)] hover:bg-white/5">
                   <Volume2 className="size-5" aria-hidden />
                 </button>
               )}
             </p>
           ) : null}
+          {word.silent && <p className="mt-2 text-xs text-[var(--warning)]">{G.noVoice}</p>}
           {q.meaning && (
             <p className="mt-3 text-2xl font-semibold">
               {q.meaning} {q.partOfSpeech && <span className="text-base font-normal text-muted">{q.partOfSpeech}</span>}

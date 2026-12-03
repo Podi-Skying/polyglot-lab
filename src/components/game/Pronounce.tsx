@@ -1,55 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { ExternalLink, Volume2 } from "lucide-react";
 import type { Vocabulary } from "@/types";
 import { useI18n } from "@/i18n";
-import { useSpeech } from "@/hooks/useSpeech";
-import { cambridgeUrl, lookupWord } from "@/lib/dictionary";
-import { getDB } from "@/lib/db";
+import { useWordAudio } from "@/hooks/useWordAudio";
+import { cambridgeUrl } from "@/lib/dictionary";
 
 /**
- * IPA, a play button and a link to the Cambridge Dictionary. The first time a
- * card is shown, its IPA and UK recording are looked up once and kept on the
- * card (an empty IPA marks "looked up, nothing found"). Without a UK recording
- * the browser's en-GB voice reads the word.
+ * IPA, a play button and a link to the Cambridge Dictionary (see useWordAudio
+ * for how the recording and the en-GB voice are chosen).
  */
 export function Pronounce({ card, className = "" }: { card: Vocabulary; className?: string }) {
   const { t } = useI18n();
   const G = t.learn.game;
-  const { canSpeak, speak } = useSpeech("en-GB");
-  const [ipa, setIpa] = useState(card.pronunciation);
-  const [audio, setAudio] = useState(card.audioUrl);
-  const english = card.languageId === "lang-en";
-
-  useEffect(() => {
-    setIpa(card.pronunciation);
-    setAudio(card.audioUrl);
-    if (!english || card.pronunciation !== undefined) return;
-    const ctrl = new AbortController();
-    void lookupWord(card.word, ctrl.signal).then(async (entry) => {
-      if (ctrl.signal.aborted) return;
-      // Offline or a network error: try again next time rather than recording "nothing found".
-      if (entry === null && !navigator.onLine) return;
-      const pronunciation = entry?.phonetic ?? "";
-      setIpa(pronunciation);
-      setAudio(entry?.audioUk);
-      await getDB().vocabulary.update(card.id, { pronunciation, ...(entry?.audioUk ? { audioUrl: entry.audioUk } : {}) });
-    });
-    return () => ctrl.abort();
-  }, [card.id, card.word, card.pronunciation, card.audioUrl, english]);
-
-  const play = () => {
-    if (audio) {
-      const a = new Audio(audio);
-      a.play().catch(() => canSpeak && speak(card.word));
-    } else if (canSpeak) speak(card.word);
-  };
+  const { ipa, english, canPlay, play, silent } = useWordAudio(card);
 
   return (
     <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-sm ${className}`}>
-      {(audio || canSpeak) && (
-        <button type="button" onClick={play} aria-label={G.speak} className="inline-flex size-9 items-center justify-center rounded-full text-[var(--primary)] hover:bg-white/5 active:scale-95">
+      {canPlay && (
+        <button type="button" onClick={() => play()} aria-label={G.speak} className="inline-flex size-9 items-center justify-center rounded-full text-[var(--primary)] hover:bg-white/5 active:scale-95">
           <Volume2 className="size-5" aria-hidden />
         </button>
       )}
@@ -67,7 +36,7 @@ export function Pronounce({ card, className = "" }: { card: Vocabulary; classNam
           <ExternalLink className="size-3.5" aria-hidden />
         </a>
       )}
-      {audio && <span className="w-full text-[0.7rem] text-muted">{G.audioCredit}</span>}
+      {silent && <span className="w-full text-xs text-[var(--warning)]">{G.noVoice}</span>}
     </div>
   );
 }

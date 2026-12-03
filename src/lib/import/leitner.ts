@@ -280,7 +280,6 @@ export async function fillMissingDefinitions(
           definitionSource: "auto",
           partOfSpeech: v.partOfSpeech || e.partOfSpeech,
           ...(v.pronunciation === undefined && e.phonetic ? { pronunciation: e.phonetic } : {}),
-          ...(e.audioUk && !v.audioUrl ? { audioUrl: e.audioUk } : {}),
           updatedAt: new Date().toISOString(),
         });
         filled++;

@@ -481,7 +481,7 @@ export const learnEn: typeof learnZh = {
     collocations: "Collocations",
     cambridge: "Cambridge",
     cambridgeHint: "Open in the Cambridge Dictionary to hear UK and US audio",
-    audioCredit: "Recording: Wiktionary (CC BY-SA)",
+    noVoice: "This device couldn't read the word aloud. Check it isn't on silent, or add an English voice in system settings.",
     import: {
       title: "Import a word sheet",
       body: "Choose a CSV exported from Google Sheets (File → Download → CSV), or JSON. The data stays in this browser.",
