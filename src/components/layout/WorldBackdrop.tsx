@@ -7,7 +7,7 @@ export type WorldLang = "en" | "ja";
 /** Which language world a page belongs to: the seven sins are English, the Word Workshop is Japanese. */
 export function worldFor(pathname: string): WorldLang | null {
   if (pathname.startsWith("/grammar")) return "ja";
-  if (["/world", "/train", "/boss", "/battle"].some((p) => pathname.startsWith(p))) return "en";
+  if (["/world", "/train", "/boss", "/battle", "/english-grammar"].some((p) => pathname.startsWith(p))) return "en";
   return null;
 }
 
