@@ -30,21 +30,40 @@ export function BossIntro({ name, status, onDone }: { name: string; status: stri
       return;
     }
     const timer = window.setTimeout(end, MS);
+    // Skip on a click (not pointerdown), so the whole tap lands on this overlay and never on an answer
+    // below it. The skipping key is swallowed too, so it can't type into or submit the question.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Tab" || e.metaKey || e.ctrlKey || e.altKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      end();
+    };
+    const onClick = (e: MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      end();
+    };
     const arm = window.setTimeout(() => {
-      window.addEventListener("pointerdown", end);
-      window.addEventListener("keydown", end);
+      window.addEventListener("click", onClick, true);
+      window.addEventListener("keydown", onKey, true);
     }, 80);
     return () => {
       window.clearTimeout(timer);
       window.clearTimeout(arm);
-      window.removeEventListener("pointerdown", end);
-      window.removeEventListener("keydown", end);
+      window.removeEventListener("click", onClick, true);
+      window.removeEventListener("keydown", onKey, true);
     };
   }, []);
 
   return (
-    <div className="boss-intro" role="presentation">
+    <div className="boss-intro" role="dialog" aria-label={`${name} · ${status}`}>
       <div className="boss-intro__cave" />
+      {/* A few motes rising from the circle; the slower far layer and faster near layer give the parallax. */}
+      <div className="boss-intro__motes" aria-hidden>
+        {Array.from({ length: 9 }, (_, i) => (
+          <i key={i} style={{ ["--x" as string]: `${(i - 4) * 7}%`, animationDelay: `${380 + ((i * 47) % 260)}ms` }} />
+        ))}
+      </div>
       <div className="boss-intro__mist boss-intro__mist--far" />
       <svg className="boss-intro__circle" viewBox="-100 -30 200 60" aria-hidden>
         <ellipse rx="92" ry="22" />
@@ -65,7 +84,7 @@ export function BossIntro({ name, status, onDone }: { name: string; status: stri
         <p className="boss-intro__name font-display">{name}</p>
         <p className="boss-intro__status">{status}</p>
       </div>
-      <button type="button" className="boss-intro__skip" onClick={() => !done.current && ((done.current = true), onDone())}>
+      <button type="button" autoFocus className="boss-intro__skip" onClick={() => !done.current && ((done.current = true), onDone())}>
         {X.skip}
       </button>
     </div>

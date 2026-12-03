@@ -89,6 +89,11 @@ function Battle() {
   useEffect(() => {
     if (q && q.type !== "context_selection" && !result) inputRef.current?.focus();
   }, [q, result]);
+  // When the entrance ends (played or skipped), focus goes straight back to the question,
+  // after the battle has stopped being inert.
+  useEffect(() => {
+    if (introSeen) (inputRef.current ?? document.querySelector<HTMLElement>("[data-fx-key] button, button[data-fx-key]"))?.focus();
+  }, [introSeen]);
 
   if (!live || !data) return <RealmFrame backdrop={false}><Loading label={t.loading} /></RealmFrame>;
   if (!run || !boss || !theme)
@@ -140,7 +145,6 @@ function Battle() {
       // fine: it may play again on reload
     }
     setIntroSeen(true);
-    requestAnimationFrame(() => (inputRef.current ?? document.querySelector<HTMLElement>("[data-fx-key]"))?.focus());
   };
   const hp = result ? result.run.currentBossHp : run.currentBossHp;
   const word = q && theme.words.find((w) => w.key === q.answer);
@@ -149,7 +153,9 @@ function Battle() {
   return (
     <RealmFrame backdrop={false} className="!pb-10">
       {showIntro && <BossIntro name={N.boss(boss)} status={`${X.bossEncounter} · ${fmt(X.bossPhase, { n: boss.phases.length, hp: run.maxHp })}`} onDone={endIntro} />}
-      <div className="mx-auto max-w-xl">
+      {/* While the entrance plays, the battle underneath can't be focused, typed into or tapped,
+          so skipping the intro can never answer a question. */}
+      <div className="mx-auto max-w-xl" inert={showIntro || undefined}>
         {/* Boss status */}
         <div className="flex items-center justify-between gap-3 text-sm">
           <span className="font-semibold">{N.boss(boss)}</span>
