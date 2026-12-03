@@ -107,7 +107,7 @@ export function trainingQuestion(
     const definition = usableDefinition(card);
     const ways: TrainingQuestion["variant"][] = ["meaning"];
     if (!mastery?.needsPlacement) {
-      if (level <= 2 && card.word.length >= 5) ways.push("spelling");
+      if (level <= 2 && card.word.length >= 5 && /^[a-z][a-z' -]*$/i.test(card.word)) ways.push("spelling");
       if (level >= 3 && definition) ways.push("definition");
     }
     const way = pickOne(ways, rand);
