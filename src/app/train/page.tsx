@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Check, Lightbulb, Volume2, X } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
-import type { MasteryLevel } from "@/types";
+import type { MasteryLevel, Vocabulary } from "@/types";
 import { PLACEMENT_ROUND, TRAINING_ROUND } from "@/data/realms";
 import { checkAnswer, fillBlank } from "@/lib/cards/answer";
 import { pickTrainingCards, trainingQuestion, type TrainingQuestion } from "@/lib/cards/training";
@@ -18,6 +18,7 @@ import { RealmFrame, StageLabel, realmGhost, realmPrimary, realmSecondary } from
 import { useGameData } from "@/components/game/useGameData";
 import { useSpeech } from "@/hooks/useSpeech";
 import { useWordAudio } from "@/hooks/useWordAudio";
+import { enrichCard, enrichCards, needsLookup } from "@/lib/dictionary/enrich";
 import { Pronounce } from "@/components/game/Pronounce";
 
 export default function TrainPage() {
@@ -62,8 +63,24 @@ function Training() {
         ? data.vocabulary.filter((v) => v.themeIds?.includes(themeId))
         : data.vocabulary;
     const source = retest ? pool.filter((v) => data.mastery.get(v.id)?.needsPlacement) : pool;
-    const cards = pickTrainingCards(source, data.mastery, cardParam ? 1 : retest ? PLACEMENT_ROUND : TRAINING_ROUND, dueIds);
+    const picked = pickTrainingCards(source, data.mastery, cardParam ? 1 : retest ? PLACEMENT_ROUND : TRAINING_ROUND, dueIds);
     const distractorPool = themeId ? pool : data.vocabulary;
+    // Look the round's cards up in the dictionary first (definitions and synonyms for the question types),
+    // waiting at most a moment; the next cards in line are looked up quietly for later rounds.
+    const ahead = pickTrainingCards(source, data.mastery, 30, dueIds);
+    const lookups = Promise.all(picked.map((c) => enrichCard(c).then((x) => x ?? c, () => c)));
+    const timeout = new Promise<Vocabulary[]>((r) => setTimeout(() => r(picked), picked.some(needsLookup) ? 2500 : 0));
+    void Promise.race([lookups, timeout]).then((cards) => {
+      if (built.current !== roundKey) return;
+      void enrichCards(ahead);
+      buildRound(cards, distractorPool);
+    });
+    // buildRound reads the same render's values as this effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, roundKey, cardParam, themeId, retest, dueIds, canSpeak, today]);
+
+  const buildRound = (cards: Vocabulary[], distractorPool: Vocabulary[]) => {
+    if (!data) return;
     const questions = cards.map((c) => {
       const m = data.mastery.get(c.id);
       const lastClean = data.cardAttempts.filter((a) => a.cardId === c.id && a.skill === "recall" && isClean(a)).at(-1);
@@ -79,7 +96,7 @@ function Training() {
     setAnswer("");
     setHint(false);
     startedAt.current = Date.now();
-  }, [data, roundKey, cardParam, themeId, retest, dueIds, canSpeak, today]);
+  };
 
   const q = round?.questions[index];
   const card = q && data?.vocabulary.find((v) => v.id === q.cardId);
@@ -174,7 +191,21 @@ function Training() {
   if (!q || !card) return null;
   const mastery = data.mastery.get(card.id);
   const title =
-    q.skill === "listening" ? G.listenChoose : q.skill === "recognition" ? G.chooseMeaning : q.skill === "application" ? G.fillSentence : G.typeWord;
+    q.skill === "listening"
+      ? G.listenChoose
+      : q.skill === "recognition"
+        ? q.variant === "definition"
+          ? G.chooseForDefinition
+          : q.variant === "synonym"
+            ? G.chooseSynonym
+            : G.chooseMeaning
+        : q.skill === "application"
+          ? G.fillSentence
+          : q.variant === "definition"
+            ? G.typeFromDefinition
+            : q.variant === "spelling"
+              ? G.spellWord
+              : G.typeWord;
 
   return (
     <RealmFrame backdrop={false}>
@@ -218,6 +249,12 @@ function Training() {
           {q.meaning && (
             <p className="mt-3 text-2xl font-semibold">
               {q.meaning} {q.partOfSpeech && <span className="text-base font-normal text-muted">{q.partOfSpeech}</span>}
+            </p>
+          )}
+          {q.prompt && <p className="mt-3 text-xl leading-relaxed" lang="en">{q.prompt}</p>}
+          {q.pattern && (
+            <p className="mt-2 font-mono text-2xl tracking-[0.3em] text-[var(--gold)]" lang="en" aria-label={q.pattern.replace(/_/g, " blank ")}>
+              {q.pattern}
             </p>
           )}
           {q.sentence && (
@@ -328,6 +365,22 @@ function Training() {
                 </p>
                 <Pronounce card={card} />
                 {!!card.collocations?.length && <p className="mt-1 text-muted">{G.collocations}：{card.collocations.join(" · ")}</p>}
+                {card.dictionary?.definition && (
+                  <p className="mt-1 text-muted">
+                    {G.englishDefinition}：<span lang="en">{card.dictionary.definition}</span>
+                  </p>
+                )}
+                {!!card.dictionary?.synonyms?.length && (
+                  <p className="mt-1 text-muted">
+                    {G.synonyms}：<span lang="en">{card.dictionary.synonyms.join(" · ")}</span>
+                    {!!card.dictionary.antonyms?.length && (
+                      <>
+                        {" "}· {G.antonyms}：<span lang="en">{card.dictionary.antonyms.join(" · ")}</span>
+                      </>
+                    )}
+                  </p>
+                )}
+                {card.dictionary?.definition && <p className="mt-1 text-[0.7rem] text-muted">{G.dictionarySource}</p>}
               </div>
               <button type="button" onClick={next} className={`${realmPrimary} mt-3 w-full`} autoFocus>
                 {index + 1 >= round.questions.length ? G.finish : G.next}

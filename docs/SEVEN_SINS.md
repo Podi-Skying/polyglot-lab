@@ -33,7 +33,9 @@ Mastery is a Leitner box from Lv.1 to Lv.7, derived from recorded answers
 - A clean recall (no hint, answer not revealed) promotes a card only when it is
   due, that is on or after the last level change plus the interval. Early
   answers don't count.
-- A wrong answer drops the card two levels (never below 1) and restarts the clock.
+- A wrong answer drops the card one level (never below 1) and brings it back the next day; correct then, it
+  returns to its old level and interval, wrong again, it drops one more.
+- Only typed answers and reviews promote. Picking from options is a first check: a miss counts, a hit doesn't promote.
 - Lv.5 needs one application context (using the word in a sentence); Lv.6 needs two.
 - The review queue's due date follows the level (`syncLeitnerDue`).
 

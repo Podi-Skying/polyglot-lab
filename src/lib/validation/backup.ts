@@ -209,6 +209,15 @@ export const vocabularySchema = z.object({
   collocations: z.array(text(500)).max(30).optional(),
   definitionSource: z.literal("auto").optional(),
   audioUrl: z.string().url().max(500).optional(),
+  dictionary: z
+    .object({
+      checkedAt: timestamp,
+      definition: text(2000).optional(),
+      synonyms: z.array(text(60)).max(12).optional(),
+      antonyms: z.array(text(60)).max(12).optional(),
+      example: text(500).optional(),
+    })
+    .optional(),
   legacy: z
     .object({
       level: z.number().int().min(1).max(7),

@@ -79,12 +79,24 @@ describe("mastery (Leitner levels)", () => {
     expect(masteryFor([at(0), at(1, { hintUsed: true })]).level).toBe(1);
   });
 
-  it("drops two levels on a miss, and Level 5–6 need sentences", () => {
+  it("drops one level on a miss with a make-up review the next day, and Level 5–6 need sentences", () => {
     const l4 = [at(0), at(1), at(3), at(7)];
     expect(masteryFor(l4).level).toBe(4);
     const missed = masteryFor([...l4, at(15, { isCorrect: false })]);
-    expect(missed.level).toBe(2);
+    expect(missed.level).toBe(3);
     expect(missed.shaky).toBe(true);
+    expect(missed.nextDue).toBe(D(16));
+    // Correct the same day doesn't count; the next day it restores Level 4 and its 8-day interval.
+    expect(masteryFor([...l4, at(15, { isCorrect: false }), at(15)]).level).toBe(3);
+    const madeUp = masteryFor([...l4, at(15, { isCorrect: false }), at(16)]);
+    expect(madeUp.level).toBe(4);
+    expect(madeUp.nextDue).toBe(D(24));
+    // Wrong again at the make-up: one more level down.
+    expect(masteryFor([...l4, at(15, { isCorrect: false }), at(16, { isCorrect: false })]).level).toBe(2);
+    // Picking from options never promotes, though a miss still counts.
+    const pick = (n: number, ok = true) => at(n, { skill: "recognition", activityType: "recognition", isCorrect: ok });
+    expect(masteryFor([at(0), pick(1), pick(3)]).level).toBe(1);
+    expect(masteryFor([...l4, pick(15, false)]).level).toBe(3);
     // Recall alone stops at 4…
     expect(masteryFor([...l4, at(15)]).level).toBe(4);
     // …a sentence opens 5, and a second, different one opens 6.

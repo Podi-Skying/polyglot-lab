@@ -272,12 +272,23 @@ export interface Vocabulary {
   collocations?: string[];
   /** Where `translation` came from when it wasn't written by the learner. */
   definitionSource?: "auto";
-  /** A recorded pronunciation (public dictionary audio), looked up once and kept. */
+  /** A recorded pronunciation (public dictionary audio), looked up once and kept. No longer played. */
   audioUrl?: string;
+  /** English facts from the public dictionary (Wiktionary), looked up once and kept: they feed the definition,
+   *  synonym and English-definition questions. `checkedAt` marks the lookup even when nothing was found. */
+  dictionary?: DictionaryFacts;
   /** A Leitner record carried over from an imported sheet. History only: the card is re-tested before it counts. */
   legacy?: LegacyLeitner;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface DictionaryFacts {
+  checkedAt: string;
+  definition?: string;
+  synonyms?: string[];
+  antonyms?: string[];
+  example?: string;
 }
 
 export interface LegacyLeitner {
