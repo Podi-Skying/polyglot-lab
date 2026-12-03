@@ -23,6 +23,9 @@ import { fmt, useI18n } from "@/i18n";
 import { useNames } from "@/lib/names";
 import { dueGrammar, grammarMastery, workshopNext } from "@/lib/japanese/progress";
 import { GRAMMAR_POINTS, isGrammarCardId } from "@/data/japanese";
+import { EG_POINTS, isEnglishGrammarId } from "@/data/englishGrammar";
+import { dueEnglishGrammar, egLearned } from "@/lib/english/grammar";
+import { useHallText } from "@/components/english/text";
 import { useCefr } from "@/lib/cefr";
 import { placementEstimate, recordsFor } from "@/lib/game/proficiency";
 import { getDB } from "@/lib/db";
@@ -42,6 +45,7 @@ import { nextStep, quickHref } from "@/lib/evidence/start";
 export default function DashboardPage() {
   const { t, locale } = useI18n();
   const N = useNames();
+  const HG = useHallText();
   const { settings, languages, today } = useAppData();
   const cefr = useCefr();
   // Today shows only the language of the portal chosen in the sidebar.
@@ -145,10 +149,16 @@ export default function DashboardPage() {
   // The Japanese workshop joins the main quest when Japanese is an active language.
   const japanese = en ? undefined : activeLanguages.find((l) => l.code === "ja");
   const grammarNext = japanese ? workshopNext(data.cardAttempts.filter((a) => isGrammarCardId(a.cardId)), today) : null;
+  // The Grammar Hall joins it when English is the active portal.
+  const egAttempts = data.cardAttempts.filter((a) => isEnglishGrammarId(a.cardId));
+  const english = en ? activeLanguages.find((l) => l.code === "en") : undefined;
+  const egDue = english ? dueEnglishGrammar(egAttempts, today).length : 0;
   let quest: Quest | null = null;
   if (due > 0)
     quest = { eyebrow, title: fmt(Q.questRest, { n: due }), body: Q.questRestBody, href: "/review/?start=due", minutes: Math.max(2, Math.min(15, Math.ceil(due / 3))), exp: due * 5, secondary: planNext };
   // Due reviews on the Leitner schedule come before anything else, grammar cards included (spec §2D).
+  else if (egDue > 0)
+    quest = { eyebrow, regionName: HG.title, title: fmt(HG.questReview, { n: egDue }), body: HG.questReviewBody, href: "/english-grammar/play/?review=1", minutes: 5, exp: egDue * 3, secondary: planNext };
   else if (grammarNext?.kind === "review")
     quest = { eyebrow, regionName: t.grammar.region, title: fmt(t.grammar.questReview, { n: grammarNext.due }), body: t.grammar.questReviewBody, href: "/grammar/play/?review=1", minutes: 5, exp: grammarNext.due * 3, secondary: planNext };
   else if (en && retest)
@@ -191,7 +201,7 @@ export default function DashboardPage() {
     const placed = ms.filter((m) => m && !m.needsPlacement && m.attempts > 0);
     const vocabDue = data.cards.filter((c) => c.languageId === languageId && c.dueDate <= today && !(c.itemType === "vocabulary" && !data.mastery.get(c.itemId)?.attempts)).length;
     return {
-      due: vocabDue + (languageId === "lang-ja" ? grammarDue : 0),
+      due: vocabDue + (languageId === "lang-ja" ? grammarDue : 0) + (languageId === "lang-en" ? egDue : 0),
       pending: ms.filter((m) => m?.needsPlacement).length,
       boxes: [1, 2, 3, 4, 5, 6, 7].map((l) => placed.filter((m) => m!.level === l).length),
     };
@@ -205,6 +215,7 @@ export default function DashboardPage() {
       exams: recordsFor(settings, "lang-en", "official"),
       placement: placementEstimate(data.vocabulary.filter((v) => v.languageId === "lang-en"), data.cardAttempts, cefr),
       leitner: leitnerFor("lang-en"),
+      workshop: { grammarDone: egLearned(egAttempts).size, grammarTotal: EG_POINTS.length, grammarHref: "/english-grammar/" },
     },
     {
       lang: "ja",
@@ -215,11 +226,14 @@ export default function DashboardPage() {
       workshop: {
         grammarDone: [...grammarStates.values()].filter((m) => m.attempts > 0).length,
         grammarTotal: GRAMMAR_POINTS.length,
+        grammarHref: "/grammar/",
         vocab: data.vocabulary.filter((v) => v.languageId === "lang-ja").length,
+        vocabHref: "/grammar/words/",
+        kana: true,
       },
     },
   ];
-  const totalDue = due + grammarDue;
+  const totalDue = due + grammarDue + egDue;
 
   // World progress: the tutorial region with its boss, then the seven sins (their bosses are still being made).
   const gateReq = (key: string) => rs.gate.requirements.find((r) => r.key === key);

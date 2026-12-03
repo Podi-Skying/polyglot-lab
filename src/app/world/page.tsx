@@ -17,12 +17,17 @@ import { CardTile, RealmFrame, realmPrimary } from "@/components/game/ui";
 import { useGameData } from "@/components/game/useGameData";
 import { useNames } from "@/lib/names";
 import { WorldTabs } from "@/components/grammar/WorldTabs";
+import { useHallText } from "@/components/english/text";
+import { EG_POINTS, isEnglishGrammarId } from "@/data/englishGrammar";
+import { dueEnglishGrammar, egLearned } from "@/lib/english/grammar";
+import { BookMarked } from "lucide-react";
 
 
 export default function WorldPage() {
   const { t } = useI18n();
   const N = useNames();
   const G = t.learn.game;
+  const HG = useHallText();
   const { data, today, english, dueIds } = useGameData();
   const [found, setFound] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -40,6 +45,27 @@ export default function WorldPage() {
       <WorldTabs current="en" />
       <h1 className="text-2xl font-semibold">{G.worldTitle}</h1>
       <p className="mt-1 text-sm text-muted">{G.worldSubtitle}</p>
+
+      {/* The English realm's grammar: the Grammar Hall, next to its word regions. */}
+      {(() => {
+        const eg = data.cardAttempts.filter((a) => isEnglishGrammarId(a.cardId));
+        const dueN = dueEnglishGrammar(eg, today).length;
+        return (
+          <Link href="/english-grammar/" className="group mt-5 flex items-center gap-4 rounded-2xl border border-[var(--primary)]/30 bg-black/25 p-4 transition-colors hover:border-[var(--primary)]/60">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-full border border-[var(--gold)]/40 text-[var(--gold)]">
+              <BookMarked className="size-5" aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">{HG.entryTitle}</span>
+              <span className="block text-sm text-muted">
+                {fmt(HG.entryBody, { done: egLearned(eg).size, total: EG_POINTS.length })}
+                {dueN > 0 && <span className="text-[var(--warning)]"> · {fmt(HG.due, { n: dueN })}</span>}
+              </span>
+            </span>
+            <span aria-hidden className="text-muted transition-transform group-hover:translate-x-0.5">›</span>
+          </Link>
+        );
+      })()}
 
       <div className="mt-6 space-y-4">
         {REGIONS.map((region) => {

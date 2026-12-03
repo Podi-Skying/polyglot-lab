@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { openPortal } from "@/components/fx/PortalTransition";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useHallText } from "@/components/english/text";
 import { LEVEL_UP_EVENT } from "@/components/fx/LevelUpWatcher";
 import { ChevronRight, Clock, Feather, Flame, Layers, Settings, Swords, Target, Zap } from "lucide-react";
 import type { ProficiencyRecord } from "@/types";
@@ -98,15 +99,26 @@ export interface RealmInfo {
   exams: ProficiencyRecord[];
   placement?: PlacementEstimate;
   leitner: LeitnerSummary;
-  workshop?: { grammarDone: number; grammarTotal: number; vocab: number };
+  /** Grammar (and, for Japanese, kana and word) progress, each row a way in. */
+  workshop?: { grammarDone: number; grammarTotal: number; grammarHref: string; vocab?: number; vocabHref?: string; kana?: boolean };
 }
 
 const dateText = (iso: string | undefined, locale: string) => (iso ? new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" }) : "");
+
+function WorkshopLink({ href, children }: { href?: string; children: ReactNode }) {
+  if (!href) return <>{children}</>;
+  return (
+    <Link href={href} className="underline decoration-white/25 underline-offset-4 hover:text-[var(--primary)] hover:decoration-[var(--primary)]">
+      {children} →
+    </Link>
+  );
+}
 
 /** One language world: its level (by source), its review state and the way in. */
 export function RealmCard({ realm }: { realm: RealmInfo }) {
   const { t, locale } = useI18n();
   const H = t.learn.home;
+  const HG = useHallText();
   const en = realm.lang === "en";
   const titleId = `realm-${realm.lang}`;
   const { leitner } = realm;
@@ -178,14 +190,26 @@ export function RealmCard({ realm }: { realm: RealmInfo }) {
 
           {realm.workshop && (
             <section aria-label={H.workshopTitle} className="hidden sm:block">
-              <h3 className="text-xs font-semibold tracking-wide text-muted">{H.workshopTitle}</h3>
+              <h3 className="text-xs font-semibold tracking-wide text-muted">{en ? HG.title : H.workshopTitle}</h3>
               <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-                <dt className="text-text/70">{H.kana}</dt>
-                <dd className="text-muted">{H.kanaSoon}</dd>
-                <dt className="text-text/70">{H.vocab}</dt>
-                <dd className="tabular-nums">{fmt(H.vocabCount, { n: realm.workshop.vocab })}</dd>
+                {realm.workshop.kana && (
+                  <>
+                    <dt className="text-text/70">{H.kana}</dt>
+                    <dd className="text-muted">{H.kanaSoon}</dd>
+                  </>
+                )}
+                {realm.workshop.vocab !== undefined && (
+                  <>
+                    <dt className="text-text/70">{H.vocab}</dt>
+                    <dd className="tabular-nums">
+                      <WorkshopLink href={realm.workshop.vocabHref}>{fmt(H.vocabCount, { n: realm.workshop.vocab })}</WorkshopLink>
+                    </dd>
+                  </>
+                )}
                 <dt className="text-text/70">{H.grammar}</dt>
-                <dd className="tabular-nums">{fmt(H.grammarCount, { n: realm.workshop.grammarDone, total: realm.workshop.grammarTotal })}</dd>
+                <dd className="tabular-nums">
+                  <WorkshopLink href={realm.workshop.grammarHref}>{fmt(H.grammarCount, { n: realm.workshop.grammarDone, total: realm.workshop.grammarTotal })}</WorkshopLink>
+                </dd>
               </dl>
             </section>
           )}
