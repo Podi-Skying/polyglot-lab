@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { FileUp, X } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
@@ -28,13 +29,28 @@ export default function CollectionPage() {
   const [theme, setTheme] = useState<string>("all");
   const [stage, setStage] = useState<MasteryLevel | "all">("all");
   const [open, setOpen] = useState<string | null>(null);
+  const [sort, setSort] = useState<SortKey>("learned");
+  const [page, setPage] = useState(0);
+  const perPage = usePageSize();
+  // A new filter or sort starts again from page 1.
+  useEffect(() => setPage(0), [theme, stage, sort]);
 
   if (!data) return <RealmFrame>{t.loading}</RealmFrame>;
 
   const themed = theme === "all" ? data.vocabulary : theme === "other" ? data.vocabulary.filter((v) => !v.themeIds?.length) : data.vocabulary.filter((v) => v.themeIds?.includes(theme));
-  const cards = themed
-    .filter((v) => stage === "all" || (data.mastery.get(v.id)?.level ?? 1) === stage)
-    .sort((a, b) => a.word.localeCompare(b.word));
+  const learned = (id: string) => (data.mastery.get(id)?.attempts ?? 0) > 0;
+  const lv = (id: string) => data.mastery.get(id)?.level ?? 1;
+  const byWord = (a: Vocabulary, b: Vocabulary) => a.word.localeCompare(b.word);
+  const order: Record<SortKey, (a: Vocabulary, b: Vocabulary) => number> = {
+    learned: (a, b) => Number(learned(b.id)) - Number(learned(a.id)) || lv(b.id) - lv(a.id) || byWord(a, b),
+    az: byWord,
+    level: (a, b) => lv(b.id) - lv(a.id) || byWord(a, b),
+    due: (a, b) => Number(dueIds.has(b.id)) - Number(dueIds.has(a.id)) || (data.mastery.get(a.id)?.nextDue ?? "").localeCompare(data.mastery.get(b.id)?.nextDue ?? "") || byWord(a, b),
+  };
+  const cards = themed.filter((v) => stage === "all" || lv(v.id) === stage).sort(order[sort]);
+  const pages = Math.max(1, Math.ceil(cards.length / perPage));
+  const current = Math.min(page, pages - 1);
+  const shown = cards.slice(current * perPage, (current + 1) * perPage);
   const counts = Object.fromEntries(MASTERY_LEVELS.map((s) => [s, themed.filter((v) => (data.mastery.get(v.id)?.level ?? 1) === s).length]));
   const opened = open ? data.vocabulary.find((v) => v.id === open) : undefined;
   const hasOther = data.vocabulary.some((v) => !v.themeIds?.length);
@@ -93,11 +109,34 @@ export default function CollectionPage() {
             ))}
           </div>
 
-          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {cards.map((c) => (
-              <CardTile key={c.id} card={c} mastery={data.mastery.get(c.id)} due={dueIds.has(c.id)} onClick={() => setOpen(c.id)} compact />
+          <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label={G.sortLabel}>
+            <span className="text-xs text-muted">{G.sortLabel}</span>
+            {SORT_KEYS.map((k) => (
+              <Chip key={k} active={sort === k} onClick={() => setSort(k)}>
+                {G.sortBy[k]}
+              </Chip>
             ))}
           </div>
+
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {shown.map((c) => (
+              <div key={c.id} className={learned(c.id) ? "" : "opacity-45 grayscale transition-opacity duration-150 hover:opacity-80 focus-within:opacity-80"}>
+                <CardTile card={c} mastery={data.mastery.get(c.id)} due={dueIds.has(c.id)} onClick={() => setOpen(c.id)} compact />
+              </div>
+            ))}
+          </div>
+
+          {pages > 1 && (
+            <nav className="mt-5 flex items-center justify-center gap-3" aria-label={G.pages}>
+              <button type="button" onClick={() => setPage(current - 1)} disabled={current === 0} aria-label={G.pagePrev} className={`${realmSecondary} disabled:opacity-40`}>
+                <ChevronLeft className="size-4" aria-hidden />
+              </button>
+              <span className="text-sm tabular-nums text-muted">{fmt(G.pageOf, { n: current + 1, total: pages })}</span>
+              <button type="button" onClick={() => setPage(current + 1)} disabled={current >= pages - 1} aria-label={G.pageNext} className={`${realmSecondary} disabled:opacity-40`}>
+                <ChevronRight className="size-4" aria-hidden />
+              </button>
+            </nav>
+          )}
         </>
       )}
 
@@ -112,6 +151,22 @@ export default function CollectionPage() {
       {importer}
     </RealmFrame>
   );
+}
+
+const SORT_KEYS = ["learned", "az", "level", "due"] as const;
+type SortKey = (typeof SORT_KEYS)[number];
+
+/** Seven rows a page: 2 columns on phones, 3 from the sm breakpoint. */
+function usePageSize() {
+  const [cols, setCols] = useState(2);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 640px)");
+    const update = () => setCols(mq.matches ? 3 : 2);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  return cols * 7;
 }
 
 function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
