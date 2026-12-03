@@ -184,8 +184,12 @@ function Training() {
     if (q.kind === "type") word.play(undefined, true);
   };
 
-  /** Gold for a clean right answer, a calm crimson for a miss; a hinted answer only gets a soft glow. */
+  /**
+   * Gold for a clean right answer, a calm crimson for a miss; a hinted answer only gets a soft glow.
+   * Choosing "show answer" isn't a wrong answer, so it plays nothing: the answer simply appears.
+   */
   const playVerdict = (verdict: Feedback["verdict"]) => {
+    if (verdict === "revealed") return;
     const answerEl = document.querySelector("[data-fx-answer]");
     const mark = document.querySelector("[data-fx-mark]");
     if (verdict === "correct") fx.success(answerEl, mark);
