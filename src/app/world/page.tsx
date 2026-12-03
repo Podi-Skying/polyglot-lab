@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Castle, Footprints, Lock, Sparkles, Swords, Tent } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
+import { art } from "@/components/game/Art";
 import { BOSSES, DISCOVERY_BATCH, REGIONS, themeById } from "@/data/realms";
 import { discoverCards } from "@/lib/db/cards";
 import { regionState, type RegionNode } from "@/lib/cards/region";
@@ -30,9 +31,13 @@ export default function WorldPage() {
         {REGIONS.map((region) => {
           if (!region.available || !region.themeId || !region.bossId)
             return (
-              <section key={region.id} className="flex items-center gap-4 rounded-2xl border border-white/5 bg-black/20 p-4 opacity-60">
-                <Lock className="size-5 shrink-0 text-muted" aria-hidden />
-                <div className="min-w-0">
+              <section key={region.id} className="relative flex min-h-28 items-center gap-4 overflow-hidden rounded-2xl border border-white/10 p-4">
+                {/* The region's painted scene, dimmed until it opens. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={art(region.id === "verdant-hollow" ? "scene-hollow" : "scene-archive")} alt="" aria-hidden className="absolute inset-0 size-full object-cover brightness-[0.45] grayscale-[0.4]" />
+                <div className="absolute inset-0 bg-gradient-to-r from-[#0e1522]/90 via-[#0e1522]/60 to-transparent" aria-hidden />
+                <Lock className="relative size-5 shrink-0 text-text/80" aria-hidden />
+                <div className="relative min-w-0">
                   <h2 className="font-semibold">
                     {region.name} <span className="text-sm font-normal text-muted">{region.nameEn}</span>
                   </h2>

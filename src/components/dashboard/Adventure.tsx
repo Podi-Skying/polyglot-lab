@@ -9,8 +9,8 @@ import { REGIONS, type BossDef, type ThemeDef } from "@/data/realms";
 import type { PlayerProgress } from "@/lib/game/progress";
 import type { CardMastery } from "@/lib/cards/mastery";
 import type { RegionState } from "@/lib/cards/region";
-import { CatExplorer, GuardianArt, StageSigil, StoneGate } from "@/components/game/Art";
-import { Crest, HeroScenery, Island, OrnateFrame } from "@/components/game/Ornament";
+import { art, CardArt, CatExplorer, CaveBackdrop, GuardianArt, IslandArt, StoneGate } from "@/components/game/Art";
+import { Crest, OrnateFrame } from "@/components/game/Ornament";
 import { StageLabel } from "@/components/game/ui";
 
 const greeting = (h: number) => (h < 12 ? "morning" : h < 18 ? "afternoon" : "evening");
@@ -69,13 +69,12 @@ export function Hero() {
   const Q = t.learn.quest;
   return (
     <section className="relative h-64 overflow-hidden [mask-image:linear-gradient(to_bottom,black_80%,transparent),linear-gradient(to_right,transparent,black_6%,black_94%,transparent)] [mask-composite:intersect] sm:h-80 lg:h-[23rem]">
-      <HeroScenery className="absolute inset-0 h-full w-full" />
-      <div className="absolute inset-0 bg-[radial-gradient(40%_60%_at_74%_45%,rgba(235,201,143,0.22),transparent_70%)]" aria-hidden />
+      <CaveBackdrop className="absolute inset-0 h-full w-full scale-[1.06] [mask-image:none]" />
       <div className="realm-motes absolute inset-0" aria-hidden />
       {/* The cat and the gate stand above the part the quest card covers. */}
-      <StoneGate className="pointer-events-none absolute right-[4%] bottom-12 h-36 w-32 drop-shadow-[0_0_30px_rgba(235,201,143,0.45)] sm:bottom-14 sm:h-60 sm:w-52 lg:right-[12%] lg:h-72 lg:w-60" />
-      <CatExplorer className="pointer-events-none absolute right-[40%] bottom-12 h-24 w-24 sm:bottom-14 sm:h-40 sm:w-40 lg:right-[38%] lg:h-48 lg:w-48" />
-      <div className="absolute inset-y-0 left-0 w-3/5 bg-gradient-to-r from-[#0e1522]/80 via-[#0e1522]/40 to-transparent" aria-hidden />
+      <StoneGate className="pointer-events-none absolute right-[3%] bottom-12 h-40 w-32 drop-shadow-[0_0_30px_rgba(235,201,143,0.45)] sm:bottom-14 sm:h-60 sm:w-48 lg:right-[10%] lg:h-72 lg:w-56" />
+      <CatExplorer className="pointer-events-none absolute right-[34%] bottom-12 h-32 w-28 drop-shadow-[0_8px_16px_rgba(0,0,0,0.6)] sm:bottom-14 sm:h-48 sm:w-40 lg:right-[32%] lg:h-60 lg:w-48" />
+      <div className="absolute inset-y-0 left-0 w-3/5 bg-gradient-to-r from-[#0e1522]/85 via-[#0e1522]/45 to-transparent" aria-hidden />
       <div className="relative max-w-md p-5 sm:p-8">
         <h1 className="font-display text-3xl leading-tight text-text drop-shadow-[0_2px_8px_rgba(0,0,0,0.7)] sm:text-4xl lg:text-5xl">{Q[greeting(new Date().getHours())]}</h1>
         <p className="mt-2 max-w-[13rem] text-sm text-text/85 drop-shadow sm:max-w-none sm:text-base">{Q.heroSub}</p>
@@ -199,25 +198,15 @@ export function RecentCards({ cards, mastery }: { cards: Vocabulary[]; mastery: 
           const s = m?.scores;
           const avg = s ? Math.round((s.recognition + s.recall + s.application + s.retention) / 4) : 0;
           return (
-            <Link
-              key={c.id}
-              href="/collection/"
-              className="group relative flex aspect-[3/4] min-w-0 flex-col overflow-hidden rounded-2xl border border-[var(--gold)]/50 bg-[#141d2b] p-1.5 shadow-[0_10px_24px_-14px_rgba(0,0,0,0.9)] transition-transform duration-100 hover:border-[var(--gold)] active:scale-[0.98]"
-            >
-              <span className="absolute top-0.5 left-1/2 z-10 size-2.5 -translate-x-1/2 rotate-45 border border-[var(--gold)] bg-[#0e1522]" aria-hidden />
-              {/* Portrait area: the stage sigil glows over a night sky until the card portraits arrive. */}
-              <span className="relative flex flex-1 items-center justify-center overflow-hidden rounded-xl bg-[radial-gradient(80%_70%_at_50%_35%,#34406a,#18213a_60%,#0f1626)] ring-1 ring-white/10">
-                <span className="realm-motes absolute inset-0 opacity-70" aria-hidden />
-                <StageSigil stage={stage} className="relative -mt-10 size-14 drop-shadow-[0_0_12px_rgba(235,201,143,0.45)] sm:size-16" />
-                <span className="absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-[#0e1522] via-[#0e1522]/80 to-transparent" aria-hidden />
-              </span>
-              <span className="absolute inset-x-1.5 bottom-2 px-1.5 text-center">
-                <span className={`block font-semibold break-words text-text drop-shadow ${c.word.length > 9 ? "text-base" : "text-lg"}`}>{c.word}</span>
-                <span className="block truncate text-xs text-muted">{c.translation}</span>
-                <span className="mt-0.5 block text-xs">
+            <Link key={c.id} href="/collection/" className="group relative block aspect-[3/4] min-w-0 transition-transform duration-100 hover:-translate-y-0.5 active:scale-[0.98]">
+              <CardArt id={c.id} stage={stage} />
+              <span className="absolute inset-x-[9%] bottom-[7%] text-center">
+                <span className={`block font-semibold break-words text-text drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] ${c.word.length > 9 ? "text-base" : "text-lg"}`}>{c.word}</span>
+                <span className="block truncate text-xs text-text/75">{c.translation}</span>
+                <span className="block text-xs">
                   <span className="text-text/80">Lv.{MASTERY_STAGES.indexOf(stage) + 1}</span> · <StageLabel stage={stage} />
                 </span>
-                <span className="mx-auto mt-1.5 block h-1.5 w-4/5 overflow-hidden rounded-full bg-white/10">
+                <span className="mx-auto mt-1 block h-1.5 w-4/5 overflow-hidden rounded-full bg-white/15">
                   <span className="block h-full rounded-full bg-[var(--success)]" style={{ width: `${Math.max(avg, 4)}%` }} />
                 </span>
               </span>
@@ -229,8 +218,11 @@ export function RecentCards({ cards, mastery }: { cards: Vocabulary[]; mastery: 
             key={`slot-${i}`}
             href="/world/"
             title={Q.cardSlotHint}
-            className="flex aspect-[4/3] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed @lg:aspect-[3/4] border-[var(--gold)]/30 bg-[repeating-linear-gradient(45deg,rgba(235,201,143,0.04)_0_8px,transparent_8px_16px)] text-center transition-transform duration-100 hover:border-[var(--gold)]/60 active:scale-[0.98]"
+            className="relative flex aspect-[4/3] flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl text-center transition-transform duration-100 hover:-translate-y-0.5 active:scale-[0.98] @lg:aspect-[3/4]"
           >
+            {/* A face-down card: the empty frame, dimmed, waiting to be discovered. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={art("card-frame")} alt="" aria-hidden className="absolute inset-0 size-full object-fill opacity-40 grayscale" />
             <span className="font-display flex size-12 items-center justify-center rounded-full border border-[var(--gold)]/40 text-2xl text-[var(--gold)]/80">?</span>
             <span className="text-sm text-muted">{Q.cardSlot}</span>
             {i === 0 && <span className="text-xs text-[var(--mist)]">{Q.cardSlotHint} ›</span>}
@@ -281,7 +273,10 @@ export function WorldMini({ cleared }: { cleared: Set<string> }) {
           </svg>
           {REGIONS.map((r, i) => (
             <li key={r.id} className={`relative flex flex-col items-center text-center ${i === 1 ? "-translate-y-3" : ""}`}>
-              <Island kind={ISLAND[r.id] ?? "cavern"} locked={!r.available} className={`h-24 w-28 sm:h-28 sm:w-36 ${r.available ? "drop-shadow-[0_0_16px_rgba(235,201,143,0.4)]" : "opacity-80"}`} />
+              <span className="relative">
+                <IslandArt kind={ISLAND[r.id] ?? "cavern"} locked={!r.available} className={`h-24 w-28 sm:h-28 sm:w-36 ${r.available ? "drop-shadow-[0_0_18px_rgba(235,201,143,0.45)]" : ""}`} />
+                {!r.available && <Lock className="absolute top-1/2 left-1/2 size-7 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#0e1522]/70 p-1.5 text-text/90" aria-hidden />}
+              </span>
               <span className={`font-display text-sm ${r.available ? "text-text" : "text-muted"}`}>
                 {r.name}
                 {r.available && r.bossId && cleared.has(r.bossId) && <Check className="ml-1 inline size-4 text-[var(--success)]" aria-label="✓" />}
@@ -312,7 +307,7 @@ export function BossPanel({ boss, theme, region }: { boss: BossDef; theme: Theme
   return (
     <OrnateFrame crest className="overflow-hidden p-5 sm:p-6">
       <div className="pointer-events-none absolute -top-4 -right-6 h-56 w-56 bg-[radial-gradient(closest-side,rgba(198,179,240,0.28),transparent)]" aria-hidden />
-      <GuardianArt className="pointer-events-none absolute top-0 right-0 h-44 w-36 opacity-90 drop-shadow-[0_0_24px_rgba(198,179,240,0.35)] sm:h-52 sm:w-44" />
+      <GuardianArt className="pointer-events-none absolute -top-2 -right-4 size-48 opacity-70 sm:opacity-100 drop-shadow-[0_0_24px_rgba(198,179,240,0.35)] sm:size-60" />
       <div className="relative">
         <p className="font-display flex items-center gap-2 text-lg">
           <Sparkles className="size-4 text-[var(--gold)]" aria-hidden />

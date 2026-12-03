@@ -127,9 +127,9 @@ function Battle() {
 
         {/* Stage */}
         <div className="relative mt-2 flex h-40 items-end justify-between sm:h-48">
-          <CatExplorer className="h-24 w-24 sm:h-28 sm:w-28" />
+          <CatExplorer className="h-32 w-28 sm:h-40 sm:w-32" />
           <div key={hitKey} className={hitKey ? "realm-hit" : ""}>
-            <GuardianArt hp={hp / run.maxHp} className="h-36 w-28 sm:h-44 sm:w-36" />
+            <GuardianArt hp={hp / run.maxHp} className="size-40 sm:size-48" />
           </div>
           {result && (
             <p
@@ -253,7 +253,7 @@ function Battle() {
     return (
       <RealmFrame>
         <div className="realm-rise mx-auto max-w-lg text-center">
-          <GuardianArt hp={won ? 0 : run!.currentBossHp / run!.maxHp} className="mx-auto h-40 w-32" />
+          {won ? <CatExplorer pose="levelup" className="mx-auto h-48 w-40" /> : <GuardianArt hp={run!.currentBossHp / run!.maxHp} className="mx-auto size-44" />}
           <h1 className={`mt-2 text-3xl font-semibold ${won ? "text-[var(--gold)]" : ""}`}>{won ? G.victory : G.defeat}</h1>
           <p className="mt-2 text-sm text-muted">{won ? G.victoryBody : G.defeatBody}</p>
           {run!.status !== "abandoned" && (

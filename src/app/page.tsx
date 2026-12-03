@@ -193,7 +193,7 @@ export default function DashboardPage() {
             </div>
           </div>
         </div>
-        <div className="min-w-0 space-y-6 md:grid md:grid-cols-2 md:items-start md:gap-6 md:space-y-0 min-[1400px]:block min-[1400px]:space-y-6">
+        <div className="min-w-0 space-y-6 md:max-[1399px]:grid md:max-[1399px]:grid-cols-2 md:max-[1399px]:items-start md:max-[1399px]:gap-6 md:max-[1399px]:space-y-0">
           <WorldMini cleared={new Set(data.battleRuns.filter((r) => r.status === "victory").map((r) => r.bossId))} />
           <BossPanel boss={boss} theme={theme} region={rs} />
         </div>
