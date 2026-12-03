@@ -12,7 +12,11 @@ import { addDays } from "@/lib/dates";
  *   doesn't climb;
  * - Level 5 needs a word used correctly in one sentence or collocation, and
  *   Level 6 in two different ones, so time alone never reaches the top;
- * - a wrong answer drops the card two levels (never below 1) and restarts its interval;
+ * - only typed answers (recall, spelling, sentences) and reviews move a card up. Picking from options
+ *   (recognition, listening) is a first check: a miss still counts, a hit doesn't promote;
+ * - a wrong answer drops the card one level (never below 1) and brings it back the next day. Correct
+ *   then, it returns to the level it had before the miss and that level's interval; wrong again, it
+ *   drops one more;
  * - an imported card keeps its old level as history only. Its first answer
  *   places it: correct → Level 4, wrong → Level 1.
  */
@@ -69,6 +73,8 @@ interface Evidence {
   /** clean = counts; wrong = a miss; assisted = correct with help (neither). */
   kind: "clean" | "wrong" | "assisted";
   context?: string;
+  /** Picked from options: can't promote. */
+  choice?: boolean;
 }
 
 function evidenceOf(attempts: CardAttempt[], logs: ReviewLog[]): Evidence[] {
@@ -77,6 +83,7 @@ function evidenceOf(attempts: CardAttempt[], logs: ReviewLog[]): Evidence[] {
     date: a.date,
     kind: isClean(a) ? "clean" : a.isCorrect ? "assisted" : "wrong",
     context: a.skill === "application" && isClean(a) ? (a.questionId ?? a.id) : undefined,
+    choice: a.skill === "recognition" || a.skill === "listening",
   }));
   for (const l of logs) list.push({ at: l.reviewedAt || `${l.date}T12:00:00.000Z`, date: l.date, kind: l.grade === "again" ? "wrong" : "clean" });
   return list.sort((a, b) => a.at.localeCompare(b.at));
@@ -96,6 +103,8 @@ export function masteryFor(attempts: CardAttempt[], logs: ReviewLog[] = [], meta
   const contexts = new Set<string>();
   let delayed = 0;
   let lastCleanDate: string | undefined;
+  /** After a miss: the level a correct answer the next day restores. */
+  let restore: MasteryLevel | undefined;
 
   for (const e of live) {
     if (e.kind === "assisted") continue;
@@ -108,13 +117,23 @@ export function masteryFor(attempts: CardAttempt[], logs: ReviewLog[] = [], meta
       continue;
     }
     if (e.kind === "wrong") {
-      level = clamp(level - 2);
+      restore = level;
+      level = clamp(level - 1);
       since = e.date;
       continue;
     }
+    if (e.choice) continue;
     if (e.context) contexts.add(e.context);
     if (lastCleanDate && e.date > lastCleanDate) delayed++;
     lastCleanDate = e.date;
+    if (restore !== undefined) {
+      // The make-up review: from the next day, a correct answer gives the old level back.
+      if (e.date < addDays(since, 1)) continue;
+      level = restore;
+      restore = undefined;
+      since = e.date;
+      continue;
+    }
     const due = !since || e.date >= addDays(since, LEITNER_DAYS[level]);
     if (!due) continue;
     const next = clamp(level + 1);
@@ -129,7 +148,7 @@ export function masteryFor(attempts: CardAttempt[], logs: ReviewLog[] = [], meta
   const last = events.at(-1);
   return {
     level,
-    nextDue: needsPlacement || !since ? "0000-00-00" : addDays(since, LEITNER_DAYS[level]),
+    nextDue: needsPlacement || !since ? "0000-00-00" : addDays(since, restore !== undefined ? 1 : LEITNER_DAYS[level]),
     needsPlacement,
     legacyLevel: meta.legacy?.level,
     scores: {
