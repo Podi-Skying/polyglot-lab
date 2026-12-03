@@ -8,7 +8,7 @@ import { REGIONS, type BossDef, type ThemeDef } from "@/data/realms";
 import type { PlayerProgress } from "@/lib/game/progress";
 import type { CardMastery } from "@/lib/cards/mastery";
 import type { RegionState } from "@/lib/cards/region";
-import { art, CardArt, CatExplorer, CaveBackdrop, GuardianArt, HERO_PREVIEW, IslandArt, StoneGate } from "@/components/game/Art";
+import { art, CardArt, FrameRail, CatExplorer, CaveBackdrop, GuardianArt, HERO_PREVIEW, IslandArt, StoneGate } from "@/components/game/Art";
 import { Crest, OrnateFrame } from "@/components/game/Ornament";
 import { SinMedallion } from "@/components/game/SinMedallion";
 import type { SinState } from "@/lib/cards/sins";
@@ -207,14 +207,14 @@ export function RecentCards({ cards, mastery }: { cards: Vocabulary[]; mastery: 
           return (
             <Link key={c.id} href="/collection/" className="group relative block aspect-[3/4] min-w-0 transition-transform duration-100 hover:-translate-y-0.5 active:scale-[0.98]">
               <CardArt id={c.id} level={level} />
-              <span className="absolute inset-x-[9%] bottom-[7%] text-center">
+              <span className="absolute inset-x-[9%] bottom-[14.5%] text-center">
                 <span className={`block font-semibold break-words text-text drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] ${c.word.length > 9 ? "text-base" : "text-lg"}`}>{c.word}</span>
                 <span className="block truncate text-xs text-text/75">{c.translation}</span>
                 <span className="block text-xs">
                   <StageLabel level={level} placement={m?.needsPlacement} />
                 </span>
-                <span className="mx-auto mt-1 block h-1.5 w-4/5 overflow-hidden rounded-full bg-white/15">
-                  <span className="block h-full rounded-full bg-[var(--success)]" style={{ width: `${Math.max(avg, 4)}%` }} />
+                <span className="mt-1.5 block">
+                  <FrameRail level={level} value={avg} label={`${c.word} ${avg}%`} />
                 </span>
               </span>
             </Link>

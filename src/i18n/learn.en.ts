@@ -530,6 +530,7 @@ export const learnEn: typeof learnZh = {
     pages: "Pages",
     pagePrev: "Previous page",
     pageNext: "Next page",
+    notLearned: "Words not learned yet",
     pageOf: "Page {n} / {total}",
     cards: "{n} cards",
     emptyCollection: "Your collection is empty. Explore the first region on the world map to find your first cards.",

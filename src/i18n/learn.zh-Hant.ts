@@ -534,6 +534,7 @@ export const learnZh = {
     pages: "分頁",
     pagePrev: "上一頁",
     pageNext: "下一頁",
+    notLearned: "還沒學過的單字",
     pageOf: "第 {n} / {total} 頁",
     cards: "{n} 張卡",
     emptyCollection: "收藏冊還是空的。到世界地圖探索第一個區域，就能拿到第一批卡。",

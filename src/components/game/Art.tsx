@@ -164,11 +164,28 @@ const FRAME: Record<MasteryLevel, string> = {
   7: "drop-shadow-[0_0_10px_rgba(235,201,143,0.7)]",
 };
 
+/**
+ * The card's progress, drawn as part of the frame: a gilded rail with a gem at each end, in the frame's own
+ * gold, tinted with the same filter as the frame so both change metal together as the card levels up.
+ */
+export function FrameRail({ level, value, label }: { level: MasteryLevel; value: number; label: string }) {
+  const pct = Math.max(0, Math.min(100, value));
+  return (
+    <span className={`relative mx-auto flex w-[78%] items-center ${FRAME[level]}`} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+      <span aria-hidden className="size-1.5 shrink-0 rotate-45 bg-[#e3c48c] shadow-[0_0_0_1px_#3a2c18]" />
+      <span aria-hidden className="relative mx-[3px] h-[5px] flex-1 overflow-hidden rounded-full bg-[#0b111c] shadow-[0_0_0_1px_#c9a66b,inset_0_1px_2px_rgba(0,0,0,0.8)]">
+        <span className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-[#a27a3e] via-[#e3c48c] to-[#fff1cf] transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${Math.max(pct, 3)}%` }} />
+      </span>
+      <span aria-hidden className="size-1.5 shrink-0 rotate-45 bg-[#e3c48c] shadow-[0_0_0_1px_#3a2c18]" />
+    </span>
+  );
+}
+
 /** A word card's face: the cat portrait inside the painted gold frame, with a dark foot for the text. */
 export function CardArt({ id, level, className = "" }: { id: string; level: MasteryLevel; className?: string }) {
   return (
     <span className={`absolute inset-0 block ${className}`} aria-hidden>
-      <span className="absolute inset-[4%] overflow-hidden rounded-[0.9rem] bg-[#141d2b]">
+      <span className="absolute inset-x-[7%] inset-y-[5.5%] overflow-hidden rounded-[1.4rem] bg-[#141d2b]">
         <Art name={portraitFor(id)} className="size-full !object-cover" />
         <span className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#0b111c] via-[#0b111c]/80 to-transparent" />
       </span>

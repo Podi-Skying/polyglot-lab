@@ -53,6 +53,8 @@ export default function CollectionPage() {
   const pages = Math.max(1, Math.ceil(cards.length / perPage));
   const current = Math.min(page, pages - 1);
   const shown = cards.slice(current * perPage, (current + 1) * perPage);
+  const shownLearned = shown.filter((c) => learned(c.id));
+  const shownNew = shown.filter((c) => !learned(c.id));
   const counts = Object.fromEntries(MASTERY_LEVELS.map((s) => [s, themed.filter((v) => (data.mastery.get(v.id)?.level ?? 1) === s).length]));
   const opened = open ? data.vocabulary.find((v) => v.id === open) : undefined;
   const hasOther = data.vocabulary.some((v) => !v.themeIds?.length);
@@ -119,13 +121,23 @@ export default function CollectionPage() {
             ))}
           </div>
 
-          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {shown.map((c) => (
-              <div key={c.id} className={learned(c.id) ? "" : "opacity-45 grayscale transition-opacity duration-150 hover:opacity-80 focus-within:opacity-80"}>
-                <CardTile card={c} mastery={data.mastery.get(c.id)} due={dueIds.has(c.id)} onClick={() => setOpen(c.id)} compact />
-              </div>
-            ))}
-          </div>
+          {/* Learned words are framed cards; words not met yet are just a speech bubble with the word. */}
+          {shownLearned.length > 0 && (
+            <div className="mt-6 grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3">
+              {shownLearned.map((c) => (
+                <CardTile key={c.id} card={c} mastery={data.mastery.get(c.id)} due={dueIds.has(c.id)} onClick={() => setOpen(c.id)} compact framed />
+              ))}
+            </div>
+          )}
+          {shownNew.length > 0 && (
+            <ul className={`flex flex-wrap gap-x-2.5 gap-y-3.5 ${shownLearned.length ? "mt-6" : "mt-5"}`} aria-label={G.notLearned}>
+              {shownNew.map((c) => (
+                <li key={c.id}>
+                  <WordBubble word={c.word} onClick={() => setOpen(c.id)} />
+                </li>
+              ))}
+            </ul>
+          )}
 
           {pages > 1 && (
             <nav className="mt-5 flex items-center justify-center gap-3" aria-label={G.pages}>
@@ -168,6 +180,20 @@ function usePageSize() {
     return () => mq.removeEventListener("change", update);
   }, []);
   return cols * 7;
+}
+
+/** A word not learned yet: only the English word, in a speech bubble. */
+function WordBubble({ word, onClick }: { word: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      lang="en"
+      onClick={onClick}
+      className="relative inline-flex min-h-11 items-center rounded-2xl border border-white/15 bg-[#161c26] px-4 text-base text-text/85 transition-[transform,color,border-color] duration-100 hover:border-white/30 hover:text-text active:scale-[0.97] after:absolute after:-bottom-[5px] after:left-4 after:size-2.5 after:rotate-45 after:border-r after:border-b after:border-white/15 after:bg-[#161c26] hover:after:border-white/30"
+    >
+      {word}
+    </button>
+  );
 }
 
 function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {

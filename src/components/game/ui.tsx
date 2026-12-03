@@ -52,6 +52,22 @@ const STAGE_RING: Record<MasteryLevel, string> = {
   7: "border-[var(--gold)]/70 realm-glow",
 };
 
+/** The frame's metal per stage: pewter, silver, bright silver, mist, teal, lavender, gold. */
+const STAGE_METAL: Record<MasteryLevel, string> = {
+  1: "#8a929c",
+  2: "#aeb6c0",
+  3: "#cfd5dc",
+  4: "var(--mist)",
+  5: "var(--success)",
+  6: "var(--lavender)",
+  7: "var(--gold)",
+};
+
+/** A small gem on the frame's edge, like the painted card frame's. */
+function FrameGem({ className }: { className: string }) {
+  return <span aria-hidden className={`absolute left-1/2 size-2.5 -translate-x-1/2 rotate-45 border border-[var(--metal)] bg-[#121820] after:absolute after:inset-[2px] after:bg-[var(--metal)] after:opacity-70 ${className}`} />;
+}
+
 const STAGE_TEXT: Record<MasteryLevel, string> = {
   1: "text-muted",
   2: "text-text",
@@ -82,6 +98,7 @@ export function CardTile({
   onClick,
   disabled,
   compact,
+  framed,
 }: {
   card: Vocabulary;
   mastery?: CardMastery;
@@ -90,6 +107,8 @@ export function CardTile({
   onClick?: () => void;
   disabled?: boolean;
   compact?: boolean;
+  /** A learned card in the card book: a metal frame in the stage's colour, with gems top and bottom. */
+  framed?: boolean;
 }) {
   const { t } = useI18n();
   const level = mastery?.level ?? 1;
@@ -100,10 +119,17 @@ export function CardTile({
       onClick={onClick}
       disabled={onClick ? disabled : undefined}
       aria-pressed={onClick && selected !== undefined ? selected : undefined}
+      style={framed ? ({ "--metal": STAGE_METAL[level] } as React.CSSProperties) : undefined}
       className={`relative flex h-full w-full min-w-0 flex-col rounded-2xl border bg-gradient-to-b from-[#1a212b] to-[#121820] text-left transition-transform duration-100 ${
         compact ? "p-3" : "p-4"
-      } ${STAGE_RING[level]} ${onClick ? "active:scale-[0.98] disabled:opacity-40" : ""} ${selected ? "ring-2 ring-[var(--primary)]" : ""}`}
+      } ${framed ? `border-[1.5px] border-[var(--metal)]/70 shadow-[inset_0_0_0_3px_#121820,inset_0_0_0_4px_color-mix(in_srgb,var(--metal)_30%,transparent)] ${level === 7 ? "realm-glow" : ""}` : STAGE_RING[level]} ${onClick ? "active:scale-[0.98] disabled:opacity-40" : ""} ${selected ? "ring-2 ring-[var(--primary)]" : ""}`}
     >
+      {framed && (
+        <>
+          <FrameGem className="-top-[6px]" />
+          <FrameGem className="-bottom-[6px]" />
+        </>
+      )}
       <StageSigil level={level} className={`absolute top-3 right-3 ${compact ? "size-6" : "size-8"}`} />
       <span className={`pr-8 font-semibold break-words ${compact || card.word.length > 10 ? "text-base" : "text-lg"}`}>{card.word}</span>
       <span className="mt-0.5 text-sm text-muted">{card.translation}</span>
