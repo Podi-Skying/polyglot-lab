@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Lock } from "lucide-react";
+import { BookOpen, Check, Hammer, Lock, Tent } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
 import { art } from "@/components/game/Art";
 import { GameSwitch, RealmFrame, StageLabel, realmPrimary, realmSecondary } from "@/components/game/ui";
@@ -22,8 +22,14 @@ export default function GrammarPage() {
   const due = new Set(dueGrammar(attempts, today));
   const learned = learnedCards(attempts);
   const next = workshopNext(attempts, today);
-  const nextHref = next.kind === "review" ? "/grammar/play/?review=1" : next.kind === "chapter" ? `/grammar/play/?chapter=${next.chapter.id}` : null;
-  const nextLabel = next.kind === "review" ? fmt(G.reviewDue, { n: next.due }) : next.kind === "chapter" ? fmt(G.continueChapter, { chapter: en ? next.chapter.nameEn : next.chapter.name }) : null;
+  const forgeState = chapters.find((c) => c.chapter.id === "forge")!;
+  const learnChapter = next.kind === "chapter" ? next.chapter : chapters.filter((c) => c.unlocked).at(-1)!.chapter;
+  const recommended = next.kind === "review" ? "review" : next.kind === "chapter" && next.chapter.id === "forge" ? "forge" : next.kind === "chapter" ? "learn" : null;
+  const nodes = [
+    { key: "learn", icon: BookOpen, title: fmt(G.continueChapter, { chapter: en ? learnChapter.nameEn : learnChapter.name }), body: en ? learnChapter.loreEn : learnChapter.lore, href: learnChapter.id === "forge" ? null : `/grammar/play/?chapter=${learnChapter.id}`, cta: G.play },
+    { key: "forge", icon: Hammer, title: G.forgeTitle, body: forgeState.unlocked ? fmt(G.nodeForgeBody, { done: forgeState.done, total: forgeState.total }) : G.locked, href: forgeState.unlocked ? "/grammar/play/?chapter=forge" : null, cta: G.play },
+    { key: "review", icon: Tent, title: G.nodeReview, body: due.size ? fmt(G.nodeReviewDue, { n: due.size }) : G.nodeReviewNone, href: due.size ? "/grammar/play/?review=1" : null, cta: G.play },
+  ];
 
   return (
     <RealmFrame>
@@ -41,22 +47,45 @@ export default function GrammarPage() {
             {G.region} {!en && <span className="block text-sm font-normal text-muted">{G.regionEn}</span>}
           </h1>
           <p className="mt-2 text-sm text-text/85">{G.lore}</p>
-          {!japanese ? (
+          {!japanese && (
             <>
               <p className="mt-4 text-sm text-[var(--warning)]">{G.needJapanese}</p>
               <Link href="/languages/" className={`${realmPrimary} mt-3`}>
                 {G.addJapanese}
               </Link>
             </>
-          ) : nextHref && nextLabel ? (
-            <Link href={nextHref} className={`${realmPrimary} mt-5`}>
-              {nextLabel}
-            </Link>
-          ) : (
-            <p className="mt-4 text-sm text-muted">{G.allDone}</p>
           )}
         </div>
       </section>
+
+      {japanese && (
+        <section className="mt-5 rounded-3xl border border-white/10 bg-black/25 p-4 backdrop-blur-sm sm:p-5">
+          <ol className="relative space-y-2 before:absolute before:top-5 before:bottom-5 before:left-[1.95rem] before:border-l before:border-dashed before:border-[var(--gold)]/30">
+            {nodes.map((node) => {
+              const rec = node.key === recommended;
+              return (
+                <li key={node.key} className={`relative flex flex-wrap items-center gap-3 rounded-2xl p-3 ${rec ? "bg-white/5 ring-1 ring-[var(--primary)]/40" : ""} ${node.href ? "" : "opacity-60"}`}>
+                  <span className={`relative z-10 flex size-10 shrink-0 items-center justify-center rounded-full border ${rec ? "border-[var(--primary)] bg-[#16202b] text-[var(--primary)]" : "border-white/15 bg-[#121820] text-muted"}`}>
+                    <node.icon className="size-5" aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2 font-medium">
+                      {node.title}
+                      {rec && <span className="rounded-full bg-[var(--primary)]/15 px-2 py-0.5 text-[11px] text-[var(--primary)]">{t.learn.game.recommended}</span>}
+                    </span>
+                    <span className="block text-sm text-muted">{node.body}</span>
+                  </span>
+                  {node.href && (
+                    <Link href={node.href} className={`${rec ? realmPrimary : realmSecondary} w-full sm:w-auto`}>
+                      {node.cta}
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
 
       <ol className="mt-6 space-y-4">
         {chapters.map((c, i) => (
@@ -71,7 +100,10 @@ export default function GrammarPage() {
                   </h2>
                   <p className="mt-1 text-sm text-muted">{c.unlocked ? (en ? c.chapter.loreEn : c.chapter.lore) : G.locked}</p>
                 </div>
-                <span className={`shrink-0 text-sm tabular-nums ${c.cleared ? "text-[var(--success)]" : "text-muted"}`}>{fmt(G.progress, { done: c.done, total: c.total })}</span>
+                <span className={`flex shrink-0 items-center gap-1 text-sm tabular-nums ${c.cleared ? "text-[var(--success)]" : "text-muted"}`} title={G.cards}>
+                  {c.cleared && <Check className="size-4" aria-hidden />}
+                  {fmt(G.cardCount, { done: c.done, total: c.total })}
+                </span>
               </div>
 
               <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">

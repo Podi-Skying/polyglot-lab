@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Check, Lightbulb, Trash2, Volume2, X } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
-import { nounById, verbById, type MissionDef } from "@/data/japanese";
+import { CHAPTER_PARTICLES, nounById, verbById, type MissionDef } from "@/data/japanese";
 import {
   PARTICLES,
   canonical,
@@ -332,7 +332,7 @@ export function MissionTask({
                 {G.particle} · <span lang="ja">{nounById(parts[selected].noun)?.surface}</span>
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
-                {PARTICLES.map((pt) => (
+                {PARTICLES.filter((pt) => CHAPTER_PARTICLES[mission.chapter].includes(pt)).map((pt) => (
                   <button
                     key={pt || "none"}
                     type="button"

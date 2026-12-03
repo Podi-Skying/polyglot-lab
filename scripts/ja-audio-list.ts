@@ -3,7 +3,7 @@
  * forms), with a phonetic kana version for the speech engine.
  * Run: npx vite-node --config vitest.config.ts scripts/ja-audio-list.ts > /tmp/ja-lines.json
  */
-import { MISSIONS, VERBS } from "@/data/japanese";
+import { GRAMMAR_POINTS, MISSIONS, VERBS } from "@/data/japanese";
 import { canonical, renderSentence } from "@/lib/japanese/sentence";
 import { FORGE_FORMS, conjugate, specFromKey } from "@/lib/japanese/verbs";
 import { audioKey } from "@/lib/japanese/audio";
@@ -17,6 +17,7 @@ for (const m of MISSIONS) {
   const phon = renderSentence({ ...a, parts: a.parts.map((p) => ({ ...p, particle: (PHONETIC[p.particle] ?? p.particle) as typeof p.particle })) }, true);
   lines.set(renderSentence(a), phon);
 }
+for (const g of GRAMMAR_POINTS) if (g.exampleKana && !lines.has(g.example)) lines.set(g.example, g.exampleKana);
 for (const v of VERBS) {
   lines.set(v.dict, v.kana);
   for (const f of FORGE_FORMS) {

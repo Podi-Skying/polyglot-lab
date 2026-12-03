@@ -14,8 +14,9 @@ import { StudyTimerBar } from "@/components/learning/StudyTimerBar";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
 import { useJaVoice } from "@/components/grammar/useJaVoice";
 import { IDLE_AFTER_MS } from "@/lib/evidence/timer";
-import { CHAPTERS, grammarPoint, type ChapterDef } from "@/data/japanese";
-import { chapterRound, chapterStates, grammarMastery, reviewRound, type RoundItem } from "@/lib/japanese/progress";
+import { CHAPTERS, GRAMMAR_POINTS, grammarPoint, type ChapterDef } from "@/data/japanese";
+import { Lesson } from "@/components/grammar/Lesson";
+import { chapterRound, chapterStates, grammarMastery, learnedCards, reviewRound, type RoundItem } from "@/lib/japanese/progress";
 import { recordGrammarAnswer, saveGrammarMistake } from "@/lib/db/grammar";
 
 export default function GrammarPlayPage() {
@@ -55,7 +56,8 @@ function Play() {
   };
 
   // The round is fixed when it starts, so live updates don't reshuffle it mid-way.
-  const [round, setRound] = useState<{ items: RoundItem[]; before: Map<string, number> } | null>(null);
+  const [round, setRound] = useState<{ items: RoundItem[]; before: Map<string, number>; lesson: ChapterDef | null } | null>(null);
+  const [lessonDone, setLessonDone] = useState(false);
   const [roundKey, setRoundKey] = useState(0);
   const built = useRef(-1);
   const [index, setIndex] = useState(0);
@@ -68,7 +70,11 @@ function Play() {
     const open = chapterStates(attempts).filter((c) => c.unlocked).map((c) => c.chapter.id);
     const chapter = chapterParam && open.includes(chapterParam) ? chapterParam : (open.at(-1) ?? "engine");
     const items = review ? reviewRound(attempts, today) : chapterRound(chapter, attempts, today);
-    setRound({ items, before: new Map([...grammarMastery(attempts)].map(([id, m]) => [id, m.level])) });
+    // A chapter nobody has answered yet opens with its rules (teach → practise → master).
+    const learned = learnedCards(attempts);
+    const fresh = !review && GRAMMAR_POINTS.filter((g) => g.chapter === chapter).every((g) => !learned.has(g.id));
+    setRound({ items, before: new Map([...grammarMastery(attempts)].map(([id, m]) => [id, m.level])), lesson: fresh ? (CHAPTERS.find((c) => c.id === chapter) ?? null) : null });
+    setLessonDone(false);
     setIndex(0);
     setScore(0);
     startedAt.current = Date.now();
@@ -176,7 +182,9 @@ function Play() {
         <StudyTimerBar activeMs={timer.activeMs} status={timer.status} onPause={timer.pause} />
 
         <section key={`${roundKey}-${index}`} className="realm-rise mt-3 rounded-3xl border border-white/10 bg-black/30 p-5 sm:p-6">
-          {item.type === "mission" ? (
+          {round.lesson && !lessonDone && index === 0 ? (
+            <Lesson chapter={round.lesson} canSpeak={canSpeak} speak={(s) => void speak(s)} onStart={() => setLessonDone(true)} />
+          ) : item.type === "mission" ? (
             <MissionTask mission={item.mission} reading={reading} canSpeak={canSpeak} speak={(s) => void speak(s)} onAnswer={onAnswer} onNext={onNext} last={last} />
           ) : (
             <ForgeTask verbId={item.verb} form={item.form} reading={reading} canSpeak={canSpeak} speak={(s) => void speak(s)} onAnswer={onAnswer} onNext={onNext} last={last} />

@@ -104,6 +104,8 @@ export interface GrammarPoint {
   ruleEn: string;
   example: string;
   exampleMeaning: string;
+  /** Reading of a one-sentence example, particles spelled as spoken; used to record its audio. */
+  exampleKana?: string;
 }
 
 export const GRAMMAR_PREFIX = "jg:";
@@ -113,16 +115,16 @@ const P = (p: Omit<GrammarPoint, "id"> & { id: string }): GrammarPoint => ({ ...
 
 export const GRAMMAR_POINTS: GrammarPoint[] = [
   // Chapter 1: the sentence ends with the verb
-  P({ id: "wa-topic", chapter: "engine", label: "は", title: "は 標示主題", titleEn: "は marks the topic", rule: "は 帶出「這句話在說誰／什麼」。說自己時 私は 常可省略。", ruleEn: "は brings up what the sentence is about. 私は is often left out.", example: "私はコーヒーを飲みます。", exampleMeaning: "我喝咖啡。" }),
-  P({ id: "wo-object", chapter: "engine", label: "を", title: "を 標示受詞", titleEn: "を marks the object", rule: "動作直接作用的對象用 を：寿司を食べる、本を読む。", ruleEn: "The thing an action is done to takes を.", example: "寿司を食べます。", exampleMeaning: "吃壽司。" }),
+  P({ id: "wa-topic", chapter: "engine", label: "は", title: "は 標示主題", titleEn: "は marks the topic", rule: "は 帶出「這句話在說誰／什麼」。說自己時 私は 常可省略。", ruleEn: "は brings up what the sentence is about. 私は is often left out.", example: "私はコーヒーを飲みます。", exampleMeaning: "我喝咖啡。" , exampleKana: "わたしわコーヒーおのみます。" }),
+  P({ id: "wo-object", chapter: "engine", label: "を", title: "を 標示受詞", titleEn: "を marks the object", rule: "動作直接作用的對象用 を：寿司を食べる、本を読む。", ruleEn: "The thing an action is done to takes を.", example: "寿司を食べます。", exampleMeaning: "吃壽司。" , exampleKana: "すしおたべます。" }),
   P({ id: "register", chapter: "engine", label: "敬語", title: "依對象選禮貌體", titleEn: "Politeness by listener", rule: "對店員、老師用禮貌體（〜ます）；對朋友、家人用普通體。", ruleEn: "Polite (〜ます) to staff and teachers, plain to friends and family.", example: "（店員に）食べます／（友達に）食べる", exampleMeaning: "同一個意思，對象不同，形式不同。" }),
   // Chapter 2: particles
-  P({ id: "ni-dest", chapter: "particles", label: "に/へ", title: "に／へ 標示目的地", titleEn: "に / へ mark the destination", rule: "移動動詞（行く・来る・帰る）的目的地用 に 或 へ。", ruleEn: "Verbs of motion take their destination with に or へ.", example: "学校に行きます。", exampleMeaning: "去學校。" }),
-  P({ id: "de-place", chapter: "particles", label: "で", title: "で 標示動作的場所", titleEn: "で marks where an action happens", rule: "動作在哪裡進行用 で：図書館で読む。移動的目的地不能用 で。", ruleEn: "Where an action happens takes で. A destination never does.", example: "図書館で本を読みます。", exampleMeaning: "在圖書館看書。" }),
-  P({ id: "to-with", chapter: "particles", label: "と", title: "と 標示一起的人", titleEn: "と marks who you do it with", rule: "和誰一起做用 と：友達と行く。", ruleEn: "Who you do something with takes と.", example: "友達と公園に行きます。", exampleMeaning: "和朋友去公園。" }),
-  P({ id: "ni-time", chapter: "particles", label: "時に", title: "時刻、星期加 に", titleEn: "Clock times and days take に", rule: "具體的時間點加 に：七時に、日曜日に。", ruleEn: "A specific point in time takes に.", example: "七時に起きます。", exampleMeaning: "七點起床。" }),
-  P({ id: "time-bare", chapter: "particles", label: "∅", title: "相對時間不加 に", titleEn: "Relative time takes no に", rule: "昨日・今日・明日・毎朝 這類相對時間詞不加 に。", ruleEn: "Relative time words such as 昨日 or 明日 take no に.", example: "昨日、寿司を食べました。", exampleMeaning: "昨天吃了壽司。" }),
-  P({ id: "de-means", chapter: "particles", label: "で", title: "で 標示手段", titleEn: "で marks the means", rule: "用什麼方法、交通工具、語言用 で：電車で行く、日本語で話す。", ruleEn: "The means (vehicle, language, tool) takes で.", example: "電車で帰ります。", exampleMeaning: "搭電車回去。" }),
+  P({ id: "ni-dest", chapter: "particles", label: "に/へ", title: "に／へ 標示目的地", titleEn: "に / へ mark the destination", rule: "移動動詞（行く・来る・帰る）的目的地用 に 或 へ。", ruleEn: "Verbs of motion take their destination with に or へ.", example: "学校に行きます。", exampleMeaning: "去學校。" , exampleKana: "がっこうにいきます。" }),
+  P({ id: "de-place", chapter: "particles", label: "で", title: "で 標示動作的場所", titleEn: "で marks where an action happens", rule: "動作在哪裡進行用 で：図書館で読む。移動的目的地不能用 で。", ruleEn: "Where an action happens takes で. A destination never does.", example: "図書館で本を読みます。", exampleMeaning: "在圖書館看書。" , exampleKana: "としょかんでほんおよみます。" }),
+  P({ id: "to-with", chapter: "particles", label: "と", title: "と 標示一起的人", titleEn: "と marks who you do it with", rule: "和誰一起做用 と：友達と行く。", ruleEn: "Who you do something with takes と.", example: "友達と公園に行きます。", exampleMeaning: "和朋友去公園。" , exampleKana: "ともだちとこうえんにいきます。" }),
+  P({ id: "ni-time", chapter: "particles", label: "時に", title: "時刻、星期加 に", titleEn: "Clock times and days take に", rule: "具體的時間點加 に：七時に、日曜日に。", ruleEn: "A specific point in time takes に.", example: "七時に起きます。", exampleMeaning: "七點起床。" , exampleKana: "しちじにおきます。" }),
+  P({ id: "time-bare", chapter: "particles", label: "∅", title: "相對時間不加 に", titleEn: "Relative time takes no に", rule: "昨日・今日・明日・毎朝 這類相對時間詞不加 に。", ruleEn: "Relative time words such as 昨日 or 明日 take no に.", example: "昨日、寿司を食べました。", exampleMeaning: "昨天吃了壽司。" , exampleKana: "きのう、すしおたべました。" }),
+  P({ id: "de-means", chapter: "particles", label: "で", title: "で 標示手段", titleEn: "で marks the means", rule: "用什麼方法、交通工具、語言用 で：電車で行く、日本語で話す。", ruleEn: "The means (vehicle, language, tool) takes で.", example: "電車で帰ります。", exampleMeaning: "搭電車回去。" , exampleKana: "でんしゃでかえります。" }),
   // Chapter 3: Verb Forge
   P({ id: "v-class", chapter: "forge", label: "分類", title: "分辨動詞類別", titleEn: "Tell the verb class", rule: "一段動詞以 -iる／-eる 結尾（食べる、見る），但 帰る 這類是五段；する、来る 不規則。", ruleEn: "Ichidan verbs end in -iru/-eru (食べる), but some like 帰る are godan; する and 来る are irregular.", example: "食べる→食べない／帰る→帰らない", exampleMeaning: "看起來一樣，變化不同。" }),
   P({ id: "f-polite-nonpast-positive", chapter: "forge", label: "ます", title: "ます形", titleEn: "〜ます", rule: "五段：字尾換成 い 段＋ます（飲む→飲みます）；一段：去る＋ます。", ruleEn: "Godan: last kana to the i-row + ます; ichidan: drop る + ます.", example: "飲みます・食べます", exampleMeaning: "喝・吃（禮貌）" }),
@@ -214,6 +216,14 @@ export const MISSIONS: MissionDef[] = [
   { id: "t6", chapter: "talk", kind: "build", listener: "friend", say: "跟朋友說：「我每天早上在車站等朋友。」", sayEn: "Tell a friend: \"Every morning I wait for a friend at the station.\"", roles: { time: "maiasa", place: "eki", object: "tomodachi" }, verb: "matsu", form: plain(), distractors: ["ie"] },
   { id: "t7", chapter: "talk", kind: "choose", listener: "teacher", say: "跟老師說：「我昨天寫了信。」", sayEn: "Tell your teacher: \"I wrote a letter yesterday.\"", roles: { time: "kinou", object: "tegami" }, verb: "kaku", form: polite("past"), distractors: [] },
 ];
+
+/** Particles offered in the picker per chapter: only what has been taught so far, plus が as the contrast to は. */
+export const CHAPTER_PARTICLES: Record<ChapterDef["id"], string[]> = {
+  engine: ["は", "が", "を", ""],
+  particles: ["は", "が", "を", "に", "へ", "で", "と", ""],
+  forge: ["は", "が", "を", "に", "へ", "で", "と", ""],
+  talk: ["は", "が", "を", "に", "へ", "で", "と", "の", ""],
+};
 
 export const missionById = (id: string) => MISSIONS.find((m) => m.id === id);
 

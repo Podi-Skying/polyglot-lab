@@ -70,30 +70,35 @@ export interface ChapterState {
   chapter: ChapterDef;
   unlocked: boolean;
   cleared: boolean;
-  /** Tasks done / total (forge: forms learned / 8). */
+  /** Grammar cards with a clean answer / grammar cards in the chapter (the cards listed under it). */
   done: number;
   total: number;
+  /** Tasks passed / tasks (forge: none). */
+  tasksDone: number;
+  tasks: number;
   points: { id: string; mastery: CardMastery }[];
 }
 
 export function chapterStates(attempts: CardAttempt[]): ChapterState[] {
   const mastery = grammarMastery(attempts);
   const cleared = clearedMissions(attempts);
-  const forms = learnedForms(attempts);
+  const learned = learnedCards(attempts);
   let prevCleared = true;
   return CHAPTERS.map((chapter) => {
     const missions = MISSIONS.filter((m) => m.chapter === chapter.id);
     const isForge = chapter.id === "forge";
-    const done = isForge ? forms.size : missions.filter((m) => cleared.has(m.id)).length;
-    const total = isForge ? FORGE_FORMS.length : missions.length;
-    const isCleared = isForge ? forgeCleared(attempts) : done === total;
+    const tasksDone = missions.filter((m) => cleared.has(m.id)).length;
+    const isCleared = isForge ? forgeCleared(attempts) : tasksDone === missions.length;
+    const cards = GRAMMAR_POINTS.filter((p) => p.chapter === chapter.id);
     const state: ChapterState = {
       chapter,
       unlocked: prevCleared,
       cleared: isCleared,
-      done,
-      total,
-      points: GRAMMAR_POINTS.filter((p) => p.chapter === chapter.id).map((p) => ({ id: p.id, mastery: mastery.get(p.id)! })),
+      done: cards.filter((p) => learned.has(p.id)).length,
+      total: cards.length,
+      tasksDone,
+      tasks: missions.length,
+      points: cards.map((p) => ({ id: p.id, mastery: mastery.get(p.id)! })),
     };
     prevCleared = prevCleared && isCleared;
     return state;
