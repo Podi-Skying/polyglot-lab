@@ -36,7 +36,7 @@ export function Pronounce({ card, className = "" }: { card: Vocabulary; classNam
           <ExternalLink className="size-3.5" aria-hidden />
         </a>
       )}
-      {english && voice.state === "loading" && <span className="w-full text-xs text-muted">{fmt(G.voiceLoading, { n: voice.progress })}</span>}
+      {english && voice.state === "loading" && voice.progress < 100 && <span className="w-full text-xs text-muted">{fmt(G.voiceLoading, { n: voice.progress })}</span>}
       {silent && <span className="w-full text-xs text-[var(--warning)]">{G.noVoice}</span>}
     </div>
   );

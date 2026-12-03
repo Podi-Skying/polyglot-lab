@@ -219,19 +219,19 @@ export default function WorldPage() {
                     const action = pending > 0 ? { href: `/train/?theme=${sin.id}&retest=1`, label: G.sins.retest } : { href: `/train/?theme=${sin.id}`, label: G.train };
                     return (
                       <section key={sin.id} className="relative overflow-hidden rounded-2xl border bg-black/25 p-4" style={{ borderColor: `${sin.color}55` }}>
-                        {/* The sin's boss watches from the corner, dim until its gate opens. */}
+                        {/* The sin's island, the land these words come from. */}
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
-                          src={art(`boss-${sin.id}`)}
+                          src={art(`island-${sin.id}`)}
                           alt=""
                           aria-hidden
                           draggable={false}
                           decoding="async"
-                          className="pointer-events-none absolute -right-6 -bottom-6 size-40 select-none opacity-25 [mask-image:radial-gradient(circle,black_45%,transparent_72%)]"
+                          className="pointer-events-none absolute -top-3 -right-4 w-36 select-none opacity-90 drop-shadow-[0_10px_18px_rgba(0,0,0,0.5)] sm:w-40"
                         />
                         <div className="relative flex items-center gap-3">
                           <SinMedallion sin={sin} className="size-12 shrink-0" />
-                          <div className="min-w-0 flex-1">
+                          <div className="min-w-0 flex-1 pr-28 sm:pr-32">
                             <h3 className="font-display text-lg">
                               {N.sin(sin)} {!N.en && <span className="text-sm text-muted">{sin.nameEn}</span>}
                             </h3>

@@ -14,6 +14,7 @@ import { recordCardAttempt } from "@/lib/db/cards";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
 import { IDLE_AFTER_MS } from "@/lib/evidence/timer";
 import { StudyTimerBar } from "@/components/learning/StudyTimerBar";
+import { sinById } from "@/data/realms";
 import { RealmFrame, StageLabel, realmGhost, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { useGameData } from "@/components/game/useGameData";
 import { useSpeech } from "@/hooks/useSpeech";
@@ -36,6 +37,8 @@ function Training() {
   const G = t.learn.game;
   const params = useSearchParams();
   const themeId = params.get("theme");
+  // Training inside a sin's land happens in front of its painted scene.
+  const scene = themeId && sinById(themeId) ? `scene-${themeId}` : undefined;
   const cardParam = params.get("card");
   // ?retest=1: a round of imported cards waiting for their re-test.
   const retest = params.get("retest") === "1";
@@ -114,7 +117,7 @@ function Training() {
 
   if (round.questions.length === 0)
     return (
-      <RealmFrame>
+      <RealmFrame scene={scene}>
         <h1 className="text-2xl font-semibold">{G.trainingTitle}</h1>
         <p className="mt-3 text-sm text-muted">{G.nothingToTrain}</p>
         <Link href="/world/" className={`${realmPrimary} mt-5`}>
@@ -162,7 +165,7 @@ function Training() {
       return v && now > before ? [{ word: v.word, stage: now }] : [];
     });
     return (
-      <RealmFrame>
+      <RealmFrame scene={scene}>
         <div className="realm-rise mx-auto max-w-lg text-center">
           <h1 className="text-2xl font-semibold">{G.roundDone}</h1>
           <p className="mt-2 text-muted">{fmt(G.roundSummary, { c: score, n: round.questions.length })}</p>
@@ -208,7 +211,7 @@ function Training() {
               : G.typeWord;
 
   return (
-    <RealmFrame backdrop={false}>
+    <RealmFrame backdrop={false} scene={scene}>
       <div className="mx-auto max-w-lg">
         <div className="mb-4 flex items-center justify-between gap-3 text-sm text-muted">
           <span className="flex items-center gap-1">
@@ -245,7 +248,7 @@ function Training() {
               )}
             </p>
           ) : null}
-          {word.english && word.voice.state === "loading" && <p className="mt-2 text-xs text-muted">{fmt(G.voiceLoading, { n: word.voice.progress })}</p>}
+          {word.english && word.voice.state === "loading" && word.voice.progress < 100 && <p className="mt-2 text-xs text-muted">{fmt(G.voiceLoading, { n: word.voice.progress })}</p>}
           {word.silent && <p className="mt-2 text-xs text-[var(--warning)]">{G.noVoice}</p>}
           {q.meaning && (
             <p className="mt-3 text-2xl font-semibold">
@@ -319,7 +322,7 @@ function Training() {
               />
               {!feedback && (
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <button type="submit" disabled={!answer.trim()} className={`${realmPrimary} flex-1`}>
+                  <button type="submit" disabled={!answer.trim()} className={`${realmPrimary} min-w-28 flex-1 whitespace-nowrap`}>
                     <Check className="size-5" aria-hidden />
                     {G.check}
                   </button>

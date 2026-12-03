@@ -4,7 +4,7 @@ import type { MasteryLevel, Vocabulary } from "@/types";
 import { useI18n } from "@/i18n";
 import type { CardMastery } from "@/lib/cards/mastery";
 import { usePathname } from "next/navigation";
-import { CaveBackdrop, SakuraBackdrop, StageSigil } from "./Art";
+import { art, CaveBackdrop, SakuraBackdrop, StageSigil } from "./Art";
 
 export const realmPrimary =
   "inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-5 text-base font-semibold text-[var(--on-primary)] shadow-sm transition-transform duration-100 hover:brightness-110 active:scale-[0.97] disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-muted disabled:shadow-none disabled:hover:brightness-100 disabled:active:scale-100";
@@ -22,13 +22,18 @@ export function realmLanguage(pathname: string | null): "en" | "ja" {
  * The dark fantasy surface every game screen sits on. English screens hang under the gothic cave castle with
  * gold accents; Japanese screens under a moonlit sakura night with blossom-pink accents (globals.css, data-lang).
  */
-export function RealmFrame({ children, backdrop = true, className = "" }: { children: React.ReactNode; backdrop?: boolean; className?: string }) {
+export function RealmFrame({ children, backdrop = true, scene, className = "" }: { children: React.ReactNode; backdrop?: boolean; scene?: string; className?: string }) {
   const lang = realmLanguage(usePathname());
   return (
     <div data-lang={lang} className={`realm relative -mx-4 -my-6 min-h-[calc(100dvh-3.5rem)] overflow-hidden px-4 py-6 sm:mx-0 sm:my-0 sm:min-h-0 sm:rounded-3xl sm:p-8 ${className}`}>
-      {backdrop &&
+      {/* A region's painted battle scene (e.g. scene-pride), dimmed so questions stay readable. */}
+      {scene && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={art(scene)} alt="" aria-hidden decoding="async" className="pointer-events-none absolute inset-x-0 top-0 h-[28rem] w-full object-cover opacity-20 [mask-image:linear-gradient(to_bottom,black_30%,transparent)]" />
+      )}
+      {backdrop && !scene &&
         (lang === "ja" ? (
-          <SakuraBackdrop className="realm-rise pointer-events-none absolute inset-x-0 top-0 h-40 w-full opacity-80" />
+          <SakuraBackdrop className="pointer-events-none absolute inset-x-0 top-0 h-40 w-full opacity-80" />
         ) : (
           <CaveBackdrop eager className="pointer-events-none absolute inset-x-0 top-0 h-40 w-full opacity-70" />
         ))}
