@@ -213,3 +213,30 @@ describe("workshop progress", () => {
     expect([...exp.values()].every((x) => x > 0)).toBe(true);
   });
 });
+
+import { existsSync } from "node:fs";
+import { toRomaji, particleRomaji } from "@/lib/japanese/romaji";
+import { audioKey } from "@/lib/japanese/audio";
+import { JA_AUDIO_LINES } from "@/data/japaneseAudio";
+
+describe("readings and audio", () => {
+  it("writes Hepburn romaji", () => {
+    expect(toRomaji("わたし")).toBe("watashi");
+    expect(toRomaji("コーヒー")).toBe("koohii");
+    expect(toRomaji("がっこう")).toBe("gakkou");
+    expect(toRomaji("べんきょうして")).toBe("benkyoushite");
+    expect(toRomaji("しちじ")).toBe("shichiji");
+    expect(toRomaji("のんだ")).toBe("nonda");
+    expect(toRomaji("でんしゃ")).toBe("densha");
+    expect(particleRomaji("は")).toBe("wa");
+    expect(particleRomaji("を")).toBe("o");
+  });
+
+  it("every line the workshop reads aloud has a recorded clip", () => {
+    const lines = [...MISSIONS.map((mm) => renderSentence(canonical(mm))), ...VERBS.flatMap((vv) => FORGE_FORMS.map((f) => conjugate(vv, specFromKey(f)).surface))];
+    for (const line of lines) {
+      expect(JA_AUDIO_LINES.has(line), line).toBe(true);
+      expect(existsSync(`public/audio/ja/${audioKey(line)}.mp3`), line).toBe(true);
+    }
+  });
+});

@@ -49,6 +49,20 @@ build / fix / choose. Data in `src/data/japanese.ts`.
 | 3 動詞鍛造 | verb class, ます/ません/ました/ませんでした, then ない/た/なかった/て | class + 4 polite forms answered cleanly |
 | 4 情境對話 | tense, polarity, politeness together | its 7 tasks passed |
 
+## Reading aids and audio (2026-12-03, Kai's second round)
+
+- Kana (above) and romaji (below, Hepburn, particles as spoken: は wa, を o, へ e) switch on
+  separately in a round; the choice is remembered in the browser (`lib/japanese/romaji.ts`).
+- Word blocks can be dragged with mouse or touch: tray → sentence at any position, reorder
+  inside the sentence, drag out to remove. Tapping still works as before.
+- Read-aloud: the browser's ja-JP voice was silent on devices without a Japanese voice, so
+  every line the workshop says (17 model sentences, 13 verbs × dictionary + 8 forms = 134
+  clips, about 1 MB) is pre-recorded with **Kokoro-82M** (open-source, Apache 2.0, voice
+  `jf_alpha`), from the kana reading so kanji are never misread. Clips are static files in
+  `public/audio/ja/`; no API key, account or network service at run time. The browser voice
+  stays as a fallback. Regenerate with `scripts/ja-audio-list.ts` + `scripts/ja_audio.py`
+  when tasks or verbs change (a test fails if a line has no clip).
+
 ## Not built yet
 
 - 名詞擴充鏈 (の) and 自由造句 (free production) chapters.

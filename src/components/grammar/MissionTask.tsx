@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ArrowLeft, Check, Lightbulb, Trash2, Volume2, X } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
 import { nounById, verbById, type MissionDef } from "@/data/japanese";
@@ -21,7 +21,7 @@ import {
 } from "@/lib/japanese/sentence";
 import type { CardSkill, MistakeCategory } from "@/types";
 import { realmGhost, realmPrimary, realmSecondary } from "@/components/game/ui";
-import { Jp } from "./Jp";
+import { Jp, type Reading } from "./Jp";
 import { hintText, issueText } from "./text";
 
 export interface AnswerRecord {
@@ -43,7 +43,7 @@ const categoryOf = (r: CheckResult): MistakeCategory => {
 /** One sentence task: build it from tiles, fix a wrong one, or choose the one that fits. */
 export function MissionTask({
   mission,
-  furigana,
+  reading,
   canSpeak,
   speak,
   onAnswer,
@@ -51,7 +51,7 @@ export function MissionTask({
   last,
 }: {
   mission: MissionDef;
-  furigana: boolean;
+  reading: Reading;
   canSpeak: boolean;
   speak: (text: string) => void;
   onAnswer: (r: AnswerRecord) => Promise<void>;
@@ -145,6 +145,85 @@ export function MissionTask({
   };
   const retry = () => setResult(null);
 
+  /* ---- drag: tray → sentence, and reorder inside the sentence (mouse and touch) ---- */
+  const boxRef = useRef<HTMLDivElement>(null);
+  const chipRefs = useRef<(HTMLElement | null)[]>([]);
+  const dragStart = useRef<{ x: number; y: number } | null>(null);
+  const dragged = useRef(false);
+  const [drag, setDrag] = useState<{ source: "part" | "tray"; index: number; noun: string; x: number; y: number; active: boolean; over: number | null } | null>(null);
+
+  /** Where a drop at (x, y) would land, or null when outside the sentence. */
+  const dropIndex = (x: number, y: number, skip: number | null): number | null => {
+    const box = boxRef.current?.getBoundingClientRect();
+    if (!box || x < box.left - 24 || x > box.right + 24 || y < box.top - 24 || y > box.bottom + 24) return null;
+    for (let i = 0; i < parts.length; i++) {
+      if (i === skip) continue;
+      const r = chipRefs.current[i]?.getBoundingClientRect();
+      if (!r) continue;
+      if (y < r.top || (y <= r.bottom && x < r.left + r.width / 2)) return i;
+    }
+    return parts.length;
+  };
+  const onDragDown = (e: React.PointerEvent, source: "part" | "tray", noun: string, index: number) => {
+    if (locked || e.button !== 0) return;
+    // No text selection while dragging with a mouse.
+    if (e.pointerType === "mouse") e.preventDefault();
+    dragStart.current = { x: e.clientX, y: e.clientY };
+    dragged.current = false;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDrag({ source, index, noun, x: e.clientX, y: e.clientY, active: false, over: null });
+  };
+  const onDragMove = (e: React.PointerEvent) => {
+    if (!drag || !dragStart.current) return;
+    const moved = Math.hypot(e.clientX - dragStart.current.x, e.clientY - dragStart.current.y) > 6;
+    const active = drag.active || moved;
+    // Near the top or bottom edge, scroll so the sentence can be reached on a phone.
+    if (active && e.clientY < 64) window.scrollBy(0, -14);
+    else if (active && e.clientY > window.innerHeight - 64) window.scrollBy(0, 14);
+    setDrag({ ...drag, x: e.clientX, y: e.clientY, active, over: active ? dropIndex(e.clientX, e.clientY, drag.source === "part" ? drag.index : null) : null });
+  };
+  const onDragUp = () => {
+    if (!drag) return;
+    if (drag.active) {
+      dragged.current = true;
+      const to = drag.over;
+      if (drag.source === "part") {
+        if (to === null) remove(drag.index);
+        else
+          setParts((p) => {
+            const n = [...p];
+            const [item] = n.splice(drag.index, 1);
+            n.splice(to > drag.index ? to - 1 : to, 0, item);
+            return n;
+          });
+        if (to !== null) setSelected(to > drag.index ? to - 1 : to);
+      } else if (to !== null) {
+        setParts((p) => [...p.slice(0, to), { noun: drag.noun, particle: "" }, ...p.slice(to)]);
+        setSelected(to);
+      }
+    }
+    dragStart.current = null;
+    setDrag(null);
+  };
+  /** A tap still works as before; a drag swallows the click that follows it. */
+  const tapped = (fn: () => void) => () => {
+    if (dragged.current) {
+      dragged.current = false;
+      return;
+    }
+    fn();
+  };
+  const dragProps = (source: "part" | "tray", noun: string, index: number) => ({
+    onPointerDown: (e: React.PointerEvent) => onDragDown(e, source, noun, index),
+    onPointerMove: onDragMove,
+    onPointerUp: onDragUp,
+    onPointerCancel: () => {
+      dragStart.current = null;
+      setDrag(null);
+    },
+  });
+  const marker = <span className="h-12 w-1 shrink-0 self-center rounded-full bg-[var(--gold)] shadow-[0_0_10px_rgba(235,201,143,0.8)]" aria-hidden />;
+
   const say = en ? mission.sayEn : mission.say;
   const vs = assembly ? verbSurface(assembly) : null;
   const locked = !!result;
@@ -187,7 +266,7 @@ export function MissionTask({
                 className={`flex min-h-14 items-center gap-2 rounded-xl border bg-white/5 px-4 py-2 text-left text-lg transition-[transform,opacity,background-color,border-color] duration-100 active:scale-[0.98] ${state}`}
               >
                 <span className="flex-1" lang="ja">
-                  {furigana ? <SentenceRuby a={o.assembly} /> : renderSentence(o.assembly)}
+                  {reading.kana || reading.romaji ? <SentenceRuby a={o.assembly} reading={reading} /> : renderSentence(o.assembly)}
                 </span>
                 {picked !== null && o.correct && <Check className="size-5 shrink-0 text-[var(--success)]" aria-label="✓" />}
                 {picked === i && !o.correct && <X className="size-5 shrink-0 text-[var(--error)]" aria-label="✕" />}
@@ -199,32 +278,48 @@ export function MissionTask({
         <>
           {/* The sentence being built: noun + particle chips, the verb always last. */}
           <p className="mt-5 text-xs text-muted">{G.sentence}</p>
-          <div className={`mt-1 flex min-h-16 flex-wrap items-end gap-2 rounded-2xl border border-dashed border-white/15 bg-black/25 p-3 ${result && !result.pass ? "realm-hit" : ""}`}>
-            {parts.length === 0 && <span className="self-center text-sm text-muted">{G.emptySentence}</span>}
+          <div
+            ref={boxRef}
+            className={`mt-1 flex min-h-16 flex-wrap items-end gap-2 rounded-2xl border border-dashed bg-black/25 p-3 transition-colors ${drag?.active && drag.over !== null ? "border-[var(--gold)]/70" : "border-white/15"} ${result && !result.pass ? "realm-hit" : ""}`}
+          >
+            {parts.length === 0 && !(drag?.active && drag.over !== null) && <span className="self-center text-sm text-muted">{G.emptySentence}</span>}
             {parts.map((p, i) => {
               const n = nounById(p.noun)!;
+              const moving = drag?.active && drag.source === "part" && drag.index === i;
               return (
-                <button
-                  key={`${p.noun}-${i}`}
-                  type="button"
-                  disabled={locked}
-                  onClick={() => setSelected(selected === i ? null : i)}
-                  aria-pressed={selected === i}
-                  className={`flex min-h-12 items-end gap-0.5 rounded-xl border bg-gradient-to-b from-[#1a212b] to-[#121820] px-3 py-2 text-xl transition-transform active:scale-[0.97] ${
-                    selected === i ? "border-[var(--primary)] ring-2 ring-[var(--primary)]/60" : "border-white/15"
-                  }`}
-                >
-                  <Jp text={n.surface} kana={n.kana} furigana={furigana} />
-                  <span lang="ja" className={`min-w-5 text-center ${p.particle ? "text-[var(--gold)]" : "text-muted/60"}`}>
-                    {p.particle || "·"}
-                  </span>
-                </button>
+                <span key={`${p.noun}-${i}`} className="contents">
+                  {drag?.active && drag.over === i && marker}
+                  <button
+                    ref={(el) => {
+                      chipRefs.current[i] = el;
+                    }}
+                    type="button"
+                    disabled={locked}
+                    onClick={tapped(() => setSelected(selected === i ? null : i))}
+                    {...dragProps("part", p.noun, i)}
+                    aria-pressed={selected === i}
+                    className={`flex min-h-12 cursor-grab touch-none items-end gap-0.5 rounded-xl border bg-gradient-to-b from-[#1a212b] to-[#121820] px-3 py-2 text-xl select-none transition-[transform,opacity] active:scale-[0.97] active:cursor-grabbing ${
+                      selected === i ? "border-[var(--primary)] ring-2 ring-[var(--primary)]/60" : "border-white/15"
+                    } ${moving ? "opacity-30" : ""}`}
+                  >
+                    <Jp text={n.surface} kana={n.kana} reading={reading} />
+                    <Jp text={p.particle || "·"} reading={reading} particle className={`min-w-5 text-center ${p.particle ? "text-[var(--gold)]" : "text-muted/60"}`} />
+                  </button>
+                </span>
               );
             })}
+            {drag?.active && drag.over === parts.length && marker}
             <span className="flex min-h-12 items-end rounded-xl border border-[var(--lavender)]/40 bg-[var(--lavender)]/10 px-3 py-2 text-xl">
-              {vs ? <Jp text={vs.surface} kana={vs.kana} furigana={furigana} /> : <Jp text={verb.dict} kana={verb.kana} furigana={furigana} className="text-muted" />}
+              {vs ? <Jp text={vs.surface} kana={vs.kana} reading={reading} /> : <Jp text={verb.dict} kana={verb.kana} reading={reading} className="text-muted" />}
             </span>
           </div>
+          {!locked && parts.length > 0 && <p className="mt-1 text-xs text-muted">{G.dragHint}</p>}
+          {drag?.active && (
+            <span className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 rounded-xl border border-[var(--gold)] bg-[#1a212b] px-3 py-2 text-xl shadow-lg" style={{ left: drag.x, top: drag.y }} lang="ja" aria-hidden>
+              {nounById(drag.noun)?.surface}
+              {drag.source === "part" ? parts[drag.index]?.particle : ""}
+            </span>
+          )}
 
           {selected !== null && !locked && parts[selected] && (
             <div className="realm-rise mt-3 rounded-2xl bg-black/30 p-3">
@@ -270,8 +365,14 @@ export function MissionTask({
                   .map((id) => {
                     const n = nounById(id)!;
                     return (
-                      <button key={id} type="button" onClick={() => add(id)} className="flex min-h-12 flex-col items-start rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-left transition-transform hover:border-[var(--primary)]/60 active:scale-[0.97]">
-                        <Jp text={n.surface} kana={n.kana} furigana={furigana} className="text-lg" />
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={tapped(() => add(id))}
+                        {...dragProps("tray", id, -1)}
+                        className={`flex min-h-12 cursor-grab touch-none flex-col items-start rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-left select-none transition-[transform,opacity] hover:border-[var(--primary)]/60 active:scale-[0.97] ${drag?.active && drag.source === "tray" && drag.noun === id ? "opacity-30" : ""}`}
+                      >
+                        <Jp text={n.surface} kana={n.kana} reading={reading} className="text-lg" />
                         <span className="text-xs text-muted">{en ? n.meaningEn : n.meaning}</span>
                       </button>
                     );
@@ -328,7 +429,7 @@ export function MissionTask({
           <div className="mt-3 rounded-xl bg-black/25 p-3">
             <p className="text-xs text-muted">{G.modelAnswer}</p>
             <p className="mt-1 flex items-center gap-2 text-xl" lang="ja">
-              <SentenceRuby a={model} />
+              <SentenceRuby a={model} reading={{ kana: true, romaji: reading.romaji }} />
               {canSpeak && (
                 <button type="button" onClick={() => speak(modelText)} aria-label={G.speak} title={G.speak} className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-[var(--primary)] hover:bg-white/5">
                   <Volume2 className="size-5" aria-hidden />
@@ -354,22 +455,23 @@ export function MissionTask({
   );
 }
 
-/** A finished sentence with readings over every word. */
-function SentenceRuby({ a }: { a: Assembly }) {
+/** A finished sentence with the reading aids that are switched on. */
+function SentenceRuby({ a, reading }: { a: Assembly; reading: Reading }) {
   const vs = verbSurface(a);
   return (
-    <span lang="ja">
+    <span lang="ja" className="inline-flex flex-wrap items-end">
       {a.parts.map((p, i) => {
         const n = nounById(p.noun)!;
         return (
-          <span key={i}>
-            <Jp text={n.surface} kana={n.kana} furigana />
-            {p.particle}
-            {p.particle === "" && n.kind.startsWith("time") ? "、" : ""}
+          <span key={i} className="inline-flex items-end">
+            <Jp text={n.surface} kana={n.kana} reading={reading} />
+            {p.particle && <Jp text={p.particle} reading={reading} particle />}
+            {p.particle === "" && n.kind.startsWith("time") ? <Jp text="、" reading={{ kana: reading.kana, romaji: false }} /> : null}
           </span>
         );
       })}
-      <Jp text={vs.surface} kana={vs.kana} furigana />。
+      <Jp text={vs.surface} kana={vs.kana} reading={reading} />
+      <Jp text="。" reading={{ kana: reading.kana, romaji: false }} />
     </span>
   );
 }

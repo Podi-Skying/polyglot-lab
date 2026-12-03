@@ -46,6 +46,8 @@ export const grammarZh = {
   hintRoles: "需要的部分：{roles}",
   hintRegister: "對{who}用{register}。",
   furigana: "假名",
+  romaji: "羅馬拼音",
+  dragHint: "可以拖曳詞塊調整順序，拖出框外就拿掉。",
   speak: "朗讀",
   fixIntro: "這句有一個地方不對，改好再檢查。",
   chooseIntro: "哪一句符合任務？",

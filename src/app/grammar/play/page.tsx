@@ -9,9 +9,10 @@ import { RealmFrame, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { useGrammarData } from "@/components/grammar/useGrammarData";
 import { MissionTask, type AnswerRecord } from "@/components/grammar/MissionTask";
 import { ForgeTask } from "@/components/grammar/ForgeTask";
+import type { Reading } from "@/components/grammar/Jp";
 import { StudyTimerBar } from "@/components/learning/StudyTimerBar";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
-import { useSpeech } from "@/hooks/useSpeech";
+import { useJaVoice } from "@/components/grammar/useJaVoice";
 import { IDLE_AFTER_MS } from "@/lib/evidence/timer";
 import { CHAPTERS, grammarPoint, type ChapterDef } from "@/data/japanese";
 import { chapterRound, chapterStates, grammarMastery, reviewRound, type RoundItem } from "@/lib/japanese/progress";
@@ -33,8 +34,25 @@ function Play() {
   const review = params.get("review") === "1";
   const chapterParam = params.get("chapter") as ChapterDef["id"] | null;
   const { attempts, japanese, today } = useGrammarData();
-  const { canSpeak, speak } = useSpeech("ja-JP");
-  const [furigana, setFurigana] = useState(true);
+  const { canSpeak, speak } = useJaVoice();
+  const [reading, setReadingState] = useState<Reading>({ kana: true, romaji: false });
+  // Remembered per browser; the page works the same without it.
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("pl-ja-reading") ?? "null");
+      if (saved && typeof saved.kana === "boolean" && typeof saved.romaji === "boolean") setReadingState(saved);
+    } catch {
+      // storage blocked: keep the default
+    }
+  }, []);
+  const setReading = (next: Reading) => {
+    setReadingState(next);
+    try {
+      localStorage.setItem("pl-ja-reading", JSON.stringify(next));
+    } catch {
+      // storage blocked: the choice lasts for this visit
+    }
+  };
 
   // The round is fixed when it starts, so live updates don't reshuffle it mid-way.
   const [round, setRound] = useState<{ items: RoundItem[]; before: Map<string, number> } | null>(null);
@@ -141,9 +159,13 @@ function Play() {
             {chapterName}
           </span>
           <span className="flex items-center gap-3">
-            <label className="flex min-h-11 cursor-pointer items-center gap-2">
-              <input type="checkbox" checked={furigana} onChange={(e) => setFurigana(e.target.checked)} className="size-4 accent-[var(--primary)]" />
+            <label className="flex min-h-11 cursor-pointer items-center gap-1.5">
+              <input type="checkbox" checked={reading.kana} onChange={(e) => setReading({ ...reading, kana: e.target.checked })} className="size-4 accent-[var(--primary)]" />
               {G.furigana}
+            </label>
+            <label className="flex min-h-11 cursor-pointer items-center gap-1.5">
+              <input type="checkbox" checked={reading.romaji} onChange={(e) => setReading({ ...reading, romaji: e.target.checked })} className="size-4 accent-[var(--primary)]" />
+              {G.romaji}
             </label>
             <span className="tabular-nums">{fmt(G.roundOf, { i: index + 1, n: round.items.length })}</span>
           </span>
@@ -155,9 +177,9 @@ function Play() {
 
         <section key={`${roundKey}-${index}`} className="realm-rise mt-3 rounded-3xl border border-white/10 bg-black/30 p-5 sm:p-6">
           {item.type === "mission" ? (
-            <MissionTask mission={item.mission} furigana={furigana} canSpeak={canSpeak} speak={(s) => void speak(s)} onAnswer={onAnswer} onNext={onNext} last={last} />
+            <MissionTask mission={item.mission} reading={reading} canSpeak={canSpeak} speak={(s) => void speak(s)} onAnswer={onAnswer} onNext={onNext} last={last} />
           ) : (
-            <ForgeTask verbId={item.verb} form={item.form} furigana={furigana} canSpeak={canSpeak} speak={(s) => void speak(s)} onAnswer={onAnswer} onNext={onNext} last={last} />
+            <ForgeTask verbId={item.verb} form={item.form} reading={reading} canSpeak={canSpeak} speak={(s) => void speak(s)} onAnswer={onAnswer} onNext={onNext} last={last} />
           )}
         </section>
       </div>

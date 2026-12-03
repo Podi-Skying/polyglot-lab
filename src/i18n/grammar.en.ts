@@ -46,6 +46,8 @@ export const grammarEn: typeof grammarZh = {
   hintRoles: "Needed: {roles}",
   hintRegister: "Use the {register} form with your {who}.",
   furigana: "Kana",
+  romaji: "Romaji",
+  dragHint: "Drag blocks to reorder; drag one out to remove it.",
   speak: "Read aloud",
   fixIntro: "One part of this sentence is wrong. Fix it, then check.",
   chooseIntro: "Which sentence fits the task?",

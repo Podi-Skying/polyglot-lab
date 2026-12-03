@@ -9,7 +9,8 @@ import { seededShuffle } from "@/lib/japanese/sentence";
 import { forgeQuestionId } from "@/lib/japanese/progress";
 import { realmGhost, realmPrimary } from "@/components/game/ui";
 import type { AnswerRecord } from "./MissionTask";
-import { Jp } from "./Jp";
+import { Jp, type Reading } from "./Jp";
+import { toRomaji } from "@/lib/japanese/romaji";
 import { stepText } from "./text";
 
 type ClassPick = "godan" | "ichidan" | "irregular";
@@ -22,7 +23,7 @@ const classOf = (c: VerbClass): ClassPick => (c === "suru" || c === "kuru" ? "ir
 export function ForgeTask({
   verbId,
   form,
-  furigana,
+  reading,
   canSpeak,
   speak,
   onAnswer,
@@ -31,7 +32,7 @@ export function ForgeTask({
 }: {
   verbId: string;
   form: ForgeForm;
-  furigana: boolean;
+  reading: Reading;
   canSpeak: boolean;
   speak: (text: string) => void;
   onAnswer: (r: AnswerRecord) => Promise<void>;
@@ -95,7 +96,7 @@ export function ForgeTask({
         <span className="text-muted">{en ? verb.meaningEn : verb.meaning}</span>
       </div>
       <p className="mt-4 text-center text-4xl font-semibold">
-        <Jp text={verb.dict} kana={verb.kana} furigana={furigana} />
+        <Jp text={verb.dict} kana={verb.kana} reading={reading} />
       </p>
 
       {/* Layer 1: the class */}
@@ -165,7 +166,7 @@ export function ForgeTask({
           <p className={`flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium ${done ? "bg-[var(--success)]/15 text-[var(--success)]" : "bg-[var(--error)]/10 text-text"}`}>
             {done ? <Check className="size-4 shrink-0" aria-hidden /> : <X className="size-4 shrink-0 text-[var(--error)]" aria-hidden />}
             {fmt(done ? G.forgeRight : G.forgeWrong, { form: answer.surface })}
-            <span className="text-muted" lang="ja">（{answer.kana}）</span>
+            <span className="text-muted" lang="ja">（{answer.kana}{reading.romaji ? ` · ${toRomaji(answer.kana)}` : ""}）</span>
             {canSpeak && (
               <button type="button" onClick={() => speak(answer.surface)} aria-label={G.speak} title={G.speak} className="ml-auto inline-flex size-11 shrink-0 items-center justify-center rounded-full text-[var(--primary)] hover:bg-white/5">
                 <Volume2 className="size-5" aria-hidden />
