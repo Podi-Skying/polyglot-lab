@@ -15,6 +15,7 @@ import {
   type ReviewCard,
   type Vocabulary,
 } from "@/types";
+import { langIdOf, useActiveLang } from "@/lib/activeLang";
 import { useAppData } from "@/components/layout/AppProvider";
 import { Badge, Button, Card, LanguageDot, PageHeader, Select, Tabs, inputClass } from "@/components/ui";
 import { ChunkForm, MistakeForm, VocabularyForm } from "@/components/learning/forms";
@@ -39,7 +40,8 @@ export default function LibraryPage() {
     if (p === "chunks" || p === "vocabulary" || p === "mistakes") setTab(p);
   }, []);
   const [query, setQuery] = useState("");
-  const [lang, setLang] = useState("all");
+  // Only the chosen portal's language.
+  const lang = langIdOf(languages, useActiveLang()) ?? "all";
   const [category, setCategory] = useState("all");
   const [state, setState] = useState<"all" | ReviewState>("all");
   const [showResolved, setShowResolved] = useState(false);
@@ -146,12 +148,6 @@ export default function LibraryPage() {
       {tabTotal >= FILTER_FROM && (
         <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <input type="search" aria-label={L.common.search} placeholder={L.common.search} className={inputClass} value={query} onChange={(e) => setQuery(e.target.value)} />
-          <Select
-            ariaLabel={L.common.language}
-            value={lang}
-            onChange={setLang}
-            options={[{ value: "all", label: `${L.common.language}: ${L.common.all}` }, ...languages.map((l) => ({ value: l.id, label: l.name }))]}
-          />
           <Select
             ariaLabel={L.common.category}
             value={category}

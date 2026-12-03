@@ -26,6 +26,7 @@ import { GRAMMAR_POINTS, isGrammarCardId } from "@/data/japanese";
 import { useCefr } from "@/lib/cefr";
 import { placementEstimate, recordsFor } from "@/lib/game/proficiency";
 import { getDB } from "@/lib/db";
+import { useActiveLang } from "@/lib/activeLang";
 import { regenerateDailyPlan } from "@/lib/db/actions";
 import { parseDateKey } from "@/lib/dates";
 import { isRestDay } from "@/lib/scheduling/plan";
@@ -43,6 +44,9 @@ export default function DashboardPage() {
   const N = useNames();
   const { settings, languages, today } = useAppData();
   const cefr = useCefr();
+  // Today shows only the language of the portal chosen in the sidebar.
+  const lang = useActiveLang();
+  const en = lang === "en";
   // "⋯ → Log extra study" opens the plan with the log form (/?log=1).
   const [logOpen, setLogOpen] = useState(false);
   useEffect(() => {
@@ -100,7 +104,7 @@ export default function DashboardPage() {
   if (!data) return <Loading label={t.loading} rows={3} />;
 
   const activeLanguages = languages.filter((l) => l.isActive);
-  const activeIds = new Set(activeLanguages.map((l) => l.id));
+  const activeIds = new Set(activeLanguages.filter((l) => l.code === lang).map((l) => l.id));
   const rest = isRestDay(today, settings) && data.tasks.length === 0;
   const hints = buildTaskHints(languages, data.materials, data.units, data.cards, today, settings.newUnitsPerDay);
   const counts = countEvidence(data.reviewLogs, data.activities, today, data.cardAttempts);
@@ -139,7 +143,7 @@ export default function DashboardPage() {
   const sins = sinStates(data, dueIds);
   const retest = placementQuest(sins, placedToday(data.vocabulary, data.cardAttempts, today));
   // The Japanese workshop joins the main quest when Japanese is an active language.
-  const japanese = activeLanguages.find((l) => l.code === "ja");
+  const japanese = en ? undefined : activeLanguages.find((l) => l.code === "ja");
   const grammarNext = japanese ? workshopNext(data.cardAttempts.filter((a) => isGrammarCardId(a.cardId)), today) : null;
   let quest: Quest | null = null;
   if (due > 0)
@@ -147,7 +151,7 @@ export default function DashboardPage() {
   // Due reviews on the Leitner schedule come before anything else, grammar cards included (spec §2D).
   else if (grammarNext?.kind === "review")
     quest = { eyebrow, regionName: t.grammar.region, title: fmt(t.grammar.questReview, { n: grammarNext.due }), body: t.grammar.questReviewBody, href: "/grammar/play/?review=1", minutes: 5, exp: grammarNext.due * 3, secondary: planNext };
-  else if (retest)
+  else if (en && retest)
     quest = {
       eyebrow,
       regionName: `${N.sin(retest.sin)} · ${retest.sin.character}`,
@@ -158,7 +162,7 @@ export default function DashboardPage() {
       exp: Math.min(PLACEMENT_ROUND, retest.left) * 3,
       secondary: planNext,
     };
-  else if (rs.recommended === "training" && (rs.weak.length > 0 || rs.belowSkilled.length > 0))
+  else if (en && rs.recommended === "training" && (rs.weak.length > 0 || rs.belowSkilled.length > 0))
     quest = {
       eyebrow,
       regionName,
@@ -170,9 +174,9 @@ export default function DashboardPage() {
       exp: Math.min(TRAINING_ROUND, rs.weak.length || rs.belowSkilled.length) * 8,
       secondary: planNext,
     };
-  else if (rs.recommended === "discovery" && rs.undiscovered > 0)
+  else if (en && rs.recommended === "discovery" && rs.undiscovered > 0)
     quest = { eyebrow, regionName, title: fmt(Q.questDiscover, { theme: N.theme(theme), n: Math.min(DISCOVERY_BATCH, rs.undiscovered) }), body: Q.questDiscoverBody, href: "/world/", minutes: 3, exp: Math.min(DISCOVERY_BATCH, rs.undiscovered) * 5, secondary: planNext };
-  else if (rs.gate.open && !rs.cleared)
+  else if (en && rs.gate.open && !rs.cleared)
     quest = { eyebrow, regionName, title: fmt(Q.questGate, { boss: N.boss(boss) }), body: Q.questGateBody, href: `/boss/?id=${boss.id}`, minutes: 8, exp: 20, secondary: planNext };
   else if (grammarNext?.kind === "chapter")
     quest = { eyebrow, regionName: t.grammar.region, title: fmt(t.grammar.questChapter, { chapter: N.en ? grammarNext.chapter.nameEn : grammarNext.chapter.name }), body: N.en ? grammarNext.chapter.loreEn : grammarNext.chapter.lore, href: `/grammar/play/?chapter=${grammarNext.chapter.id}`, minutes: 5, exp: 15, secondary: planNext };
@@ -295,19 +299,20 @@ export default function DashboardPage() {
           <EmptyState icon={<Coffee className="size-6" aria-hidden />} title={t.dashboard.restDayTitle} body={t.dashboard.restDayBody} />
         </div>
       )}
-      {/* First screen: the two language worlds, each with its level by source and its review state. */}
-      <h2 className="font-display mt-5 mb-3 text-lg text-text/85">{H.chooseRealm}</h2>
-      <div className="grid grid-cols-2 gap-3 sm:gap-4">
-        {realms.map((r) => (
+      {/* The world of the portal chosen in the sidebar: its level by source and its review state. */}
+      <div className="mt-5">
+        {realms.filter((r) => r.lang === lang).map((r) => (
           <RealmCard key={r.lang} realm={r} />
         ))}
       </div>
       <div className="mt-5">
         <MainQuest quest={quest} due={totalDue} quickHref={quickHref(hasCards, hints)} />
       </div>
-      <div className="mt-5">
-        <WorldProgress rows={worldRows} collected={collected} next={nextGoal} />
-      </div>
+      {en && (
+        <div className="mt-5">
+          <WorldProgress rows={worldRows} collected={collected} next={nextGoal} />
+        </div>
+      )}
       {/* The full plan and the extra-study log stay one tap away, not the first thing a procrastinator sees. */}
       <div className="mt-5">
         <Disclosure key={logOpen ? "open" : "closed"} open={logOpen} title={`${fmt(Q.fullPlan, { n: goal })} · ${verified}/${planned.length}`}>

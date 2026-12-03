@@ -13,6 +13,8 @@ import { getDB } from "@/lib/db";
 import { addDays, parseDateKey, weekOf } from "@/lib/dates";
 import { computeWeeklyStats } from "@/lib/analytics/stats";
 import { masteryMap } from "@/lib/cards/mastery";
+import { grammarMastery } from "@/lib/japanese/progress";
+import { langIdOf, useActiveLang } from "@/lib/activeLang";
 
 const LEVELS = [1, 2, 3, 4, 5, 6, 7] as const;
 
@@ -22,7 +24,11 @@ const LEVELS = [1, 2, 3, 4, 5, 6, 7] as const;
  */
 export default function StatsPage() {
   const { t, locale } = useI18n();
-  const { settings, languages, today } = useAppData();
+  const { settings, languages: allLanguages, today } = useAppData();
+  // Only the language of the chosen portal: its time, its methods, its cards (words and grammar).
+  const lang = useActiveLang();
+  const langId = langIdOf(allLanguages, lang);
+  const languages = allLanguages.filter((l) => l.id === langId);
   const [anchor, setAnchor] = useState(today);
   const week = weekOf(anchor);
   const isCurrentWeek = week.includes(today);
@@ -37,9 +43,12 @@ export default function StatsPage() {
       db.reviewLogs.toArray(),
     ]);
     const levels = LEVELS.map(() => 0);
-    for (const m of masteryMap(vocabulary, attempts, logs).values()) levels[m.level - 1]++;
-    return { tasks, sessions, levels };
-  }, [week[0]]);
+    const words = vocabulary.filter((v) => v.languageId === langId);
+    for (const m of masteryMap(words, attempts, logs).values()) levels[m.level - 1]++;
+    if (lang === "ja") for (const m of grammarMastery(attempts).values()) if (m.attempts > 0) levels[m.level - 1]++;
+    const mine = <T extends { languageId: string }>(rows: T[]) => rows.filter((r) => r.languageId === langId);
+    return { tasks: mine(tasks), sessions: mine(sessions), levels };
+  }, [week[0], langId, lang]);
 
   const fmtDay = (k: string) => parseDateKey(k).toLocaleDateString(locale, { month: "short", day: "numeric" });
 
@@ -139,7 +148,7 @@ export default function StatsPage() {
           </ul>
         </Card>
 
-        <Card className="lg:col-span-2" aria-labelledby="by-lang">
+        {languages.length > 1 && <Card className="lg:col-span-2" aria-labelledby="by-lang">
           <h2 id="by-lang" className="mb-4 text-lg font-semibold">
             {t.stats.byLanguage}
           </h2>
@@ -163,7 +172,7 @@ export default function StatsPage() {
               );
             })}
           </ul>
-        </Card>
+        </Card>}
       </div>
     </>
   );

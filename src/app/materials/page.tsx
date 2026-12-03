@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { BookOpen, Plus, Star } from "lucide-react";
 import { MATERIAL_STATUSES, MATERIAL_TYPES, type Material } from "@/types";
+import { langIdOf, useActiveLang } from "@/lib/activeLang";
 import { useAppData } from "@/components/layout/AppProvider";
 import { Badge, Button, Card, LanguageDot, PageHeader, ProgressBar, Select, inputClass } from "@/components/ui";
 import { MaterialForm } from "@/components/materials/MaterialForm";
@@ -24,7 +25,8 @@ export default function MaterialsPage() {
   const router = useRouter();
   const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState("");
-  const [lang, setLang] = useState("all");
+  // Only the chosen portal's language.
+  const lang = langIdOf(languages, useActiveLang()) ?? "all";
   const [type, setType] = useState("all");
   const [status, setStatus] = useState("active");
   const [favOnly, setFavOnly] = useState(false);
@@ -46,7 +48,7 @@ export default function MaterialsPage() {
     .filter((m) => !q || [m.title, m.author, m.description].some((f) => f?.toLowerCase().includes(q)))
     .sort((a, b) => Number(b.isFavourite) - Number(a.isFavourite) || b.updatedAt.localeCompare(a.updatedAt));
 
-  const counts = MATERIAL_STATUSES.map((s) => ({ s, n: data.materials.filter((m) => m.status === s).length }));
+  const counts = MATERIAL_STATUSES.map((s) => ({ s, n: data.materials.filter((m) => (lang === "all" || m.languageId === lang) && m.status === s).length }));
 
   async function createCourse(key: string) {
     const frame = COURSE_FRAMES.find((f) => f.key === key)!;
@@ -128,12 +130,6 @@ export default function MaterialsPage() {
 
       <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <input type="search" aria-label={L.common.search} placeholder={L.common.search} className={inputClass} value={query} onChange={(e) => setQuery(e.target.value)} />
-        <Select
-          ariaLabel={L.common.language}
-          value={lang}
-          onChange={setLang}
-          options={[{ value: "all", label: `${L.common.language}: ${L.common.all}` }, ...languages.map((l) => ({ value: l.id, label: l.name }))]}
-        />
         <Select
           ariaLabel={L.materials.filterType}
           value={type}

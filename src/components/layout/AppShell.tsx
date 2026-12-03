@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { BarChart3, BookOpen, Map as MapIcon, Settings, Sparkles, SquareLibrary } from "lucide-react";
 import { useI18n } from "@/i18n";
 import { BASE_PATH } from "@/lib/basePath";
@@ -12,6 +12,9 @@ import { AmbientMotes } from "@/components/fx/AmbientMotes";
 import { PortalTransition } from "@/components/fx/PortalTransition";
 import { LevelUpWatcher } from "@/components/fx/LevelUpWatcher";
 import { applyFxAttribute } from "@/lib/fx";
+import { openPortal } from "@/components/fx/PortalTransition";
+import { art } from "@/components/game/Art";
+import { langOfPath, setActiveLang, useActiveLang, WORLD_HOME, type ActiveLang } from "@/lib/activeLang";
 
 // One list of places for the sidebar and the bottom bar, named as on the design board.
 const SIDE = [
@@ -36,10 +39,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // Training and battles are focus screens: no tab bar to tap by mistake, the screen has its own way out.
   const focus = ["/train", "/battle", "/grammar/play"].some((p) => pathname.startsWith(p));
   // Walking through a language portal changes the whole page's backdrop to that world.
-  const world = worldFor(pathname);
   // Drifting dust only where you look around (home, world map, workshop hub), never behind a question.
   const ambient = !focus && (wide || pathname.startsWith("/world") || pathname === "/grammar/" || pathname === "/grammar");
   useEffect(() => applyFxAttribute(), []);
+  // The portal picked in the sidebar decides which language every shared page shows.
+  const lang = useActiveLang();
+  const router = useRouter();
+  // Opening a page that belongs to one language (a link, a bookmark) walks you into that portal.
+  useEffect(() => {
+    const own = langOfPath(pathname);
+    if (own) setActiveLang(own);
+  }, [pathname]);
+  const choose = (next: ActiveLang) => {
+    if (next === lang) return;
+    openPortal(next);
+    setActiveLang(next);
+    // Inside the other language's world, step out to the new world's own map.
+    const own = langOfPath(pathname);
+    if (own && own !== next) router.push(WORLD_HOME[next]);
+  };
+  const world = worldFor(pathname) ?? lang;
+  const nav = SIDE.map((x) => (x.key === "worldMap" ? { ...x, href: WORLD_HOME[lang] } : x));
 
   return (
     <div className="relative isolate min-h-dvh md:flex" data-world={world ?? undefined}>
@@ -68,8 +88,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </span>
         </Link>
         <Divider className="mb-4 hidden px-6 lg:block" />
+        <PortalSwitch lang={lang} onChoose={choose} label={t.nav.portals} names={{ en: t.nav.portalEn, ja: t.nav.portalJa }} subs={{ en: t.nav.portalEnSub, ja: t.nav.portalJaSub }} />
         <nav aria-label="Main" className="flex flex-1 flex-col gap-1.5 px-2 py-2 lg:px-4">
-          {[...SIDE, { ...GEAR, icon: Settings }].map(({ href, key, icon: Icon, match }) => {
+          {[...nav, { ...GEAR, icon: Settings }].map(({ href, key, icon: Icon, match }) => {
             const active = isActive(pathname, match);
             return (
               <Link
@@ -101,6 +122,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <img src={`${BASE_PATH}/art/avatar-cat.webp`} alt="" width={32} height={32} className="size-8 rounded-full ring-1 ring-[var(--gold)]/50" />
           {t.appName}
         </Link>
+        <div className="flex items-center gap-1">
+        <PortalSwitch compact lang={lang} onChoose={choose} label={t.nav.portals} names={{ en: t.nav.portalEn, ja: t.nav.portalJa }} subs={{ en: t.nav.portalEnSub, ja: t.nav.portalJaSub }} />
         <Link
           href={GEAR.href}
           aria-label={t.nav.settings}
@@ -109,6 +132,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           <Settings className="size-5" aria-hidden />
         </Link>
+        </div>
       </header>
 
       <main id="main" tabIndex={-1} className={`min-w-0 outline-none flex-1 md:pb-0 ${focus ? "pb-[env(safe-area-inset-bottom)]" : "pb-24"}`}>
@@ -121,7 +145,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-[var(--gold)]/20 bg-[#0b111c]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
       >
-        {SIDE.map(({ href, key, icon: Icon, match }) => {
+        {nav.map(({ href, key, icon: Icon, match }) => {
           const active = isActive(pathname, match);
           return (
             <Link
@@ -141,6 +165,67 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
       <PortalTransition />
       <LevelUpWatcher />
+    </div>
+  );
+}
+
+const GLOW: Record<ActiveLang, string> = { en: "rgba(150,210,200,0.55)", ja: "rgba(242,179,198,0.6)" };
+
+/**
+ * The two language portals at the top of the sidebar (a pair of small gates in the phone's top bar).
+ * One is always chosen, English unless the player walked into Japanese; picking the other plays the
+ * portal transition and switches every shared page to that language.
+ */
+function PortalSwitch({
+  lang,
+  onChoose,
+  label,
+  names,
+  subs,
+  compact,
+}: {
+  lang: ActiveLang;
+  onChoose: (l: ActiveLang) => void;
+  label: string;
+  names: Record<ActiveLang, string>;
+  subs: Record<ActiveLang, string>;
+  compact?: boolean;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className={compact ? "flex gap-1" : "flex flex-col gap-1.5 px-2 pb-3 lg:grid lg:grid-cols-2 lg:gap-2 lg:px-4"}>
+      {(["en", "ja"] as const).map((key) => {
+        const here = lang === key;
+        return (
+          <button
+            key={key}
+            type="button"
+            role="radio"
+            aria-checked={here}
+            aria-label={compact ? names[key] : undefined}
+            title={names[key]}
+            onClick={() => onChoose(key)}
+            className={`group relative flex items-center justify-center rounded-xl border transition-[border-color,background-color,opacity,transform] duration-150 active:scale-[0.97] ${
+              compact ? "size-11" : "flex-col gap-1 px-1 py-2 lg:py-2.5"
+            } ${here ? "border-[var(--gold)]/70 bg-[#2a2416]/60" : "border-transparent opacity-60 hover:border-white/15 hover:opacity-100"}`}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={art(`portal-${key}`)}
+              alt=""
+              aria-hidden
+              draggable={false}
+              className={`${compact ? "h-9 w-7" : "h-12 w-10 lg:h-16 lg:w-12"} object-contain transition-transform duration-200 group-hover:scale-105`}
+              style={{ filter: here ? `drop-shadow(0 0 10px ${GLOW[key]})` : "saturate(0.6)" }}
+            />
+            {!compact && (
+              <span className="hidden text-center leading-tight lg:block">
+                <span className={`block text-xs font-semibold ${here ? "text-[#f7e6c4]" : "text-muted"}`}>{names[key]}</span>
+                <span className="block text-[0.65rem] text-muted">{subs[key]}</span>
+              </span>
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 }

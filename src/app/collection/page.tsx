@@ -16,6 +16,8 @@ import { useGameData } from "@/components/game/useGameData";
 import { Pronounce } from "@/components/game/Pronounce";
 import { SayButton } from "@/components/game/SayButton";
 import { ImportSheet } from "@/components/game/ImportSheet";
+import { langIdOf, useActiveLang, WORLD_HOME } from "@/lib/activeLang";
+import { useAppData } from "@/components/layout/AppProvider";
 import { useModal } from "@/hooks/useModal";
 import { CEFR_LEVELS, useCefr, type CefrLevel } from "@/lib/cefr";
 
@@ -24,6 +26,10 @@ export default function CollectionPage() {
   const N = useNames();
   const G = t.learn.game;
   const { data, dueIds, english } = useGameData();
+  // The card book of the chosen portal only: English words in English, Japanese words in Japanese.
+  const lang = useActiveLang();
+  const { languages } = useAppData();
+  const langId = langIdOf(languages, lang);
   const [importing, setImporting] = useState(false);
   // /collection/?import=1 opens the importer (linked from the world map).
   useEffect(() => {
@@ -41,8 +47,9 @@ export default function CollectionPage() {
   useEffect(() => setPage(0), [theme, stage, band, sort]);
 
   if (!data) return <RealmFrame><Loading label={t.loading} /></RealmFrame>;
+  const vocabulary = data.vocabulary.filter((v) => v.languageId === langId);
 
-  const themed = theme === "all" ? data.vocabulary : theme === "other" ? data.vocabulary.filter((v) => !v.themeIds?.length) : data.vocabulary.filter((v) => v.themeIds?.includes(theme));
+  const themed = theme === "all" ? vocabulary : theme === "other" ? vocabulary.filter((v) => !v.themeIds?.length) : vocabulary.filter((v) => v.themeIds?.includes(theme));
   const learned = (id: string) => (data.mastery.get(id)?.attempts ?? 0) > 0;
   const lv = (id: string) => data.mastery.get(id)?.level ?? 1;
   const byWord = (a: Vocabulary, b: Vocabulary) => a.word.localeCompare(b.word);
@@ -63,8 +70,8 @@ export default function CollectionPage() {
   const shownLearned = shown.filter((c) => learned(c.id));
   const shownNew = shown.filter((c) => !learned(c.id));
   const counts = Object.fromEntries(MASTERY_LEVELS.map((s) => [s, themed.filter((v) => (data.mastery.get(v.id)?.level ?? 1) === s).length]));
-  const opened = open ? data.vocabulary.find((v) => v.id === open) : undefined;
-  const hasOther = data.vocabulary.some((v) => !v.themeIds?.length);
+  const opened = open ? vocabulary.find((v) => v.id === open) : undefined;
+  const hasOther = vocabulary.some((v) => !v.themeIds?.length);
   const importer = importing && english ? <ImportSheet languageId={english.id} onClose={() => setImporting(false)} /> : null;
 
   return (
@@ -72,14 +79,14 @@ export default function CollectionPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">{G.collectionTitle}</h1>
-          <p className="mt-1 text-sm text-muted">{fmt(G.cards, { n: data.vocabulary.length })}</p>
+          <p className="mt-1 text-sm text-muted">{fmt(G.cards, { n: vocabulary.length })}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setImporting(true)} className={realmSecondary}>
+          {lang === "en" && <button type="button" onClick={() => setImporting(true)} className={realmSecondary}>
             <FileUp className="size-4" aria-hidden />
             {G.import.open}
-          </button>
-          {data.vocabulary.length > 0 && (
+          </button>}
+          {vocabulary.length > 0 && (
             <Link href={`/train/${theme !== "all" && theme !== "other" ? `?theme=${theme}` : ""}`} className={realmPrimary}>
               {G.train}
             </Link>
@@ -87,11 +94,11 @@ export default function CollectionPage() {
         </div>
       </div>
 
-      {data.vocabulary.length === 0 ? (
+      {vocabulary.length === 0 ? (
         <div className="mt-8 rounded-2xl border border-white/10 bg-black/25 p-6 text-center">
           <p className="text-sm text-muted">{G.emptyCollection}</p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <Link href="/world/" className={realmPrimary}>
+            <Link href={WORLD_HOME[lang]} className={realmPrimary}>
               {G.goWorld}
             </Link>
           </div>
@@ -100,7 +107,7 @@ export default function CollectionPage() {
         <>
           {(THEMES.length > 0 || hasOther) && (
             <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label={G.region}>
-              {[{ id: "all", name: G.filterAll }, ...THEMES.map((x) => ({ id: x.id, name: N.theme(x) })), ...SINS.filter((x) => data.vocabulary.some((v) => v.themeIds?.includes(x.id))).map((x) => ({ id: x.id, name: N.sin(x) })), ...(hasOther ? [{ id: "other", name: G.filterOther }] : [])].map((x) => (
+              {[{ id: "all", name: G.filterAll }, ...THEMES.map((x) => ({ id: x.id, name: N.theme(x) })), ...SINS.filter((x) => vocabulary.some((v) => v.themeIds?.includes(x.id))).map((x) => ({ id: x.id, name: N.sin(x) })), ...(hasOther ? [{ id: "other", name: G.filterOther }] : [])].map((x) => (
                 <Chip key={x.id} active={theme === x.id} onClick={() => setTheme(x.id)}>
                   {x.name}
                 </Chip>

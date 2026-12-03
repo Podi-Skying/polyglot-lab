@@ -5,7 +5,7 @@ export const zhHant = {
   appName: "Polyglot Lab",
   tagline: "Learn More. Speak Naturally. Think Globally.",
   loading: "載入中…",
-  nav: { explore: "今日探索", worldMap: "世界地圖", cardBook: "單字卡冊", growth: "成長紀錄", tagline: "Language Adventure", adventure: "冒險", world: "世界", collection: "收藏冊", today: "今天", learn: "學習", progress: "進度", materials: "教材", review: "複習", library: "句庫", languages: "我的語言", stats: "統計", settings: "設定", skip: "跳到主要內容" },
+  nav: { portals: "選擇語言傳送門", portalEn: "英文傳送門", portalJa: "日文傳送門", portalEnSub: "英文世界", portalJaSub: "言葉の工房", explore: "今日探索", worldMap: "世界地圖", cardBook: "單字卡冊", growth: "成長紀錄", tagline: "Language Adventure", adventure: "冒險", world: "世界", collection: "收藏冊", today: "今天", learn: "學習", progress: "進度", materials: "教材", review: "複習", library: "句庫", languages: "我的語言", stats: "統計", settings: "設定", skip: "跳到主要內容" },
   grammar: grammarZh,
   learn: learnZh,
   methods: {

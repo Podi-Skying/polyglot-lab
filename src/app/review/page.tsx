@@ -6,8 +6,9 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Play, Zap } from "lucide-react";
+import { langIdOf, useActiveLang } from "@/lib/activeLang";
 import { useAppData } from "@/components/layout/AppProvider";
-import { Button, Card, Disclosure, LanguageDot, PageHeader, Select } from "@/components/ui";
+import { Button, Card, Disclosure, LanguageDot, PageHeader } from "@/components/ui";
 import { ReviewSession } from "@/components/review/ReviewSession";
 import { fmt, useI18n } from "@/i18n";
 import { getDB } from "@/lib/db";
@@ -29,7 +30,9 @@ function Review() {
   const L = t.learn;
   const { languages, settings, today } = useAppData();
   const params = useSearchParams();
-  const [lang, setLang] = useState(params.get("lang") ?? "all");
+  // The chosen portal's language; a ?lang= link still picks one explicitly.
+  const active = langIdOf(languages, useActiveLang());
+  const lang = params.get("lang") ?? active ?? "all";
   const [session, setSession] = useState<{ items: ReviewItem[]; deadlineMs?: number; short?: boolean } | null>(null);
   const autoStart = params.get("start");
   const autoStarted = useRef(false);
@@ -89,15 +92,6 @@ function Review() {
     <>
       <PageHeader
         title={L.review.title}
-        actions={
-          <Select
-            ariaLabel={L.review.filterLanguage}
-            value={lang}
-            onChange={setLang}
-            className="w-44"
-            options={[{ value: "all", label: L.review.allLanguages }, ...languages.map((l) => ({ value: l.id, label: l.name }))]}
-          />
-        }
       />
 
       {data.length === 0 ? (
