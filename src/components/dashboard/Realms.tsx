@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { openPortal } from "@/components/fx/PortalTransition";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { useHallText } from "@/components/english/text";
 import { LEVEL_UP_EVENT } from "@/components/fx/LevelUpWatcher";
 import { ChevronRight, Clock, Feather, Flame, Layers, Settings, Swords, Target, Zap } from "lucide-react";
@@ -115,8 +115,16 @@ function WorkshopLink({ href, children }: { href?: string; children: ReactNode }
 }
 
 /** One language world: its level (by source), its review state and the way in. */
-export function RealmCard({ realm }: { realm: RealmInfo }) {
+export function RealmCard({ realm, start }: { realm: RealmInfo; start?: { href: string; title: string } }) {
   const { t, locale } = useI18n();
+  const portalRef = useRef<HTMLImageElement>(null);
+  // Touching the portal draws you in and drops you straight into the next thing to learn, not onto a map.
+  const href = start?.href ?? realm.href;
+  const enter = (e: ReactMouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    openPortal({ lang: realm.lang, from: portalRef.current, href });
+  };
   const H = t.learn.home;
   const HG = useHallText();
   const en = realm.lang === "en";
@@ -128,8 +136,10 @@ export function RealmCard({ realm }: { realm: RealmInfo }) {
     <OrnateFrame tone="soft" className="flex h-full flex-col overflow-hidden p-0">
       <article aria-labelledby={titleId} className="flex h-full flex-col">
         <div className="relative flex flex-col items-center gap-2 border-b border-white/10 p-3 text-center sm:flex-row sm:gap-4 sm:p-5 sm:text-left" data-world={realm.lang}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={art(en ? "portal-en" : "portal-ja")} alt="" className="h-16 w-14 shrink-0 object-contain drop-shadow-[0_0_16px_rgba(235,201,143,0.35)] sm:h-24 sm:w-20" />
+          <Link href={href} onClick={enter} tabIndex={-1} aria-hidden className="realm-portal shrink-0 rounded-full">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img ref={portalRef} src={art(en ? "portal-en" : "portal-ja")} alt="" className="h-16 w-14 object-contain drop-shadow-[0_0_16px_rgba(235,201,143,0.35)] sm:h-24 sm:w-20" />
+          </Link>
           <div className="min-w-0">
             <h2 id={titleId} className="font-display text-base leading-tight text-text sm:text-2xl" lang="en">
               {en ? H.enRealm : H.jaRealm}
@@ -236,12 +246,13 @@ export function RealmCard({ realm }: { realm: RealmInfo }) {
             {leitner.pending > 0 && <p className="mt-1.5 text-xs text-[var(--warning)] tabular-nums">{fmt(H.pending, { n: leitner.pending })}</p>}
           </section>
 
+          {start && <p className="-mb-2 mt-auto truncate text-center text-xs text-muted">{fmt(H.enterHint, { quest: start.title })}</p>}
           <Link
-            href={realm.href}
-            onClick={() => openPortal(en ? "en" : "ja")}
+            href={href}
+            onClick={enter}
             className="btn-parchment mt-auto inline-flex h-11 w-full items-center justify-center gap-1 rounded-full px-3 text-sm sm:h-12 sm:px-6 sm:text-base transition-transform duration-100 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gold)]"
           >
-            {en ? H.enterEn : H.enterJa}
+            {H.enterStart}
             <ChevronRight className="size-5" aria-hidden />
           </Link>
         </div>

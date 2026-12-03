@@ -381,6 +381,8 @@ export const learnEn: typeof learnZh = {
     jaRealmSub: "言葉の工房",
     enterEn: "Enter English Realm",
     enterJa: "Enter Japanese Realm",
+    enterStart: "Step through the portal and start",
+    enterHint: "Next: {quest}",
     levelTitle: "Language level",
     self: "Self-assessed",
     official: "Exam result",

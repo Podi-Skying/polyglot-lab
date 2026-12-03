@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { BarChart3, BookOpen, Map as MapIcon, Settings, Sparkles, SquareLibrary } from "lucide-react";
 import { useI18n } from "@/i18n";
 import { BASE_PATH } from "@/lib/basePath";
 import { Divider, PlantSilhouette } from "@/components/game/Ornament";
 import { WorldBackdrop, worldFor } from "./WorldBackdrop";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { AmbientMotes } from "@/components/fx/AmbientMotes";
 import { PortalTransition } from "@/components/fx/PortalTransition";
 import { LevelUpWatcher } from "@/components/fx/LevelUpWatcher";
@@ -44,19 +44,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => applyFxAttribute(), []);
   // The portal picked in the sidebar decides which language every shared page shows.
   const lang = useActiveLang();
-  const router = useRouter();
   // Opening a page that belongs to one language (a link, a bookmark) walks you into that portal.
   useEffect(() => {
     const own = langOfPath(pathname);
     if (own) setActiveLang(own);
   }, [pathname]);
-  const choose = (next: ActiveLang) => {
-    if (next === lang) return;
-    openPortal(next);
-    setActiveLang(next);
-    // Inside the other language's world, step out to the new world's own map.
+  // The portal you touched lights at once; the page itself switches only once the portal has drawn it in.
+  const [going, setGoing] = useState<ActiveLang | null>(null);
+  const choose = (next: ActiveLang, from?: Element) => {
+    if (next === (going ?? lang)) return;
+    setGoing(next);
     const own = langOfPath(pathname);
-    if (own && own !== next) router.push(WORLD_HOME[next]);
+    openPortal({
+      lang: next,
+      from,
+      // Inside the other language's world, step out to the new world's own map.
+      href: own && own !== next ? WORLD_HOME[next] : undefined,
+      onCovered: () => {
+        setActiveLang(next);
+        setGoing(null);
+      },
+    });
   };
   const world = worldFor(pathname) ?? lang;
   const nav = SIDE.map((x) => (x.key === "worldMap" ? { ...x, href: WORLD_HOME[lang] } : x));
@@ -88,7 +96,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </span>
         </Link>
         <Divider className="mb-4 hidden px-6 lg:block" />
-        <PortalSwitch lang={lang} onChoose={choose} label={t.nav.portals} names={{ en: t.nav.portalEn, ja: t.nav.portalJa }} subs={{ en: t.nav.portalEnSub, ja: t.nav.portalJaSub }} />
+        <PortalSwitch lang={going ?? lang} onChoose={choose} label={t.nav.portals} names={{ en: t.nav.portalEn, ja: t.nav.portalJa }} subs={{ en: t.nav.portalEnSub, ja: t.nav.portalJaSub }} />
         <nav aria-label="Main" className="flex flex-1 flex-col gap-1.5 px-2 py-2 lg:px-4">
           {[...nav, { ...GEAR, icon: Settings }].map(({ href, key, icon: Icon, match }) => {
             const active = isActive(pathname, match);
@@ -123,7 +131,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {t.appName}
         </Link>
         <div className="flex items-center gap-1">
-        <PortalSwitch compact lang={lang} onChoose={choose} label={t.nav.portals} names={{ en: t.nav.portalEn, ja: t.nav.portalJa }} subs={{ en: t.nav.portalEnSub, ja: t.nav.portalJaSub }} />
+        <PortalSwitch compact lang={going ?? lang} onChoose={choose} label={t.nav.portals} names={{ en: t.nav.portalEn, ja: t.nav.portalJa }} subs={{ en: t.nav.portalEnSub, ja: t.nav.portalJaSub }} />
         <Link
           href={GEAR.href}
           aria-label={t.nav.settings}
@@ -185,7 +193,7 @@ function PortalSwitch({
   compact,
 }: {
   lang: ActiveLang;
-  onChoose: (l: ActiveLang) => void;
+  onChoose: (l: ActiveLang, from?: Element) => void;
   label: string;
   names: Record<ActiveLang, string>;
   subs: Record<ActiveLang, string>;
@@ -203,7 +211,7 @@ function PortalSwitch({
             aria-checked={here}
             aria-label={compact ? names[key] : undefined}
             title={names[key]}
-            onClick={() => onChoose(key)}
+            onClick={(e) => onChoose(key, e.currentTarget.querySelector("img") ?? e.currentTarget)}
             className={`group relative flex items-center justify-center rounded-xl border transition-[border-color,background-color,opacity,transform] duration-150 active:scale-[0.97] ${
               compact ? "size-11" : "flex-col gap-1 px-1 py-2 lg:py-2.5"
             } ${here ? "border-[var(--gold)]/70 bg-[#2a2416]/60" : "border-transparent opacity-60 hover:border-white/15 hover:opacity-100"}`}

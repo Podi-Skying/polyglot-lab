@@ -316,7 +316,7 @@ export default function DashboardPage() {
       {/* The world of the portal chosen in the sidebar: its level by source and its review state. */}
       <div className="mt-5">
         {realms.filter((r) => r.lang === lang).map((r) => (
-          <RealmCard key={r.lang} realm={r} />
+          <RealmCard key={r.lang} realm={r} start={quest ? { href: quest.href, title: quest.title } : undefined} />
         ))}
       </div>
       <div className="mt-5">

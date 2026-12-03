@@ -474,111 +474,93 @@ html[data-fx="reduced"] .fx-evolve-rune { animation: none !important; }
 .fx-glyph.fx-muted > svg { opacity: 0.4; }
 @media (prefers-reduced-motion: reduce) { .fx-wrong { animation: none !important; } }
 
-/* ---------- Language portal (src/components/fx/PortalTransition.tsx), ~850 ms, skippable ---------- */
+/* ---------- Language portal (src/components/fx/PortalTransition.tsx) ----------
+   Pull (460 ms): the page shrinks and dims into the portal you touched; runes and motes spiral in.
+   The switch happens out of sight. Arrive (380 ms): the new world eases in from slightly larger.
+   No white light and no full-screen brightness jump: the veil only ever darkens, and only to 0.6. */
 .portal {
   --p1: #9cc3e0; /* English: arcane blue */
   --p2: #ebc98f; /* and gold */
-  --p3: #2b4a78;
   position: fixed;
   inset: 0;
   z-index: 70;
   pointer-events: none;
-  display: grid;
-  place-items: center;
   overflow: hidden;
-  animation: portal-out 850ms linear both;
 }
 .portal--ja {
   --p1: #f6ecd8; /* warm ivory */
   --p2: #e8c27e; /* gold */
-  --p3: #6b4a3a; /* wood */
 }
-.portal > * { grid-area: 1 / 1; }
 .portal__veil {
-  width: 100%;
-  height: 100%;
-  background: radial-gradient(circle at 50% 50%, rgba(10, 14, 26, 0.55), rgba(6, 9, 18, 0.88) 70%);
-  animation: portal-veil 850ms ease-out both;
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at var(--x) var(--y), rgba(8, 12, 22, 0.35), rgba(6, 9, 18, 0.6) 60%);
+  opacity: 0;
+  animation: portal-veil-in 460ms ease-out forwards;
 }
-.portal--ja .portal__veil {
-  background:
-    repeating-linear-gradient(90deg, rgba(107, 74, 58, 0.08) 0 2px, transparent 2px 22px),
-    radial-gradient(circle at 50% 50%, rgba(30, 20, 18, 0.5), rgba(14, 10, 12, 0.88) 70%);
+.portal--ja .portal__veil { background: radial-gradient(circle at var(--x) var(--y), rgba(26, 18, 16, 0.35), rgba(14, 10, 12, 0.6) 60%); }
+.portal--arrive .portal__veil { opacity: 1; animation: portal-veil-out 380ms ease-out forwards; }
+.portal__anchor { position: absolute; left: var(--x); top: var(--y); width: 0; height: 0; }
+.portal__ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: min(56vmin, 300px);
+  height: min(56vmin, 300px);
+  translate: -50% -50%;
+  overflow: visible;
+  animation: portal-ring-pull 460ms cubic-bezier(0.55, 0, 0.75, 0.2) both;
 }
-.portal__ring { width: min(72vmin, 360px); height: min(72vmin, 360px); overflow: visible; }
-.portal__circle { fill: none; stroke: var(--p2); stroke-width: 1.2; stroke-dasharray: 805; stroke-dashoffset: 805; opacity: 0.85; animation: portal-draw 520ms 60ms cubic-bezier(0.65, 0, 0.35, 1) forwards; }
-.portal__circle--thin { stroke: var(--p1); stroke-width: 0.6; stroke-dasharray: 3 7; stroke-dashoffset: 0; opacity: 0; animation: portal-spin 850ms linear both; transform-origin: center; }
+.portal--arrive .portal__ring { animation: portal-ring-out 260ms ease-out both; }
+.portal__circle { fill: none; stroke: var(--p2); stroke-width: 1.4; stroke-dasharray: 805; stroke-dashoffset: 805; opacity: 0.8; animation: portal-draw 360ms cubic-bezier(0.65, 0, 0.35, 1) forwards; }
+.portal__circle--thin { stroke: var(--p1); stroke-width: 0.7; stroke-dasharray: 3 7; stroke-dashoffset: 0; opacity: 0.55; animation: none; }
 .portal__rune {
   fill: var(--p1);
   font: 600 15px var(--font-display, serif);
   text-anchor: middle;
   dominant-baseline: central;
   opacity: 0;
-  filter: drop-shadow(0 0 4px var(--p2));
-  animation: portal-rune 360ms ease-out forwards;
+  animation: portal-rune 260ms ease-out forwards;
 }
-.portal__book {
-  width: 64px;
-  height: 48px;
-  fill: rgba(235, 201, 143, 0.12);
-  stroke: var(--p2);
-  stroke-width: 1.6;
-  stroke-linejoin: round;
-  animation: portal-book 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.portal__motes { position: relative; width: 0; height: 0; }
+.portal__motes { position: absolute; left: 0; top: 0; }
 .portal__motes > i {
   position: absolute;
-  left: 0;
-  top: 0;
-  font: italic 600 13px var(--font-display, serif);
-  color: var(--p1);
-  text-shadow: 0 0 6px var(--p2);
-  translate: -50% -50%;
-  opacity: 0;
-  animation: portal-spiral 560ms 120ms cubic-bezier(0.55, 0, 0.45, 1) both;
-}
-.portal--ja .portal__motes > i {
-  width: 8px;
-  height: 6px;
-  border-radius: 80% 0 80% 0;
-  background: linear-gradient(135deg, #fbe3ea, #f2b3c6);
-  box-shadow: none;
-}
-.portal__light {
-  width: 60px;
-  height: 60px;
+  left: -2px;
+  top: -2px;
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
-  background: radial-gradient(circle, #fffaf0 0%, var(--p2) 28%, var(--p1) 52%, var(--p3) 72%, transparent 74%);
+  background: var(--p2);
   opacity: 0;
-  animation: portal-open 420ms 430ms cubic-bezier(0.5, 0, 0.75, 0) both;
+  animation: portal-spiral 440ms cubic-bezier(0.55, 0, 0.45, 1) both;
 }
-@keyframes portal-out { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes portal-veil { from { opacity: 0; } 18% { opacity: 1; } }
+.portal--ja .portal__motes > i { width: 7px; height: 5px; border-radius: 80% 0 80% 0; background: #f2c4d0; }
+.portal--arrive .portal__motes { display: none; }
+@keyframes portal-veil-in { to { opacity: 1; } }
+@keyframes portal-veil-out { to { opacity: 0; } }
 @keyframes portal-draw { to { stroke-dashoffset: 0; } }
-@keyframes portal-spin { from { opacity: 0; transform: rotate(0); } 20% { opacity: 0.7; } to { opacity: 0.7; transform: rotate(60deg); } }
-@keyframes portal-rune { from { opacity: 0; } to { opacity: 0.95; } }
-@keyframes portal-book {
-  from { opacity: 0; transform: scale(0.8); filter: drop-shadow(0 0 0 transparent); }
-  50% { opacity: 1; filter: drop-shadow(0 0 14px var(--p2)); }
-  to { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 8px var(--p2)); }
-}
+@keyframes portal-rune { to { opacity: 0.85; } }
+/* The ring tightens and turns as it draws everything in. */
+@keyframes portal-ring-pull { from { scale: 1.15; rotate: 0deg; opacity: 0; } 25% { opacity: 1; } to { scale: 0.55; rotate: 40deg; opacity: 1; } }
+@keyframes portal-ring-out { from { scale: 0.55; rotate: 40deg; opacity: 1; } to { scale: 0.2; rotate: 60deg; opacity: 0; } }
 @keyframes portal-spiral {
-  from { opacity: 0; transform: rotate(var(--a)) translateY(-46vmin) rotate(0deg); }
-  25% { opacity: 0.9; }
-  to { opacity: 0; transform: rotate(calc(var(--a) + 200deg)) translateY(-8px) rotate(90deg); }
+  from { opacity: 0; transform: rotate(var(--a)) translateY(-40vmin) rotate(0deg); }
+  30% { opacity: 0.85; }
+  to { opacity: 0; transform: rotate(calc(var(--a) + 180deg)) translateY(-4px) rotate(90deg); }
 }
-@keyframes portal-open {
-  from { opacity: 0; transform: scale(0.3); }
-  30% { opacity: 1; }
-  to { opacity: 1; transform: scale(40); }
+/* The page itself: drawn into the portal, then the new world settles in from the other side. */
+html.portal-pull #main {
+  transform-origin: var(--portal-x) var(--portal-y);
+  animation: portal-page-pull 460ms cubic-bezier(0.55, 0, 0.75, 0.2) forwards;
 }
-.portal--reduced { animation: portal-reduced 260ms ease-out both; background: rgba(10, 14, 26, 0.6); }
-.portal--reduced.portal--ja { background: rgba(40, 28, 24, 0.55); }
-@keyframes portal-reduced { from { opacity: 0; } 40% { opacity: 1; } to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .portal:not(.portal--reduced) { display: none; }
-}
+html.portal-arrive #main { animation: portal-page-arrive 380ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes portal-page-pull { to { transform: scale(0.82); opacity: 0; filter: brightness(0.7); } }
+@keyframes portal-page-arrive { from { transform: scale(1.035); opacity: 0; } to { transform: none; opacity: 1; } }
+/* Reduced effects: a plain cross-fade; the switch still happens while the page is faded out. */
+html.portal-pull-reduced #main { animation: portal-fade-out 140ms ease-out forwards; }
+html.portal-arrive-reduced #main { animation: portal-fade-in 180ms ease-out both; }
+@keyframes portal-fade-out { to { opacity: 0; } }
+@keyframes portal-fade-in { from { opacity: 0; } }
 
 /* ---------- Explorer level-up notice (game level only) ---------- */
 /* Bottom of the screen (above the phone tab bar), so it never covers the Explorer badge and EXP bar
@@ -725,3 +707,11 @@ html[data-fx="reduced"] .phase-banner > i { animation: none; }
 .sin-aura { container-type: size; }
 html[data-fx="reduced"] .sin-aura { display: none; }
 @media (prefers-reduced-motion: reduce) { .sin-aura { display: none; } }
+
+/* Home: the realm's portal picture is itself the way in. It answers the pointer at once. */
+.realm-portal { display: block; cursor: pointer; transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), filter 160ms ease-out; }
+.realm-portal:hover { transform: scale(1.06); filter: drop-shadow(0 0 10px rgba(235, 201, 143, 0.45)); }
+.realm-portal:active { transform: scale(0.95); transition-duration: 80ms; }
+@media (prefers-reduced-motion: reduce) {
+  .realm-portal, .realm-portal:hover, .realm-portal:active { transform: none; }
+}
