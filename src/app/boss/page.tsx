@@ -7,7 +7,7 @@ import { Check, Circle, Swords, Wand2 } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
 import { useNames } from "@/lib/names";
 import { BOSSES, bossById, themeById } from "@/data/realms";
-import { autoDeck, gateStatus, isDeckEligible, type GateRequirement } from "@/lib/cards/battle";
+import { autoDeck, gateStatus, isDeckEligible, type GateRequirement, canFight } from "@/lib/cards/battle";
 import { saveDeck, startBattle } from "@/lib/db/cards";
 import { useAppData } from "@/components/layout/AppProvider";
 import { CardTile, Meter, RealmFrame, realmGhost, realmPrimary, realmSecondary } from "@/components/game/ui";
@@ -130,7 +130,7 @@ function BossGate() {
 
       {/* One clear next action: fight when ready, otherwise the practice that unlocks it. */}
       <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-        {gate.open ? (
+        {canFight(gate) ? (
           <button type="button" onClick={() => void begin()} disabled={busy} className={`${realmPrimary} shrink-0 sm:flex-1`}>
             <Swords className="size-5" aria-hidden />
             {G.startBattle}
@@ -144,13 +144,13 @@ function BossGate() {
             {G.learnMissing}
           </Link>
         )}
-        {!gate.open && req("collect").met && (
+        {!canFight(gate) && req("collect").met && (
           <Link href="/world/" className={realmSecondary}>
             {G.learnMissing}
           </Link>
         )}
       </div>
-      {!gate.open && <p className="mt-2 text-center text-xs text-muted">{G.gateLocked}</p>}
+      {!canFight(gate) && <p className="mt-2 text-center text-xs text-muted">{G.gateLocked}</p>}
 
       {cards.length > 0 && (
         <section className="mt-8">

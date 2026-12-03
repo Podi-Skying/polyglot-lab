@@ -2,7 +2,7 @@ import type { BattleRun, Deck, Mistake, Vocabulary } from "@/types";
 import type { BossDef, ThemeDef } from "@/data/realms";
 import { themeCardId } from "@/data/realms";
 import { isDueCard, type CardMastery } from "./mastery";
-import { gateStatus, type GateStatus } from "./battle";
+import { canFight, gateStatus, type GateStatus } from "./battle";
 
 export type RegionNode = "discovery" | "training" | "rest" | "gate";
 
@@ -58,7 +58,7 @@ export function regionState(
         ? "training"
         : due > 0 || mistakes > 0
         ? "rest"
-        : gate.open && !cleared
+        : canFight(gate) && !cleared
           ? "gate"
           : weak.length > 0
             ? "training"

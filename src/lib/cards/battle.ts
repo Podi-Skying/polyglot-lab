@@ -22,6 +22,14 @@ export interface GateStatus {
   readiness: { collection: number; mastery: number; application: number };
 }
 
+/**
+ * Testing switch (Kai, 2026-12-03): every boss gate opens regardless of the requirements, so battles
+ * can be tried right away. The requirements are still computed and shown. Set to false to lock again.
+ */
+export const BOSS_GATES_UNLOCKED = true;
+/** Whether the fight can start: the requirements, or the testing switch above. */
+export const canFight = (gate: GateStatus) => BOSS_GATES_UNLOCKED || gate.open;
+
 const pct = (have: number, need: number) => (need <= 0 ? 100 : Math.min(100, Math.round((have / need) * 100)));
 
 export function gateStatus(boss: BossDef, collected: Vocabulary[], mastery: Map<string, CardMastery>, deckSize: number): GateStatus {
@@ -82,11 +90,13 @@ export function shuffle<T>(list: T[], rand: () => number = Math.random): T[] {
 /** Pick each phase's questions from those whose answer is in the deck, spreading over different cards. */
 export function buildBattleQuestions(boss: BossDef, deckCardIds: string[], rand: () => number = Math.random): string[] {
   const inDeck = new Set(deckCardIds);
+  // With the testing switch on, a deck too small to fight with draws from the whole theme instead.
+  const anyWord = BOSS_GATES_UNLOCKED && deckCardIds.length < boss.minimumDeckSize;
   const out: string[] = [];
   const used = new Map<string, number>();
   for (const phase of boss.phases) {
     const pool = shuffle(
-      boss.questions.filter((q) => q.type === phase.type && inDeck.has(themeCardId(boss.themeId, q.answer))),
+      boss.questions.filter((q) => q.type === phase.type && (anyWord || inDeck.has(themeCardId(boss.themeId, q.answer)))),
       rand,
     ).sort((a, b) => (used.get(a.answer) ?? 0) - (used.get(b.answer) ?? 0));
     for (const q of pool.slice(0, phase.count)) {
