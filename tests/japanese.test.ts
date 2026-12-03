@@ -240,3 +240,20 @@ describe("readings and audio", () => {
     }
   });
 });
+
+import { rubySegments, romajiPerMora } from "@/lib/japanese/romaji";
+
+describe("readings on their own characters", () => {
+  it("puts furigana over the kanji only", () => {
+    expect(rubySegments("飲みます", "のみます")).toEqual([{ text: "飲", kana: "の" }, { text: "みます" }]);
+    expect(rubySegments("勉強する", "べんきょうする")).toEqual([{ text: "勉強", kana: "べんきょう" }, { text: "する" }]);
+    expect(rubySegments("来ない", "こない")).toEqual([{ text: "来", kana: "こ" }, { text: "ない" }]);
+    expect(rubySegments("学校", "がっこう")).toEqual([{ text: "学校", kana: "がっこう" }]);
+    expect(rubySegments("コーヒー", "コーヒー")).toEqual([{ text: "コーヒー" }]);
+  });
+  it("gives romaji per kana", () => {
+    expect(romajiPerMora("みます")).toEqual(["mi", "ma", "su"]);
+    expect(romajiPerMora("コーヒー")).toEqual(["ko", "o", "hi", "i"]);
+    expect(romajiPerMora("った")).toEqual(["t", "ta"]);
+  });
+});

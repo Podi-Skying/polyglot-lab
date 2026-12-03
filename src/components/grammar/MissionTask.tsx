@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ArrowLeft, Check, Lightbulb, Trash2, Volume2, X } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
 import { nounById, verbById, type MissionDef } from "@/data/japanese";
@@ -225,7 +226,8 @@ export function MissionTask({
   const marker = <span className="h-12 w-1 shrink-0 self-center rounded-full bg-[var(--gold)] shadow-[0_0_10px_rgba(235,201,143,0.8)]" aria-hidden />;
 
   const say = en ? mission.sayEn : mission.say;
-  const vs = assembly ? verbSurface(assembly) : null;
+  // The verb follows every switch as it is flipped; unset ones read as positive / non-past / plain until chosen.
+  const vs = verbSurface({ verb: mission.verb, form: { polarity: form.polarity ?? "positive", tense: form.tense ?? "nonpast", politeness: form.politeness ?? "plain" } });
   const locked = !!result;
 
   return (
@@ -303,22 +305,25 @@ export function MissionTask({
                     } ${moving ? "opacity-30" : ""}`}
                   >
                     <Jp text={n.surface} kana={n.kana} reading={reading} />
-                    <Jp text={p.particle || "·"} reading={reading} particle className={`min-w-5 text-center ${p.particle ? "text-[var(--gold)]" : "text-muted/60"}`} />
+                    <Jp text={p.particle || "·"} reading={reading} particle={!!p.particle} placeholder={!p.particle} className={`min-w-5 text-center ${p.particle ? "text-[var(--gold)]" : "text-muted/60"}`} />
                   </button>
                 </span>
               );
             })}
             {drag?.active && drag.over === parts.length && marker}
             <span className="flex min-h-12 items-end rounded-xl border border-[var(--lavender)]/40 bg-[var(--lavender)]/10 px-3 py-2 text-xl">
-              {vs ? <Jp text={vs.surface} kana={vs.kana} reading={reading} /> : <Jp text={verb.dict} kana={verb.kana} reading={reading} className="text-muted" />}
+              <Jp text={vs.surface} kana={vs.kana} reading={reading} className={complete ? "" : "text-text/70"} />
             </span>
           </div>
           {!locked && parts.length > 0 && <p className="mt-1 text-xs text-muted">{G.dragHint}</p>}
-          {drag?.active && (
+          {drag?.active &&
+            // In a portal: the card animates with a transform, which would shift a fixed element inside it.
+            createPortal(
             <span className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 rounded-xl border border-[var(--gold)] bg-[#1a212b] px-3 py-2 text-xl shadow-lg" style={{ left: drag.x, top: drag.y }} lang="ja" aria-hidden>
               {nounById(drag.noun)?.surface}
               {drag.source === "part" ? parts[drag.index]?.particle : ""}
-            </span>
+            </span>,
+            document.body,
           )}
 
           {selected !== null && !locked && parts[selected] && (

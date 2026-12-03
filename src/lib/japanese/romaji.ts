@@ -74,3 +74,51 @@ function romajiAt(s: string, i: number): { text: string } {
 export function particleRomaji(p: string): string {
   return p === "は" ? "wa" : p === "へ" ? "e" : p === "を" ? "o" : toRomaji(p);
 }
+
+/** Split kana into morae: きょ, っ, ー and ん are their own units, small ゃゅょぁぃぅぇぉ join the one before. */
+export function morae(kana: string): string[] {
+  const out: string[] = [];
+  for (const c of kana) {
+    if (/[ゃゅょぁぃぅぇぉャュョァィゥェォ]/.test(c) && out.length) out[out.length - 1] += c;
+    else out.push(c);
+  }
+  return out;
+}
+
+/** Romaji for each mora, so it can sit under its own character (っ shows the doubled consonant, ー the long vowel). */
+export function romajiPerMora(kana: string): string[] {
+  const units = morae(kana);
+  return units.map((u, i) => {
+    if (u === "っ" || u === "ッ") return (toRomaji(units[i + 1] ?? "").match(/^ch/) ? "t" : (toRomaji(units[i + 1] ?? "")[0] ?? ""));
+    if (u === "ー") return toRomaji(units[i - 1] ?? "").match(/[aeiou]$/)?.[0] ?? "-";
+    return toRomaji(u);
+  });
+}
+
+export interface RubySegment {
+  text: string;
+  /** Reading for a kanji run; absent for kana, which reads as written. */
+  kana?: string;
+}
+
+const isKana = (c: string) => /[぀-ヿー]/.test(c);
+
+/**
+ * Line up a word with its reading so furigana sits on the kanji only:
+ * 飲みます / のみます → 飲(の) みます; 勉強する → 勉強(べんきょう) する.
+ * Kana before and after the kanji are matched off both ends.
+ */
+export function rubySegments(text: string, kana: string): RubySegment[] {
+  if ([...text].every(isKana)) return [{ text }];
+  const t = [...text];
+  const k = [...kana];
+  let head = 0;
+  while (head < t.length && isKana(t[head]) && t[head] === k[head]) head++;
+  let tail = 0;
+  while (tail < t.length - head && isKana(t[t.length - 1 - tail]) && t[t.length - 1 - tail] === k[k.length - 1 - tail]) tail++;
+  const segs: RubySegment[] = [];
+  if (head) segs.push({ text: t.slice(0, head).join("") });
+  segs.push({ text: t.slice(head, t.length - tail).join(""), kana: k.slice(head, k.length - tail).join("") });
+  if (tail) segs.push({ text: t.slice(t.length - tail).join("") });
+  return segs;
+}
