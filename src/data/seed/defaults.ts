@@ -1,4 +1,4 @@
-import type { AppSettings, Language, MethodWeights } from "@/types";
+import type { AppSettings, Language, MethodWeights, ProficiencyRecord } from "@/types";
 import { DEFAULT_REVIEW_INTERVALS } from "@/lib/scheduling/srs";
 
 /**
@@ -42,8 +42,21 @@ export function defaultSettings(now: string): AppSettings {
     translationLanguage: "zh-Hant",
     reviewIntervals: [...DEFAULT_REVIEW_INTERVALS],
     newUnitsPerDay: 2,
+    proficiency: defaultProficiency(now),
     updatedAt: now,
   };
+}
+
+/**
+ * The owner's starting levels (home page spec v1.0, §3). Each is its own record with its source, so a later
+ * self-assessment or exam is added beside it and never overwrites it. Editable in Settings.
+ */
+export function defaultProficiency(now: string): ProficiencyRecord[] {
+  return [
+    { id: "prof-en-self", languageId: "lang-en", source: "self", framework: "CEFR", value: "B1–B2", updatedAt: now },
+    { id: "prof-en-ielts", languageId: "lang-en", source: "official", framework: "IELTS", value: "5.5", note: "Overall band, an earlier result", updatedAt: now },
+    { id: "prof-ja-self", languageId: "lang-ja", source: "self", framework: "JLPT", value: "below N5", updatedAt: now },
+  ];
 }
 
 export function defaultLanguages(now: string, startDate: string): Language[] {

@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { CardAttempt, ReviewLog } from "@/types";
-import { PolyglotDB, ensureSeeded } from "@/lib/db";
+import { PolyglotDB, SCHEMA_VERSION, ensureSeeded } from "@/lib/db";
 import { answerBattle, discoverCards, recordCardAttempt, saveDeck, startBattle } from "@/lib/db/cards";
 import { masteryFor, masteryMap } from "@/lib/cards/mastery";
 import { autoDeck, buildBattleQuestions, gateStatus, judge } from "@/lib/cards/battle";
@@ -248,13 +248,13 @@ describe("collection, gate and battle", () => {
     const runId = await startBattle(boss, deck, TODAY, db);
     await answerBattle(runId, 0, "x", false, TODAY, db);
     const backup = await exportBackup(db);
-    const parsed = parseBackup(JSON.stringify(backup), 3);
+    const parsed = parseBackup(JSON.stringify(backup), SCHEMA_VERSION);
     expect(parsed.ok).toBe(true);
     if (parsed.ok) {
       expect(parsed.backup.data.cardAttempts.length).toBeGreaterThan(0);
       expect(parsed.backup.data.decks).toHaveLength(1);
       expect(parsed.backup.data.battleEvents).toHaveLength(1);
     }
-    expect(parseBackup(JSON.stringify({ ...backup, data: { ...backup.data, battleRuns: [] } }), 3).ok).toBe(false);
+    expect(parseBackup(JSON.stringify({ ...backup, data: { ...backup.data, battleRuns: [] } }), SCHEMA_VERSION).ok).toBe(false);
   });
 });

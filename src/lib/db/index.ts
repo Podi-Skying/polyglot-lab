@@ -18,12 +18,12 @@ import type {
   StudySession,
   Vocabulary,
 } from "@/types";
-import { defaultLanguages, defaultSettings } from "@/data/seed/defaults";
+import { defaultLanguages, defaultProficiency, defaultSettings } from "@/data/seed/defaults";
 import { todayKey } from "@/lib/dates";
 import { DEFAULT_REVIEW_INTERVALS } from "@/lib/scheduling/srs";
 
 /** Bump when the shape of stored data changes; add a Dexie .version() step too. */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export class PolyglotDB extends Dexie {
   languages!: EntityTable<Language, "id">;
@@ -84,6 +84,19 @@ export class PolyglotDB extends Dexie {
       battleRuns: "id, bossId, languageId, status, date",
       battleEvents: "id, battleRunId, languageId, cardId",
     });
+
+    // v4: language level records (settings.proficiency), seeded once with the starting levels.
+    this.version(4)
+      .stores({})
+      .upgrade(async (tx) => {
+        const now = new Date().toISOString();
+        await tx
+          .table("settings")
+          .toCollection()
+          .modify((s: Partial<AppSettings>) => {
+            s.proficiency ??= defaultProficiency(now);
+          });
+      });
   }
 }
 

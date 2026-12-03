@@ -9,18 +9,22 @@ import { Card, Disclosure } from "@/components/ui";
 import { Menu } from "@/components/ui/Menu";
 import { TaskList } from "@/components/dashboard/TaskList";
 import { TodayProgress } from "@/components/dashboard/TodayProgress";
-import { Hero, QuestCard, RecentCards, StatusBar, type Quest } from "@/components/dashboard/Adventure";
+import { type Quest } from "@/components/dashboard/Adventure";
+import { Loading } from "@/components/ui/Loading";
+import { HomeHeader, MainQuest, RealmCard, WorldProgress, type LeitnerSummary, type RealmInfo, type WorldRow } from "@/components/dashboard/Realms";
 import { StudyLog } from "@/components/dashboard/StudyLog";
 import { hintText } from "@/components/dashboard/hintText";
-import { bossById, DISCOVERY_BATCH, PLACEMENT_ROUND, REGIONS, themeById, TRAINING_ROUND } from "@/data/realms";
+import { bossById, DISCOVERY_BATCH, PLACEMENT_ROUND, REGIONS, SIN_GATE, themeById, TRAINING_ROUND } from "@/data/realms";
 import { placedToday, placementQuest, sinStates } from "@/lib/cards/sins";
 import { masteryMap } from "@/lib/cards/mastery";
 import { regionState } from "@/lib/cards/region";
 import { playerProgress } from "@/lib/game/progress";
 import { fmt, useI18n } from "@/i18n";
 import { useNames } from "@/lib/names";
-import { workshopNext } from "@/lib/japanese/progress";
-import { isGrammarCardId } from "@/data/japanese";
+import { dueGrammar, grammarMastery, workshopNext } from "@/lib/japanese/progress";
+import { GRAMMAR_POINTS, isGrammarCardId } from "@/data/japanese";
+import { useCefr } from "@/lib/cefr";
+import { placementEstimate, recordsFor } from "@/lib/game/proficiency";
 import { getDB } from "@/lib/db";
 import { regenerateDailyPlan } from "@/lib/db/actions";
 import { parseDateKey } from "@/lib/dates";
@@ -38,6 +42,7 @@ export default function DashboardPage() {
   const { t, locale } = useI18n();
   const N = useNames();
   const { settings, languages, today } = useAppData();
+  const cefr = useCefr();
   // "⋯ → Log extra study" opens the plan with the log form (/?log=1).
   const [logOpen, setLogOpen] = useState(false);
   useEffect(() => {
@@ -92,19 +97,7 @@ export default function DashboardPage() {
     weekday: "long",
   });
 
-  // The scene is in the first HTML, so the painting starts loading before the data is read.
-  if (!data)
-    return (
-      <div role="status" aria-busy="true">
-        <p className="sr-only">{t.loading}</p>
-        <div className="h-12" aria-hidden />
-        <div className="mt-5 grid gap-6 min-[1400px]:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]">
-          <div className="@container min-w-0">
-            <Hero />
-          </div>
-        </div>
-      </div>
-    );
+  if (!data) return <Loading label={t.loading} rows={3} />;
 
   const activeLanguages = languages.filter((l) => l.isActive);
   const activeIds = new Set(activeLanguages.map((l) => l.id));
@@ -151,6 +144,9 @@ export default function DashboardPage() {
   let quest: Quest | null = null;
   if (due > 0)
     quest = { eyebrow, title: fmt(Q.questRest, { n: due }), body: Q.questRestBody, href: "/review/?start=due", minutes: Math.max(2, Math.min(15, Math.ceil(due / 3))), exp: due * 5, secondary: planNext };
+  // Due reviews on the Leitner schedule come before anything else, grammar cards included (spec §2D).
+  else if (grammarNext?.kind === "review")
+    quest = { eyebrow, regionName: t.grammar.region, title: fmt(t.grammar.questReview, { n: grammarNext.due }), body: t.grammar.questReviewBody, href: "/grammar/play/?review=1", minutes: 5, exp: grammarNext.due * 3, secondary: planNext };
   else if (retest)
     quest = {
       eyebrow,
@@ -162,8 +158,6 @@ export default function DashboardPage() {
       exp: Math.min(PLACEMENT_ROUND, retest.left) * 3,
       secondary: planNext,
     };
-  else if (grammarNext?.kind === "review")
-    quest = { eyebrow, regionName: t.grammar.region, title: fmt(t.grammar.questReview, { n: grammarNext.due }), body: t.grammar.questReviewBody, href: "/grammar/play/?review=1", minutes: 5, exp: grammarNext.due * 3, secondary: planNext };
   else if (rs.recommended === "training" && (rs.weak.length > 0 || rs.belowSkilled.length > 0))
     quest = {
       eyebrow,
@@ -184,9 +178,83 @@ export default function DashboardPage() {
     quest = { eyebrow, regionName: t.grammar.region, title: fmt(t.grammar.questChapter, { chapter: N.en ? grammarNext.chapter.nameEn : grammarNext.chapter.name }), body: N.en ? grammarNext.chapter.loreEn : grammarNext.chapter.lore, href: `/grammar/play/?chapter=${grammarNext.chapter.id}`, minutes: 5, exp: 15, secondary: planNext };
   else if (next) quest = { eyebrow, title: hintText(next.hint, t), body: Q.mainBody, href: next.href, minutes: 5, exp: 10 };
 
-  const recent = [...data.vocabulary]
-    .sort((a, b) => (data.mastery.get(b.id)?.lastPractisedAt ?? b.createdAt).localeCompare(data.mastery.get(a.id)?.lastPractisedAt ?? a.createdAt))
-    .slice(0, 4);
+  // Each language world: level by source, and its Leitner state from the same rows the quest uses.
+  const H = t.learn.home;
+  const grammarAttempts = data.cardAttempts.filter((a) => isGrammarCardId(a.cardId));
+  const grammarDue = japanese ? dueGrammar(grammarAttempts, today).length : 0;
+  const leitnerFor = (languageId: string): LeitnerSummary => {
+    const ms = data.vocabulary.filter((v) => v.languageId === languageId).map((v) => data.mastery.get(v.id));
+    const placed = ms.filter((m) => m && !m.needsPlacement && m.attempts > 0);
+    const vocabDue = data.cards.filter((c) => c.languageId === languageId && c.dueDate <= today && !(c.itemType === "vocabulary" && !data.mastery.get(c.itemId)?.attempts)).length;
+    return {
+      due: vocabDue + (languageId === "lang-ja" ? grammarDue : 0),
+      pending: ms.filter((m) => m?.needsPlacement).length,
+      boxes: [1, 2, 3, 4, 5, 6, 7].map((l) => placed.filter((m) => m!.level === l).length),
+    };
+  };
+  const grammarStates = grammarMastery(grammarAttempts);
+  const realms: RealmInfo[] = [
+    {
+      lang: "en",
+      href: "/world/",
+      self: recordsFor(settings, "lang-en", "self").at(-1),
+      exams: recordsFor(settings, "lang-en", "official"),
+      placement: placementEstimate(data.vocabulary.filter((v) => v.languageId === "lang-en"), data.cardAttempts, cefr),
+      leitner: leitnerFor("lang-en"),
+    },
+    {
+      lang: "ja",
+      href: "/grammar/",
+      self: recordsFor(settings, "lang-ja", "self").at(-1),
+      exams: recordsFor(settings, "lang-ja", "official"),
+      leitner: leitnerFor("lang-ja"),
+      workshop: {
+        grammarDone: [...grammarStates.values()].filter((m) => m.attempts > 0).length,
+        grammarTotal: GRAMMAR_POINTS.length,
+        vocab: data.vocabulary.filter((v) => v.languageId === "lang-ja").length,
+      },
+    },
+  ];
+  const totalDue = due + grammarDue;
+
+  // World progress: the tutorial region with its boss, then the seven sins (their bosses are still being made).
+  const gateReq = (key: string) => rs.gate.requirements.find((r) => r.key === key);
+  const collectReq = gateReq("collect");
+  const trainedReq = gateReq("trained");
+  const worldRows: WorldRow[] = [
+    {
+      key: region.id,
+      name: regionName,
+      cards: rs.cards.length,
+      explored: rs.cards.length > 0,
+      boss: rs.cleared ? "cleared" : rs.gate.open ? "open" : "locked",
+      progress: rs.cleared ? undefined : [collectReq, trainedReq].filter(Boolean).map((r) => `${r!.have}/${r!.need}`).join(" · "),
+      href: rs.gate.open ? `/boss/?id=${boss.id}` : "/world/",
+    },
+    ...sins.map((x) => ({
+      key: x.sin.id,
+      name: `${N.sin(x.sin)} · ${x.sin.character}`,
+      sin: x.sin,
+      cards: x.cards.length,
+      explored: x.cards.length > 0,
+      boss: "notBuilt" as const,
+      progress: x.cards.length ? `Lv.${SIN_GATE.level}+ ${x.gate.atLevel}/${SIN_GATE.atLevel}` : undefined,
+      href: x.cards.length ? `/train/?theme=${x.sin.id}` : "/world/",
+    })),
+  ];
+  const sinNext = sins.find((x) => x.cards.length > 0 && !x.gate.open);
+  const nextGoal = !rs.cleared
+    ? rs.gate.open
+      ? { label: fmt(H.nextBoss, { boss: N.boss(boss) }), href: `/boss/?id=${boss.id}` }
+      : collectReq && !collectReq.met
+        ? { label: fmt(H.nextCollect, { region: regionName, have: collectReq.have, need: collectReq.need }), href: "/world/" }
+        : { label: fmt(H.nextTrain, { region: regionName, have: trainedReq?.have ?? 0, need: trainedReq?.need ?? 0 }), href: `/train/?theme=${theme.id}` }
+    : sinNext
+      ? sinNext.gate.collect < SIN_GATE.collect
+        ? { label: fmt(H.nextCollect, { region: N.sin(sinNext.sin), have: sinNext.gate.collect, need: SIN_GATE.collect }), href: "/world/" }
+        : { label: fmt(H.nextTrain, { region: N.sin(sinNext.sin), have: sinNext.gate.atLevel, need: SIN_GATE.atLevel }), href: `/train/?theme=${sinNext.sin.id}` }
+      : { label: H.nextDone, href: "/world/" };
+  const collected = data.vocabulary.filter((v) => v.languageId === "lang-en").length;
   const menu = (
     <Menu
       label={t.learn.today.pageMenu}
@@ -217,38 +285,40 @@ export default function DashboardPage() {
     );
 
   return (
-    <div>
-      <p className="sr-only">{dateLabel}</p>
-      <StatusBar player={player} languages={activeLanguages} menu={menu} />
+    <div className="mx-auto max-w-5xl">
+      <h1 className="sr-only">
+        {t.nav.explore} · {dateLabel}
+      </h1>
+      <HomeHeader player={player} name={settings.characterName?.trim() || H.defaultName} menu={menu} />
       {rest && (
         <div className="mt-4">
           <EmptyState icon={<Coffee className="size-6" aria-hidden />} title={t.dashboard.restDayTitle} body={t.dashboard.restDayBody} />
         </div>
       )}
-      {/* One column: the one quest and your recent cards. The world and its bosses live on the world map. */}
-      <div className="mx-auto mt-5 max-w-5xl">
-        <div className="@container min-w-0">
-          <Hero />
-          {/* The quest card overlaps the bottom of the scene, as on the design board. */}
-          <div className="relative z-10 -mt-12 sm:mx-4 sm:-mt-16">
-            <QuestCard quest={quest} quickHref={quickHref(hasCards, hints)} />
-          </div>
-          <div className="mt-6">
-            <RecentCards cards={recent} mastery={data.mastery} />
-          </div>
-        </div>
-        {/* The full plan and the extra-study log stay one tap away, not the first thing a procrastinator sees. */}
-        <div className="mt-5">
-          <Disclosure key={logOpen ? "open" : "closed"} open={logOpen} title={`${fmt(Q.fullPlan, { n: goal })} · ${verified}/${planned.length}`}>
-            <div className="space-y-4">
-              <TodayProgress goal={goal} sessions={data.sessions} verified={verified} total={planned.length} />
-              <TaskList tasks={data.tasks} languages={languages} hints={hints} evidence={evidence} />
-              <div id="study-log" className="scroll-mt-20">
-                <StudyLog sessions={data.sessions} languages={languages} date={today} />
-              </div>
+      {/* First screen: the two language worlds, each with its level by source and its review state. */}
+      <h2 className="font-display mt-5 mb-3 text-lg text-text/85">{H.chooseRealm}</h2>
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
+        {realms.map((r) => (
+          <RealmCard key={r.lang} realm={r} />
+        ))}
+      </div>
+      <div className="mt-5">
+        <MainQuest quest={quest} due={totalDue} quickHref={quickHref(hasCards, hints)} />
+      </div>
+      <div className="mt-5">
+        <WorldProgress rows={worldRows} collected={collected} next={nextGoal} />
+      </div>
+      {/* The full plan and the extra-study log stay one tap away, not the first thing a procrastinator sees. */}
+      <div className="mt-5">
+        <Disclosure key={logOpen ? "open" : "closed"} open={logOpen} title={`${fmt(Q.fullPlan, { n: goal })} · ${verified}/${planned.length}`}>
+          <div className="space-y-4">
+            <TodayProgress goal={goal} sessions={data.sessions} verified={verified} total={planned.length} />
+            <TaskList tasks={data.tasks} languages={languages} hints={hints} evidence={evidence} />
+            <div id="study-log" className="scroll-mt-20">
+              <StudyLog sessions={data.sessions} languages={languages} date={today} />
             </div>
-          </Disclosure>
-        </div>
+          </div>
+        </Disclosure>
       </div>
     </div>
   );

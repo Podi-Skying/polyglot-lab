@@ -11,6 +11,7 @@ import { ensureDailyPlan, regenerateDailyPlan, requestReplan, updateSettings } f
 import { clearAllData, downloadJson, exportBackup, restoreBackup } from "@/lib/storage/backup";
 import { parseBackup } from "@/lib/validation/backup";
 import { SectionSwitch } from "@/components/layout/SectionSwitch";
+import { ProficiencyCard } from "@/components/settings/ProficiencyCard";
 
 export default function SettingsPage() {
   const { t } = useI18n();
@@ -64,6 +65,7 @@ export default function SettingsPage() {
       <SectionSwitch section="gear" current="/settings/" />
       <PageHeader title={t.settings.title} />
       <div className="grid gap-5 lg:grid-cols-2">
+        <ProficiencyCard settings={settings} />
         <Card aria-labelledby="sched">
           <h2 id="sched" className="mb-4 text-lg font-semibold">
             {t.settings.schedule}

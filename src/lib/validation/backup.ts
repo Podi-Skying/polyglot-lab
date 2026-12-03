@@ -9,6 +9,7 @@ import {
   MATERIAL_STATUSES,
   MATERIAL_TYPES,
   MISTAKE_CATEGORIES,
+  PROFICIENCY_SOURCES,
   RECALL_VERDICTS,
   REVIEW_GRADES,
   REVIEW_ITEM_TYPES,
@@ -61,6 +62,22 @@ export const settingsSchema = z.object({
   // Added in schema v2; v1 backups get the defaults.
   reviewIntervals: z.array(z.number().int().min(0).max(3650)).min(1).max(20).default([...DEFAULT_REVIEW_INTERVALS]),
   newUnitsPerDay: z.number().int().min(0).max(20).default(2),
+  characterName: text(40).optional(),
+  proficiency: z
+    .array(
+      z.object({
+        id,
+        languageId: id,
+        source: z.enum(PROFICIENCY_SOURCES),
+        framework: text(20),
+        value: text(40),
+        assessedOn: isoDate.optional(),
+        note: text(200).optional(),
+        updatedAt: timestamp,
+      }),
+    )
+    .max(50)
+    .optional(),
   updatedAt: timestamp,
 });
 

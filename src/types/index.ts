@@ -55,6 +55,30 @@ export interface AppSettings {
   reviewIntervals: number[];
   /** Target number of new course units per language per day (2–3 recommended). */
   newUnitsPerDay: number;
+  /** The RPG character's name. Game progress only: never a language level. */
+  characterName?: string;
+  /**
+   * Language level, one record per language and source. Sources are kept apart: a self-assessment never
+   * overwrites an exam result, and neither is the placement estimate (computed from re-test answers).
+   */
+  proficiency?: ProficiencyRecord[];
+  updatedAt: string;
+}
+
+export const PROFICIENCY_SOURCES = ["self", "official"] as const;
+export type ProficiencySource = (typeof PROFICIENCY_SOURCES)[number];
+
+export interface ProficiencyRecord {
+  id: string;
+  languageId: string;
+  source: ProficiencySource;
+  /** The scale the value is on: CEFR, IELTS, JLPT … */
+  framework: string;
+  /** "B1–B2", "5.5", "below N5". */
+  value: string;
+  /** The exam date or the date of the self-assessment, when known (YYYY-MM-DD). */
+  assessedOn?: string;
+  note?: string;
   updatedAt: string;
 }
 

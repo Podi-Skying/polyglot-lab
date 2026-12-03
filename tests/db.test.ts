@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import Dexie from "dexie";
 import { beforeEach, describe, expect, it } from "vitest";
-import { PolyglotDB, ensureSeeded } from "@/lib/db";
+import { PolyglotDB, SCHEMA_VERSION, ensureSeeded } from "@/lib/db";
 import {
   createCourseFromFrame,
   deleteMaterial,
@@ -165,8 +165,8 @@ describe("backup", () => {
       completedAt: "2026-12-02T01:03:10.000Z",
     });
     const backup = await exportBackup(db);
-    expect(backup.schemaVersion).toBe(3);
-    const parsed = parseBackup(JSON.stringify(backup), 3);
+    expect(backup.schemaVersion).toBe(SCHEMA_VERSION);
+    const parsed = parseBackup(JSON.stringify(backup), SCHEMA_VERSION);
     expect(parsed.ok).toBe(true);
     if (parsed.ok) {
       expect(parsed.backup.data.learningUnits).toHaveLength(100);
