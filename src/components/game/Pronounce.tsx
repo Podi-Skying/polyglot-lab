@@ -1,8 +1,8 @@
 "use client";
 
-import { ExternalLink, Volume2 } from "lucide-react";
+import { ExternalLink, LoaderCircle, Volume2 } from "lucide-react";
 import type { Vocabulary } from "@/types";
-import { useI18n } from "@/i18n";
+import { fmt, useI18n } from "@/i18n";
 import { useWordAudio } from "@/hooks/useWordAudio";
 import { cambridgeUrl } from "@/lib/dictionary";
 
@@ -13,16 +13,16 @@ import { cambridgeUrl } from "@/lib/dictionary";
 export function Pronounce({ card, className = "" }: { card: Vocabulary; className?: string }) {
   const { t } = useI18n();
   const G = t.learn.game;
-  const { ipa, english, canPlay, play, silent } = useWordAudio(card);
+  const { ipa, english, canPlay, play, silent, busy, voice } = useWordAudio(card);
 
   return (
     <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-sm ${className}`}>
       {canPlay && (
         <button type="button" onClick={() => play()} aria-label={G.speak} className="inline-flex size-9 items-center justify-center rounded-full text-[var(--primary)] hover:bg-white/5 active:scale-95">
-          <Volume2 className="size-5" aria-hidden />
+          {busy ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : <Volume2 className="size-5" aria-hidden />}
         </button>
       )}
-      {english && <span className="text-xs font-semibold text-muted">UK</span>}
+      {english && <span className="text-xs font-semibold text-muted">{voice.voice === "af_heart" ? "US" : "UK"}</span>}
       {ipa && <span className="font-mono text-text/85">{ipa}</span>}
       {english && (
         <a
@@ -36,6 +36,7 @@ export function Pronounce({ card, className = "" }: { card: Vocabulary; classNam
           <ExternalLink className="size-3.5" aria-hidden />
         </a>
       )}
+      {english && voice.state === "loading" && <span className="w-full text-xs text-muted">{fmt(G.voiceLoading, { n: voice.progress })}</span>}
       {silent && <span className="w-full text-xs text-[var(--warning)]">{G.noVoice}</span>}
     </div>
   );

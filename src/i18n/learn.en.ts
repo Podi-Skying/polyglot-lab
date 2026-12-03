@@ -482,6 +482,7 @@ export const learnEn: typeof learnZh = {
     cambridge: "Cambridge",
     cambridgeHint: "Open in the Cambridge Dictionary to hear UK and US audio",
     noVoice: "This device couldn't read the word aloud. Check it isn't on silent, or add an English voice in system settings.",
+    voiceLoading: "Downloading the natural voice ({n}%), about 90 MB, once. The device voice reads until then.",
     import: {
       title: "Import a word sheet",
       body: "Choose a CSV exported from Google Sheets (File → Download → CSV), or JSON. The data stays in this browser.",

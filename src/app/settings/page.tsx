@@ -1,5 +1,6 @@
 "use client";
 
+import { NATURAL_VOICES, setNaturalVoice, speakNatural, unlockAudio, useNaturalVoice, type NaturalVoiceId } from "@/lib/speech/natural";
 import { useRef, useState } from "react";
 import { Download, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { useAppData } from "@/components/layout/AppProvider";
@@ -139,6 +140,8 @@ export default function SettingsPage() {
                 <option value="en">English</option>
               </select>
             </div>
+
+            <EnglishVoice />
           </div>
         </Card>
 
@@ -257,5 +260,30 @@ function ReviewSettings() {
         />
       </div>
     </fieldset>
+  );
+}
+
+function EnglishVoice() {
+  const { t } = useI18n();
+  const voice = useNaturalVoice();
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-3">
+        <label htmlFor="en-voice" className="text-sm font-medium">
+          {t.settings.englishVoice}
+        </label>
+        <select id="en-voice" className={`${inputClass} w-48`} value={voice.voice} onChange={(e) => setNaturalVoice(e.target.value as NaturalVoiceId)}>
+          {NATURAL_VOICES.map((v) => (
+            <option key={v} value={v}>
+              {t.settings.voices[v]}
+            </option>
+          ))}
+        </select>
+      </div>
+      <p className="mt-1 text-xs text-muted">{t.settings.englishVoiceHint}</p>
+      <button type="button" onClick={() => { unlockAudio(); void speakNatural("Welcome to Polyglot Lab. Let's learn some new words today."); }} className="mt-2 text-xs text-[var(--primary)] underline-offset-2 hover:underline">
+        ▶ {t.settings.voiceTry}
+      </button>
+    </div>
   );
 }

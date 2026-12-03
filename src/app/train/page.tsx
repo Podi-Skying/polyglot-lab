@@ -245,6 +245,7 @@ function Training() {
               )}
             </p>
           ) : null}
+          {word.english && word.voice.state === "loading" && <p className="mt-2 text-xs text-muted">{fmt(G.voiceLoading, { n: word.voice.progress })}</p>}
           {word.silent && <p className="mt-2 text-xs text-[var(--warning)]">{G.noVoice}</p>}
           {q.meaning && (
             <p className="mt-3 text-2xl font-semibold">

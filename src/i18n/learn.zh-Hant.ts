@@ -486,6 +486,7 @@ export const learnZh = {
     cambridge: "Cambridge",
     cambridgeHint: "在 Cambridge 字典開啟，聽英音和美音",
     noVoice: "這台裝置念不出英文：請確認沒有開靜音，或在系統設定加入英文語音。",
+    voiceLoading: "正在下載自然語音（{n}%），約 90 MB，只需一次。下載完前先用裝置內建語音。",
     import: {
       title: "匯入單字表",
       body: "選擇從 Google Sheets 匯出的 CSV（檔案 → 下載 → CSV），或 JSON。資料只存在這個瀏覽器，不會上傳。",
