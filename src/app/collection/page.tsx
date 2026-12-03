@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/ui/Loading";
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
@@ -35,7 +36,7 @@ export default function CollectionPage() {
   // A new filter or sort starts again from page 1.
   useEffect(() => setPage(0), [theme, stage, sort]);
 
-  if (!data) return <RealmFrame>{t.loading}</RealmFrame>;
+  if (!data) return <RealmFrame><Loading label={t.loading} /></RealmFrame>;
 
   const themed = theme === "all" ? data.vocabulary : theme === "other" ? data.vocabulary.filter((v) => !v.themeIds?.length) : data.vocabulary.filter((v) => v.themeIds?.includes(theme));
   const learned = (id: string) => (data.mastery.get(id)?.attempts ?? 0) > 0;

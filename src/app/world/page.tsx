@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/ui/Loading";
 import { useCallback, useState } from "react";
 import Link from "next/link";
 import { Castle, Footprints, Lock, Sparkles, Swords, Tent } from "lucide-react";
@@ -30,7 +31,7 @@ export default function WorldPage() {
     el.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
   }, []);
 
-  if (!data) return <RealmFrame>{t.loading}</RealmFrame>;
+  if (!data) return <RealmFrame backdrop={false}><Loading label={t.loading} /></RealmFrame>;
 
   return (
     <RealmFrame backdrop={false}>
@@ -149,7 +150,7 @@ export default function WorldPage() {
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2 font-medium">
                           {node.title}
-                          {rec && <span className="rounded-full bg-[var(--primary)]/15 px-2 py-0.5 text-[11px] text-[var(--primary)]">{G.recommended}</span>}
+                          {rec && <span className="rounded-full bg-[var(--primary)]/15 px-2 py-0.5 text-xs text-[var(--primary)]">{G.recommended}</span>}
                         </span>
                         <span className="block text-sm text-muted">{node.body}</span>
                       </span>

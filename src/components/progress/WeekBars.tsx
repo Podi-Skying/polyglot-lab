@@ -32,7 +32,7 @@ export function WeekBars({
             style={{ bottom: `${targetPct}%` }}
             aria-hidden
           >
-            <span className="absolute -top-5 right-0 text-[10px] text-muted">
+            <span className="absolute -top-5 right-0 text-xs text-muted">
               {t.stats.target} {target}
             </span>
           </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Coffee, Languages as LanguagesIcon } from "lucide-react";
 import { useAppData } from "@/components/layout/AppProvider";
@@ -9,7 +9,8 @@ import { Card, Disclosure } from "@/components/ui";
 import { Menu } from "@/components/ui/Menu";
 import { TaskList } from "@/components/dashboard/TaskList";
 import { TodayProgress } from "@/components/dashboard/TodayProgress";
-import { BossPanel, Hero, QuestCard, RecentCards, StatusBar, TodayTile, WorldMini, type Quest } from "@/components/dashboard/Adventure";
+import { Hero, QuestCard, RecentCards, StatusBar, type Quest } from "@/components/dashboard/Adventure";
+import { StudyLog } from "@/components/dashboard/StudyLog";
 import { hintText } from "@/components/dashboard/hintText";
 import { bossById, DISCOVERY_BATCH, PLACEMENT_ROUND, REGIONS, themeById, TRAINING_ROUND } from "@/data/realms";
 import { placedToday, placementQuest, sinStates } from "@/lib/cards/sins";
@@ -37,7 +38,11 @@ export default function DashboardPage() {
   const { t, locale } = useI18n();
   const N = useNames();
   const { settings, languages, today } = useAppData();
-  const router = useRouter();
+  // "⋯ → Log extra study" opens the plan with the log form (/?log=1).
+  const [logOpen, setLogOpen] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("log")) setLogOpen(true);
+  }, []);
 
   const data = useLiveQuery(async () => {
     const db = getDB();
@@ -90,7 +95,7 @@ export default function DashboardPage() {
   // The scene is in the first HTML, so the painting starts loading before the data is read.
   if (!data)
     return (
-      <div aria-busy="true">
+      <div role="status" aria-busy="true">
         <p className="sr-only">{t.loading}</p>
         <div className="h-12" aria-hidden />
         <div className="mt-5 grid gap-6 min-[1400px]:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]">
@@ -187,7 +192,10 @@ export default function DashboardPage() {
       label={t.learn.today.pageMenu}
       items={[
         { label: t.dashboard.regenerate, onSelect: () => void regenerateDailyPlan(today) },
-        { label: t.dashboard.logExtra, onSelect: () => router.push("/stats/?log=1") },
+        { label: t.dashboard.logExtra, onSelect: () => {
+          setLogOpen(true);
+          requestAnimationFrame(() => document.getElementById("study-log")?.scrollIntoView({ block: "start" }));
+        } },
       ]}
     />
   );
@@ -217,41 +225,30 @@ export default function DashboardPage() {
           <EmptyState icon={<Coffee className="size-6" aria-hidden />} title={t.dashboard.restDayTitle} body={t.dashboard.restDayBody} />
         </div>
       )}
-      <div className="mt-5 grid gap-6 min-[1400px]:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]">
+      {/* One column: the one quest and your recent cards. The world and its bosses live on the world map. */}
+      <div className="mx-auto mt-5 max-w-5xl">
         <div className="@container min-w-0">
           <Hero />
           {/* The quest card overlaps the bottom of the scene, as on the design board. */}
           <div className="relative z-10 -mt-12 sm:mx-4 sm:-mt-16">
             <QuestCard quest={quest} quickHref={quickHref(hasCards, hints)} />
           </div>
-          <div className="mt-6 grid gap-4 @2xl:grid-cols-[minmax(0,1fr)_11rem]">
+          <div className="mt-6">
             <RecentCards cards={recent} mastery={data.mastery} />
-            <div className="@2xl:pt-10">
-              <TodayTile verified={verified} total={planned.length} due={due} />
+          </div>
+        </div>
+        {/* The full plan and the extra-study log stay one tap away, not the first thing a procrastinator sees. */}
+        <div className="mt-5">
+          <Disclosure key={logOpen ? "open" : "closed"} open={logOpen} title={`${fmt(Q.fullPlan, { n: goal })} · ${verified}/${planned.length}`}>
+            <div className="space-y-4">
+              <TodayProgress goal={goal} sessions={data.sessions} verified={verified} total={planned.length} />
+              <TaskList tasks={data.tasks} languages={languages} hints={hints} evidence={evidence} />
+              <div id="study-log" className="scroll-mt-20">
+                <StudyLog sessions={data.sessions} languages={languages} date={today} />
+              </div>
             </div>
-          </div>
+          </Disclosure>
         </div>
-        <div className="min-w-0 space-y-6 md:max-[1399px]:grid md:max-[1399px]:grid-cols-2 md:max-[1399px]:items-start md:max-[1399px]:gap-6 md:max-[1399px]:space-y-0">
-          <WorldMini sins={sins} cleared={new Set(data.battleRuns.filter((r) => r.status === "victory").map((r) => r.bossId))} />
-          <BossPanel boss={boss} theme={theme} region={rs} />
-        </div>
-      </div>
-      <div className="mt-5 space-y-3">
-        {/* The full plan is still here, just not the first thing a procrastinator sees. */}
-        <Disclosure title={fmt(Q.fullPlan, { n: goal })}>
-          <div className="space-y-4">
-            <TodayProgress goal={goal} sessions={data.sessions} verified={verified} total={planned.length} />
-            <TaskList tasks={data.tasks} languages={languages} hints={hints} evidence={evidence} />
-          </div>
-        </Disclosure>
-        <Disclosure title={Q.howExp}>
-          <p className="text-sm text-muted">{Q.howExpBody}</p>
-          <ul className="mt-3 space-y-1 text-sm">
-            {Q.rules.map((r) => (
-              <li key={r}>· {r}</li>
-            ))}
-          </ul>
-        </Disclosure>
       </div>
     </div>
   );

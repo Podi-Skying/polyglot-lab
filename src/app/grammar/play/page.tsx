@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/ui/Loading";
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -82,7 +83,7 @@ function Play() {
 
   const timer = useStudyTimer(japanese && round && index < round.items.length ? { languageId: japanese.id, method: "chunks" } : null, today, IDLE_AFTER_MS.recall);
 
-  if (!attempts || !round) return <RealmFrame backdrop={false}>{t.loading}</RealmFrame>;
+  if (!attempts || !round) return <RealmFrame backdrop={false}><Loading label={t.loading} /></RealmFrame>;
   if (!japanese)
     return (
       <RealmFrame>

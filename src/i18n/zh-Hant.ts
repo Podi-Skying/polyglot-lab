@@ -5,7 +5,7 @@ export const zhHant = {
   appName: "Polyglot Lab",
   tagline: "Learn More. Speak Naturally. Think Globally.",
   loading: "載入中…",
-  nav: { explore: "今日探索", worldMap: "世界地圖", cardBook: "單字卡冊", growth: "成長紀錄", tagline: "Language Adventure", adventure: "冒險", world: "世界", collection: "收藏冊", today: "今天", learn: "學習", progress: "進度", materials: "教材", review: "複習", library: "句庫", languages: "我的語言", stats: "統計", settings: "設定" },
+  nav: { explore: "今日探索", worldMap: "世界地圖", cardBook: "單字卡冊", growth: "成長紀錄", tagline: "Language Adventure", adventure: "冒險", world: "世界", collection: "收藏冊", today: "今天", learn: "學習", progress: "進度", materials: "教材", review: "複習", library: "句庫", languages: "我的語言", stats: "統計", settings: "設定", skip: "跳到主要內容" },
   grammar: grammarZh,
   learn: learnZh,
   methods: {
@@ -90,7 +90,7 @@ export const zhHant = {
     pausedNote: "暫停中的語言不會出現在每日任務裡，紀錄都會保留。",
   },
   stats: {
-    title: "學習進度",
+    title: "成長紀錄",
     subtitle: "以下是實際記錄的學習時間；學習時間不等於語言能力。",
     weekOf: "{start} – {end}",
     prevWeek: "上一週",
@@ -105,6 +105,9 @@ export const zhHant = {
     byMethod: "學習方式",
     target: "目標",
     noData: "這週還沒有學習紀錄。",
+    cardLevels: "單字卡等級分布",
+    cardLevelsEmpty: "還沒有單字卡。",
+    cardsUnit: "{n} 張",
     consistencyGoal: "目標：每週至少 5 天",
     allTime: "累計",
     totalHours: "總學習時數",

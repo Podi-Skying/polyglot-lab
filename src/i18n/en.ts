@@ -6,7 +6,7 @@ export const en: Dictionary = {
   appName: "Polyglot Lab",
   tagline: "Learn More. Speak Naturally. Think Globally.",
   loading: "Loading…",
-  nav: { explore: "Today's quest", worldMap: "World map", cardBook: "Card book", growth: "Growth log", tagline: "Language Adventure", adventure: "Adventure", world: "World", collection: "Collection", today: "Today", learn: "Learn", progress: "Progress", materials: "Materials", review: "Review", library: "Library", languages: "Languages", stats: "Stats", settings: "Settings" },
+  nav: { explore: "Today's quest", worldMap: "World map", cardBook: "Card book", growth: "Growth log", tagline: "Language Adventure", adventure: "Adventure", world: "World", collection: "Collection", today: "Today", learn: "Learn", progress: "Progress", materials: "Materials", review: "Review", library: "Library", languages: "Languages", stats: "Stats", settings: "Settings", skip: "Skip to content" },
   grammar: grammarEn,
   learn: learnEn,
   methods: {
@@ -91,7 +91,7 @@ export const en: Dictionary = {
     pausedNote: "Paused languages are left out of daily tasks. Their records are kept.",
   },
   stats: {
-    title: "Progress",
+    title: "Growth log",
     subtitle: "Actual logged study time. Study time is not the same as proficiency.",
     weekOf: "{start} – {end}",
     prevWeek: "Previous week",
@@ -106,6 +106,9 @@ export const en: Dictionary = {
     byMethod: "By method",
     target: "Target",
     noData: "No study logged this week yet.",
+    cardLevels: "Word cards by level",
+    cardLevelsEmpty: "No word cards yet.",
+    cardsUnit: "{n} cards",
     consistencyGoal: "Goal: at least 5 days a week",
     allTime: "All time",
     totalHours: "Total study hours",

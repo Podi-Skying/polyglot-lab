@@ -157,8 +157,53 @@ body {
   50% { transform: translate(-40px, 55vh) rotate(200deg); }
   100% { transform: translate(20px, 110vh) rotate(400deg); }
 }
+/* England's rose: larger, rounder, deep red petals that fall slower and sway more. */
+.world-petals--rose span {
+  width: 13px;
+  height: 11px;
+  border-radius: 60% 60% 50% 50% / 70% 70% 40% 40%;
+  background: radial-gradient(circle at 40% 30%, #f07b8c, #a8203a 70%);
+  opacity: 0.75;
+  animation-name: world-rose-petal;
+}
+@keyframes world-rose-petal {
+  0% { transform: translate(0, 0) rotate(0deg) rotateX(0deg); }
+  33% { transform: translate(50px, 36vh) rotate(120deg) rotateX(60deg); }
+  66% { transform: translate(-30px, 72vh) rotate(220deg) rotateX(0deg); }
+  100% { transform: translate(30px, 110vh) rotate(320deg) rotateX(50deg); }
+}
 @media (prefers-reduced-motion: reduce) {
   .world-petals { display: none; }
+}
+
+/* Loading skeleton: a slow sheen, never a spinner. Static under reduced motion. */
+.skeleton {
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0.04) 30%, rgba(255, 255, 255, 0.09) 50%, rgba(255, 255, 255, 0.04) 70%);
+  background-size: 300% 100%;
+  animation: skeleton-sheen 1.6s ease-in-out infinite;
+}
+@keyframes skeleton-sheen {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+}
+
+/* Less transparency: glass panels turn solid. More contrast: firmer borders and brighter secondary text. */
+@media (prefers-reduced-transparency: reduce) {
+  .backdrop-blur,
+  .backdrop-blur-sm {
+    backdrop-filter: none !important;
+    background-color: #0e1522 !important;
+  }
+  .world-petals { display: none; }
+}
+@media (prefers-contrast: more) {
+  :root {
+    --text-muted: #d3d9df;
+    --border: #6b7b8c;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .realm-hit,

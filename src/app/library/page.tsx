@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/ui/Loading";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -63,7 +64,7 @@ export default function LibraryPage() {
     return m;
   }, [data]);
 
-  if (!data) return <p className="text-sm text-muted">{t.loading}</p>;
+  if (!data) return <Loading label={t.loading} />;
 
   const langById = new Map(languages.map((l) => [l.id, l]));
   const unitLabel = (unitId?: string) => {

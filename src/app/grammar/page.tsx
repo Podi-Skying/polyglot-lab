@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/ui/Loading";
 import Link from "next/link";
 import { BookOpen, Check, Hammer, Lock, Tent } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
@@ -16,7 +17,7 @@ export default function GrammarPage() {
   const en = locale === "en";
   const { attempts, japanese, today } = useGrammarData();
 
-  if (!attempts) return <RealmFrame>{t.loading}</RealmFrame>;
+  if (!attempts) return <RealmFrame backdrop={false}><Loading label={t.loading} /></RealmFrame>;
 
   const chapters = chapterStates(attempts);
   const due = new Set(dueGrammar(attempts, today));
@@ -71,7 +72,7 @@ export default function GrammarPage() {
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2 font-medium">
                       {node.title}
-                      {rec && <span className="rounded-full bg-[var(--primary)]/15 px-2 py-0.5 text-[11px] text-[var(--primary)]">{t.learn.game.recommended}</span>}
+                      {rec && <span className="rounded-full bg-[var(--primary)]/15 px-2 py-0.5 text-xs text-[var(--primary)]">{t.learn.game.recommended}</span>}
                     </span>
                     <span className="block text-sm text-muted">{node.body}</span>
                   </span>

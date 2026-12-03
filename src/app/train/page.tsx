@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/ui/Loading";
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -113,7 +114,7 @@ function Training() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, feedback]);
 
-  if (!data || !round) return <RealmFrame backdrop={false}>{t.loading}</RealmFrame>;
+  if (!data || !round) return <RealmFrame backdrop={false}><Loading label={t.loading} /></RealmFrame>;
 
   if (round.questions.length === 0)
     return (

@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/ui/Loading";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -66,7 +67,7 @@ function Battle() {
     if (q && q.type !== "context_selection" && !result) inputRef.current?.focus();
   }, [q, result]);
 
-  if (!live || !data) return <RealmFrame backdrop={false}>{t.loading}</RealmFrame>;
+  if (!live || !data) return <RealmFrame backdrop={false}><Loading label={t.loading} /></RealmFrame>;
   if (!run || !boss || !theme)
     return (
       <RealmFrame>

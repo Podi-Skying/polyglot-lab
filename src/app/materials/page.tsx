@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/ui/Loading";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -34,7 +35,7 @@ export default function MaterialsPage() {
     return { materials, units, activities };
   }, []);
 
-  if (!data) return <p className="text-sm text-muted">{t.loading}</p>;
+  if (!data) return <Loading label={t.loading} />;
 
   const langById = new Map(languages.map((l) => [l.id, l]));
   const q = query.trim().toLowerCase();

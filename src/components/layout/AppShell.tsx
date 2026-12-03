@@ -35,6 +35,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="relative isolate min-h-dvh md:flex" data-world={world ?? undefined}>
+      {/* Keyboard users jump past the navigation straight to the page. */}
+      <a href="#main" className="sr-only z-50 rounded-xl bg-[var(--primary)] px-4 py-3 font-semibold text-[var(--on-primary)] focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
+        {t.nav.skip}
+      </a>
       {/* Decorative layer: mist, light motes and plant silhouettes in the bottom corners. */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden>
         <WorldBackdrop lang={world} />
@@ -98,7 +102,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </Link>
       </header>
 
-      <main className={`min-w-0 flex-1 md:pb-0 ${focus ? "pb-[env(safe-area-inset-bottom)]" : "pb-24"}`}>
+      <main id="main" tabIndex={-1} className={`min-w-0 outline-none flex-1 md:pb-0 ${focus ? "pb-[env(safe-area-inset-bottom)]" : "pb-24"}`}>
         <div className={`mx-auto w-full px-4 py-6 sm:px-6 lg:py-8 ${wide ? "max-w-[96rem] lg:px-8" : "max-w-5xl lg:px-10 lg:py-10"}`}>{children}</div>
       </main>
 

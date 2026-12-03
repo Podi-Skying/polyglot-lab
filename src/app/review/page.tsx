@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/ui/Loading";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -47,7 +48,7 @@ function Review() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, autoStart]);
 
-  if (!data) return <p className="text-sm text-muted">{t.loading}</p>;
+  if (!data) return <Loading label={t.loading} />;
 
   const inLang = data.filter((r) => lang === "all" || r.card.languageId === lang);
   const due = inLang.filter((r) => r.card.dueDate <= today);

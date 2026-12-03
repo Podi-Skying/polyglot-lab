@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/ui/Loading";
 import { createContext, useContext, useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ensureSeeded, getDB } from "@/lib/db";
@@ -67,8 +68,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   if (!ready || !settings || !shown) {
     return (
-      <div className="flex min-h-dvh items-center justify-center text-sm text-muted" aria-busy="true">
-        {t.loading}
+      <div className="mx-auto max-w-3xl px-4 py-10">
+        <Loading label={t.loading} />
       </div>
     );
   }

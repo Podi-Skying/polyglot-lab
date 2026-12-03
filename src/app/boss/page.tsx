@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/ui/Loading";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -47,7 +48,7 @@ function BossGate() {
   }, [data, boss, picked, saved, cards]);
 
   if (!boss || !theme) return <RealmFrame>{G.noRun}</RealmFrame>;
-  if (!data || !picked) return <RealmFrame>{t.loading}</RealmFrame>;
+  if (!data || !picked) return <RealmFrame><Loading label={t.loading} /></RealmFrame>;
 
   const deckIds = picked;
   const gate = gateStatus(boss, cards, data.mastery, deckIds.length);

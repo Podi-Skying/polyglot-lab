@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/ui/Loading";
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -64,7 +65,7 @@ function UnitView() {
     IDLE_AFTER_MS.recall,
   );
 
-  if (!data) return <p className="text-sm text-muted">{t.loading}</p>;
+  if (!data) return <Loading label={t.loading} />;
   if (!data.unit) return <Card><p className="text-sm">{L.unit.notFound}</p></Card>;
 
   const { unit, material, siblings, card, activities } = data;

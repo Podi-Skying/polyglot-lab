@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/ui/Loading";
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -54,7 +55,7 @@ function MaterialView() {
     return { material, units, cards, dueLoad };
   }, [id, today]);
 
-  if (!data) return <p className="text-sm text-muted">{t.loading}</p>;
+  if (!data) return <Loading label={t.loading} />;
   if (!data.material) {
     return (
       <Card>

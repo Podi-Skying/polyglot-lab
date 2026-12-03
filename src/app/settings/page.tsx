@@ -188,11 +188,13 @@ export default function SettingsPage() {
         </Card>
 
         <Card aria-labelledby="roadmap" className="lg:col-span-2">
+          {/* How EXP works lives here, out of Today's way. */}
           <h2 id="roadmap" className="mb-3 text-lg font-semibold">
-            {t.settings.roadmap}
+            {t.learn.quest.howExp}
           </h2>
-          <ul className="grid gap-2 text-sm sm:grid-cols-2">
-            {t.settings.roadmapItems.map((item) => (
+          <p className="text-sm text-muted">{t.learn.quest.howExpBody}</p>
+          <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+            {t.learn.quest.rules.map((item) => (
               <li key={item} className="flex items-start gap-2">
                 <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-muted" />
                 {item}
@@ -281,7 +283,7 @@ function EnglishVoice() {
         </select>
       </div>
       <p className="mt-1 text-xs text-muted">{t.settings.englishVoiceHint}</p>
-      <button type="button" onClick={() => { unlockAudio(); void speakNatural("Welcome to Polyglot Lab. Let's learn some new words today."); }} className="mt-2 text-xs text-[var(--primary)] underline-offset-2 hover:underline">
+      <button type="button" onClick={() => { unlockAudio(); void speakNatural("Welcome to Polyglot Lab. Let's learn some new words today."); }} className="mt-1 inline-flex min-h-11 items-center text-sm text-[var(--primary)] underline-offset-2 hover:underline">
         ▶ {t.settings.voiceTry}
       </button>
     </div>

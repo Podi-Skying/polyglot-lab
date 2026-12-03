@@ -169,7 +169,11 @@ export function BoardHeading({ title, sub, action }: { title: string; sub?: stri
       <h2 className="flex min-w-0 items-baseline gap-2.5 whitespace-nowrap">
         <Sparkles className="size-5 translate-y-0.5 text-[var(--gold)]" aria-hidden />
         <span className="font-display text-xl text-text">{title}</span>
-        {sub && <span className="hidden text-sm text-muted sm:inline">{sub}</span>}
+        {sub && (
+          <span lang="en" aria-hidden className="hidden text-sm text-muted sm:inline">
+            {sub}
+          </span>
+        )}
       </h2>
       {action}
     </div>
@@ -217,10 +221,14 @@ export function RecentCards({ cards, mastery }: { cards: Vocabulary[]; mastery: 
           );
         })}
         {Array.from({ length: empty }, (_, i) => (
+          // Only the first empty slot is a stop for keyboard and screen readers; the rest repeat it.
           <Link
             key={`slot-${i}`}
             href="/world/"
             title={Q.cardSlotHint}
+            aria-label={i === 0 ? `${Q.cardSlot} · ${Q.cardSlotHint}` : undefined}
+            aria-hidden={i > 0 || undefined}
+            tabIndex={i > 0 ? -1 : undefined}
             className="relative flex aspect-[4/3] flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl text-center transition-transform duration-100 hover:-translate-y-0.5 active:scale-[0.98] @lg:aspect-[3/4]"
           >
             {/* A face-down card: the empty frame, dimmed, waiting to be discovered. */}
