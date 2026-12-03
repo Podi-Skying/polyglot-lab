@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Check, Circle, Swords, Wand2 } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
+import { useNames } from "@/lib/names";
 import { BOSSES, bossById, themeById } from "@/data/realms";
 import { autoDeck, gateStatus, isDeckEligible, type GateRequirement } from "@/lib/cards/battle";
 import { saveDeck, startBattle } from "@/lib/db/cards";
@@ -23,6 +24,7 @@ export default function BossPage() {
 
 function BossGate() {
   const { t } = useI18n();
+  const N = useNames();
   const G = t.learn.game;
   const router = useRouter();
   // /boss/ with no id opens the first boss rather than a dead end.
@@ -85,10 +87,10 @@ function BossGate() {
         <BossPortrait className="mx-auto h-44 w-36 sm:h-52 sm:w-44" />
         <div>
           <p className="text-xs font-semibold tracking-widest text-[var(--gold)] uppercase">{G.gateTitle}</p>
-          <h1 className="mt-1 text-2xl font-semibold">{boss.nameZh}</h1>
-          <p className="text-sm text-muted">{boss.name}</p>
-          <p className="mt-2 text-sm">{fmt(G.theme, { name: theme.name })}</p>
-          <p className="mt-2 text-sm text-muted">{boss.description}</p>
+          <h1 className="mt-1 text-2xl font-semibold">{N.boss(boss)}</h1>
+          {!N.en && <p className="text-sm text-muted">{boss.name}</p>}
+          <p className="mt-2 text-sm">{fmt(G.theme, { name: N.theme(theme) })}</p>
+          <p className="mt-2 text-sm text-muted">{N.bossDescription(boss)}</p>
           <p className="mt-2 text-xs text-muted">
             {fmt(G.recommendedLevel, { n: boss.recommendedLevel })}
             {wins > 0 && <> · {fmt(G.clearedTimes, { n: wins })}</>}

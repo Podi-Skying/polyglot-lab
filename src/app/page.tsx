@@ -17,6 +17,7 @@ import { masteryMap } from "@/lib/cards/mastery";
 import { regionState } from "@/lib/cards/region";
 import { playerProgress } from "@/lib/game/progress";
 import { fmt, useI18n } from "@/i18n";
+import { useNames } from "@/lib/names";
 import { getDB } from "@/lib/db";
 import { regenerateDailyPlan } from "@/lib/db/actions";
 import { parseDateKey } from "@/lib/dates";
@@ -32,6 +33,7 @@ import { nextStep, quickHref } from "@/lib/evidence/start";
  */
 export default function DashboardPage() {
   const { t, locale } = useI18n();
+  const N = useNames();
   const { settings, languages, today } = useAppData();
   const router = useRouter();
 
@@ -121,7 +123,7 @@ export default function DashboardPage() {
   const Q = t.learn.quest;
   const planNext = next && next.hint.kind !== "cards" ? { href: next.href, label: `${Q.otherQuest}：${hintText(next.hint, t)}` } : undefined;
   const eyebrow: Quest["eyebrow"] = questState === "recover" ? "recover" : questState === "new" ? "welcome" : "main";
-  const regionName = `${region.name} · ${region.nameEn}`;
+  const regionName = N.regionFull(region);
   const sins = sinStates(data, dueIds);
   const retest = placementQuest(sins, placedToday(data.vocabulary, data.cardAttempts, today));
   let quest: Quest | null = null;
@@ -130,8 +132,8 @@ export default function DashboardPage() {
   else if (retest)
     quest = {
       eyebrow,
-      regionName: `${retest.sin.nameZh} · ${retest.sin.character}`,
-      title: fmt(Q.questRetest, { sin: retest.sin.nameZh, n: Math.min(PLACEMENT_ROUND, retest.left) }),
+      regionName: `${N.sin(retest.sin)} · ${retest.sin.character}`,
+      title: fmt(Q.questRetest, { sin: N.sin(retest.sin), n: Math.min(PLACEMENT_ROUND, retest.left) }),
       body: fmt(Q.questRetestBody, { n: retest.pending }),
       href: `/train/?theme=${retest.sin.id}&retest=1`,
       minutes: 5,
@@ -142,8 +144,8 @@ export default function DashboardPage() {
     quest = {
       eyebrow,
       regionName,
-      title: fmt(Q.questTrain, { theme: theme.name, n: Math.min(TRAINING_ROUND, (rs.weak.length || rs.belowSkilled.length)) }),
-      body: fmt(Q.questTrainBody, { boss: boss.nameZh }),
+      title: fmt(Q.questTrain, { theme: N.theme(theme), n: Math.min(TRAINING_ROUND, (rs.weak.length || rs.belowSkilled.length)) }),
+      body: fmt(Q.questTrainBody, { boss: N.boss(boss) }),
       href: `/train/?theme=${theme.id}`,
       minutes: 5,
       // Recall +3 and a sentence +5 for each card in the round.
@@ -151,9 +153,9 @@ export default function DashboardPage() {
       secondary: planNext,
     };
   else if (rs.recommended === "discovery" && rs.undiscovered > 0)
-    quest = { eyebrow, regionName, title: fmt(Q.questDiscover, { theme: theme.name, n: Math.min(DISCOVERY_BATCH, rs.undiscovered) }), body: Q.questDiscoverBody, href: "/world/", minutes: 3, exp: Math.min(DISCOVERY_BATCH, rs.undiscovered) * 5, secondary: planNext };
+    quest = { eyebrow, regionName, title: fmt(Q.questDiscover, { theme: N.theme(theme), n: Math.min(DISCOVERY_BATCH, rs.undiscovered) }), body: Q.questDiscoverBody, href: "/world/", minutes: 3, exp: Math.min(DISCOVERY_BATCH, rs.undiscovered) * 5, secondary: planNext };
   else if (rs.gate.open && !rs.cleared)
-    quest = { eyebrow, regionName, title: fmt(Q.questGate, { boss: boss.nameZh }), body: Q.questGateBody, href: `/boss/?id=${boss.id}`, minutes: 8, exp: 20, secondary: planNext };
+    quest = { eyebrow, regionName, title: fmt(Q.questGate, { boss: N.boss(boss) }), body: Q.questGateBody, href: `/boss/?id=${boss.id}`, minutes: 8, exp: 20, secondary: planNext };
   else if (next) quest = { eyebrow, title: hintText(next.hint, t), body: Q.mainBody, href: next.href, minutes: 5, exp: 10 };
 
   const recent = [...data.vocabulary]

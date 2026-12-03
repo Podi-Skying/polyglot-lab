@@ -12,10 +12,12 @@ import { sinStates } from "@/lib/cards/sins";
 import { SinMedallion } from "@/components/game/SinMedallion";
 import { CardTile, GameSwitch, RealmFrame, realmPrimary } from "@/components/game/ui";
 import { useGameData } from "@/components/game/useGameData";
+import { useNames } from "@/lib/names";
 
 
 export default function WorldPage() {
   const { t } = useI18n();
+  const N = useNames();
   const G = t.learn.game;
   const { data, today, english, dueIds } = useGameData();
   const [found, setFound] = useState<string[]>([]);
@@ -47,10 +49,10 @@ export default function WorldPage() {
                 <Lock className="relative size-5 shrink-0 text-text/80" aria-hidden />
                 <div className="relative min-w-0">
                   <h2 className="font-semibold">
-                    {region.name} <span className="text-sm font-normal text-muted">{region.nameEn}</span>
+                    {N.region(region)} {!N.en && <span className="text-sm font-normal text-muted">{region.nameEn}</span>}
                   </h2>
                   <p className="text-sm text-muted">
-                    {region.lore} {G.comingSoon}
+                    {N.lore(region)} {G.comingSoon}
                   </p>
                 </div>
               </section>
@@ -110,7 +112,7 @@ export default function WorldPage() {
             {
               key: "gate",
               icon: cleared ? <Castle className="size-5" aria-hidden /> : <Swords className="size-5" aria-hidden />,
-              title: `${G.nodes.gate} · ${boss.nameZh}`,
+              title: `${G.nodes.gate} · ${N.boss(boss)}`,
               body: cleared
                 ? G.cleared
                 : `${G.reqCollect} ${gate.requirements[0].have}/${gate.requirements[0].need} · ${fmt(G.reqTrained, { l: gate.requirements[1].level ?? 0 })} ${gate.requirements[1].have}/${gate.requirements[1].need} · ${fmt(G.reqSkilled, { l: gate.requirements[2].level ?? 0 })} ${gate.requirements[2].have}/${gate.requirements[2].need}`,
@@ -124,11 +126,11 @@ export default function WorldPage() {
 
           return (
             <section key={region.id} className="rounded-3xl border border-white/10 bg-black/25 p-5 backdrop-blur-sm sm:p-6">
-              <p className="text-xs font-semibold tracking-widest text-[var(--gold)] uppercase">{region.nameEn}</p>
-              <h2 className="mt-1 text-xl font-semibold">{region.name}</h2>
-              <p className="mt-1 text-sm text-muted">{region.lore}</p>
+              {!N.en && <p className="text-xs font-semibold tracking-widest text-[var(--gold)] uppercase">{region.nameEn}</p>}
+              <h2 className="mt-1 text-xl font-semibold">{N.region(region)}</h2>
+              <p className="mt-1 text-sm text-muted">{N.lore(region)}</p>
               <p className="mt-2 text-xs text-muted">
-                {theme.name} · {fmt(G.cards, { n: `${cards.length}/${theme.words.length}` })}
+                {N.theme(theme)} · {fmt(G.cards, { n: `${cards.length}/${theme.words.length}` })}
               </p>
 
               <ol className="relative mt-5 space-y-3 before:absolute before:top-4 before:bottom-4 before:left-[1.2rem] before:border-l before:border-dashed before:border-[var(--gold)]/30">
@@ -213,10 +215,10 @@ export default function WorldPage() {
                           <SinMedallion sin={sin} className="size-12 shrink-0" />
                           <div className="min-w-0 flex-1">
                             <h3 className="font-display text-lg">
-                              {sin.nameZh} <span className="text-sm text-muted">{sin.nameEn}</span>
+                              {N.sin(sin)} {!N.en && <span className="text-sm text-muted">{sin.nameEn}</span>}
                             </h3>
                             <p className="text-xs text-muted">
-                              {sin.character} · {fmt(G.sins.element, { e: sin.element })} · {sin.topics}
+                              {sin.character} · {fmt(G.sins.element, { e: N.element(sin) })} · {N.topics(sin)}
                             </p>
                           </div>
                         </div>
@@ -254,9 +256,9 @@ export default function WorldPage() {
                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-dashed border-white/10 p-4">
                   <ul className="flex flex-1 flex-wrap gap-x-4 gap-y-3">
                     {empty.map(({ sin }) => (
-                      <li key={sin.id} className="flex items-center gap-2" title={`${sin.character} · ${sin.topics}`}>
+                      <li key={sin.id} className="flex items-center gap-2" title={`${sin.character} · ${N.topics(sin)}`}>
                         <SinMedallion sin={sin} dim className="size-9 shrink-0" />
-                        <span className="text-sm text-muted">{sin.nameZh}</span>
+                        <span className="text-sm text-muted">{N.sin(sin)}</span>
                       </li>
                     ))}
                   </ul>

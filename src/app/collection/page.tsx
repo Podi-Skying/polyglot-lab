@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { FileUp, X } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
+import { useNames } from "@/lib/names";
 import { MASTERY_LEVELS, type MasteryLevel, type Vocabulary } from "@/types";
 import { SINS, THEMES } from "@/data/realms";
 import type { CardMastery } from "@/lib/cards/mastery";
@@ -16,6 +17,7 @@ import { useModal } from "@/hooks/useModal";
 
 export default function CollectionPage() {
   const { t } = useI18n();
+  const N = useNames();
   const G = t.learn.game;
   const { data, dueIds, english } = useGameData();
   const [importing, setImporting] = useState(false);
@@ -72,7 +74,7 @@ export default function CollectionPage() {
         <>
           {(THEMES.length > 0 || hasOther) && (
             <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label={G.region}>
-              {[{ id: "all", name: G.filterAll }, ...THEMES.map((x) => ({ id: x.id, name: x.name })), ...SINS.filter((x) => data.vocabulary.some((v) => v.themeIds?.includes(x.id))).map((x) => ({ id: x.id, name: x.nameZh })), ...(hasOther ? [{ id: "other", name: G.filterOther }] : [])].map((x) => (
+              {[{ id: "all", name: G.filterAll }, ...THEMES.map((x) => ({ id: x.id, name: N.theme(x) })), ...SINS.filter((x) => data.vocabulary.some((v) => v.themeIds?.includes(x.id))).map((x) => ({ id: x.id, name: N.sin(x) })), ...(hasOther ? [{ id: "other", name: G.filterOther }] : [])].map((x) => (
                 <Chip key={x.id} active={theme === x.id} onClick={() => setTheme(x.id)}>
                   {x.name}
                 </Chip>

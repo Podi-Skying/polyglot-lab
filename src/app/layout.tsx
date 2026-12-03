@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   title: "Polyglot Lab",
   description: "免費、本機優先的個人多語言學習平台 · Learn More. Speak Naturally. Think Globally.",
   manifest: `${BASE_PATH}/manifest.json`,
-  icons: { icon: `${BASE_PATH}/icon.svg`, apple: `${BASE_PATH}/icon.svg` },
+  icons: { icon: `${BASE_PATH}/icon-192.png`, apple: `${BASE_PATH}/apple-icon.png` },
   appleWebApp: { capable: true, title: "Polyglot Lab", statusBarStyle: "default" },
 };
 

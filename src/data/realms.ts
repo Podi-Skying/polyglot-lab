@@ -48,6 +48,7 @@ export interface BossDef {
   themeId: string;
   regionId: string;
   description: string;
+  descriptionEn: string;
   requiredCardCount: number;
   /** At least this many cards at `masteryLevel` or higher… */
   minimumMasteryCount: number;
@@ -80,10 +81,12 @@ export interface RegionDef {
   nameEn: string;
   /** The theme in one word, shown under the name on the map. */
   subject: string;
+  subjectEn: string;
   themeId?: string;
   bossId?: string;
   /** Short atmosphere line. */
   lore: string;
+  loreEn: string;
   available: boolean;
 }
 
@@ -130,6 +133,7 @@ const FORGOTTEN_GUARDIAN: BossDef = {
   themeId: "emotions",
   regionId: "forgotten-cavern",
   description: "洞窟深處的石像守衛吞下了旅人遺忘的情緒詞。每說對一個詞，它胸口的燈就暗一分。",
+  descriptionEn: "Deep in the cavern, a stone guardian has swallowed the feeling words travellers forgot. Each word you say right dims the lamp in its chest.",
   requiredCardCount: 12,
   minimumMasteryCount: 8,
   masteryLevel: 2,
@@ -201,7 +205,7 @@ export const THEMES: ThemeDef[] = [EMOTIONS];
 export const BOSSES: BossDef[] = [FORGOTTEN_GUARDIAN];
 
 export const REGIONS: RegionDef[] = [
-  { id: "forgotten-cavern", name: "遺忘洞窟", nameEn: "The Forgotten Cavern", subject: "新手", themeId: "emotions", bossId: "forgotten-guardian", lore: "霧氣裡漂著被遺忘的情緒詞。把它們找回來，守衛才會讓路。", available: true },
+  { id: "forgotten-cavern", name: "遺忘洞窟", nameEn: "The Forgotten Cavern", subject: "新手", subjectEn: "Tutorial", themeId: "emotions", bossId: "forgotten-guardian", lore: "霧氣裡漂著被遺忘的情緒詞。把它們找回來，守衛才會讓路。", loreEn: "Forgotten feeling words drift in the mist. Bring them back and the guardian will let you pass.", available: true },
 ];
 
 /* ------------------------------- the seven sins ------------------------------ */
@@ -222,16 +226,17 @@ export interface SinDef {
   /** Accent colour for the sin's medallion and frame. */
   color: string;
   topics: string;
+  topicsEn: string;
 }
 
 export const SINS: SinDef[] = [
-  { id: "pride", nameZh: "傲慢", nameEn: "Pride", character: "Lucifer", element: "光", elementEn: "Light", color: "#f2dc9b", topics: "自信、權威、判斷、論證" },
-  { id: "envy", nameZh: "嫉妒", nameEn: "Envy", character: "Leviathan", element: "水", elementEn: "Water", color: "#7fb6e0", topics: "比較、慾望、情緒、競爭" },
-  { id: "wrath", nameZh: "憤怒", nameEn: "Wrath", character: "Samael", element: "火", elementEn: "Fire", color: "#e8876a", topics: "衝突、批評、反抗、強烈情緒" },
-  { id: "sloth", nameZh: "怠惰", nameEn: "Sloth", character: "Belphegor", element: "土", elementEn: "Earth", color: "#b9a27a", topics: "惰性、效率、行動、習慣" },
-  { id: "greed", nameZh: "貪婪", nameEn: "Greed", character: "Mammon", element: "金屬", elementEn: "Metal", color: "#c9cfd6", topics: "財富、交易、資源、利益" },
-  { id: "gluttony", nameZh: "暴食", nameEn: "Gluttony", character: "Beelzebub", element: "冰", elementEn: "Ice", color: "#a8e3ef", topics: "過量、食慾、消耗、滿足" },
-  { id: "lust", nameZh: "色慾", nameEn: "Lust", character: "Asmodeus", element: "木", elementEn: "Wood", color: "#9fd39a", topics: "吸引力、感官、魅力、人際關係" },
+  { id: "pride", nameZh: "傲慢", nameEn: "Pride", character: "Lucifer", element: "光", elementEn: "Light", color: "#f2dc9b", topics: "自信、權威、判斷、論證", topicsEn: "confidence, authority, judgement, argument" },
+  { id: "envy", nameZh: "嫉妒", nameEn: "Envy", character: "Leviathan", element: "水", elementEn: "Water", color: "#7fb6e0", topics: "比較、慾望、情緒、競爭", topicsEn: "comparison, desire, emotion, competition" },
+  { id: "wrath", nameZh: "憤怒", nameEn: "Wrath", character: "Samael", element: "火", elementEn: "Fire", color: "#e8876a", topics: "衝突、批評、反抗、強烈情緒", topicsEn: "conflict, criticism, resistance, strong feelings" },
+  { id: "sloth", nameZh: "怠惰", nameEn: "Sloth", character: "Belphegor", element: "土", elementEn: "Earth", color: "#b9a27a", topics: "惰性、效率、行動、習慣", topicsEn: "inertia, efficiency, action, habits" },
+  { id: "greed", nameZh: "貪婪", nameEn: "Greed", character: "Mammon", element: "金屬", elementEn: "Metal", color: "#c9cfd6", topics: "財富、交易、資源、利益", topicsEn: "wealth, trade, resources, profit" },
+  { id: "gluttony", nameZh: "暴食", nameEn: "Gluttony", character: "Beelzebub", element: "冰", elementEn: "Ice", color: "#a8e3ef", topics: "過量、食慾、消耗、滿足", topicsEn: "excess, appetite, consumption, satisfaction" },
+  { id: "lust", nameZh: "色慾", nameEn: "Lust", character: "Asmodeus", element: "木", elementEn: "Wood", color: "#9fd39a", topics: "吸引力、感官、魅力、人際關係", topicsEn: "attraction, the senses, charm, relationships" },
 ];
 
 export const sinById = (id: string) => SINS.find((x) => x.id === id);

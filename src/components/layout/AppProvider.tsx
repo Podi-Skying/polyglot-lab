@@ -6,6 +6,7 @@ import { ensureSeeded, getDB } from "@/lib/db";
 import { ensureDailyPlan } from "@/lib/db/actions";
 import type { AppSettings, Language } from "@/types";
 import { I18nProvider, dictionaries, fmt } from "@/i18n";
+import { LANGUAGE_EN } from "@/lib/names";
 import { useToday } from "@/hooks/useToday";
 
 interface AppData {
@@ -59,7 +60,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!ready || !settings || !languages) {
+  // Preset languages are stored with Chinese names; the English interface shows English ones.
+  // Display only: nothing below writes a language's name back.
+  const en = settings?.interfaceLanguage === "en";
+  const shown = en && languages ? languages.map((l) => (LANGUAGE_EN[l.code] ? { ...l, name: LANGUAGE_EN[l.code] } : l)) : languages;
+
+  if (!ready || !settings || !shown) {
     return (
       <div className="flex min-h-dvh items-center justify-center text-sm text-muted" aria-busy="true">
         {t.loading}
@@ -69,7 +75,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <I18nProvider locale={settings.interfaceLanguage}>
-      <AppContext.Provider value={{ settings, languages, today }}>{children}</AppContext.Provider>
+      <AppContext.Provider value={{ settings, languages: shown, today }}>{children}</AppContext.Provider>
     </I18nProvider>
   );
 }

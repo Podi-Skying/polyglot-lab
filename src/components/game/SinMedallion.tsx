@@ -1,7 +1,11 @@
+"use client";
+
 import type { SinDef } from "@/data/realms";
+import { useNames } from "@/lib/names";
 
 /** A round seal for a sin: its element colour, its first character, and a ring of seven marks. */
 export function SinMedallion({ sin, dim, className = "" }: { sin: SinDef; dim?: boolean; className?: string }) {
+  const N = useNames();
   return (
     <span
       className={`relative inline-flex items-center justify-center rounded-full ${className}`}
@@ -13,7 +17,7 @@ export function SinMedallion({ sin, dim, className = "" }: { sin: SinDef; dim?: 
       aria-hidden
     >
       <span className="font-display text-[1.1em] leading-none" style={{ color: sin.color }}>
-        {sin.nameZh[0]}
+        {N.sin(sin)[0]}
       </span>
     </span>
   );

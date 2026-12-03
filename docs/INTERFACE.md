@@ -32,3 +32,5 @@ Dark fantasy palette from Kai's design board (2026-12-02), used everywhere: cave
 8. **Tap targets are at least 44 px tall**, text links included.
 9. **Dialogs are modal.** Focus moves into the dialog, Tab stays inside, Escape closes it, the page behind doesn't scroll, and focus returns to what opened it (`src/hooks/useModal.ts`).
 10. **A card nobody has answered yet goes to training, not review.** It isn't counted as due until its first answer.
+11. **One language at a time.** Game names (regions, themes, bosses, sins, elements, topics) and preset language names follow the interface language (`useNames` in `src/lib/names.ts`; language names are swapped in `AppProvider`). The Chinese interface may add the English name as a subtitle; the English interface shows English only. Word meanings stay in Chinese because they are what the learner studies.
+12. **The avatar is painted.** Sidebar, phone header and app icons use the cat's head cropped from Kai's `cat-explorer` art (`public/art/avatar-cat.webp`, `icon-192.png`, `icon-512.png`, `apple-icon.png`).

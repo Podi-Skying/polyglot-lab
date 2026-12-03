@@ -427,6 +427,7 @@ export const learnEn: typeof learnZh = {
     statStreak: "Streak",
     statDelayed: "Delayed recalls",
     days: "{n} days",
+    day: "{n} day",
     sentences: "{n}",
     streakHint: "One missed day won't reset it",
     fullPlan: "Full plan ({n} min)",

@@ -19,7 +19,10 @@ export function useI18n() {
   return useContext(I18nContext);
 }
 
+/** English nouns that follow a count in the dictionaries; "1 cards" becomes "1 card". */
+const SINGULAR = /\b1 ((?:[a-z]+ )?)(card|word|day|minute|item|mistake|sentence|chunk|unit|task|exercise|review)s\b/gi;
+
 /** Replace {name} placeholders. */
 export function fmt(template: string, vars: Record<string, string | number>): string {
-  return template.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? `{${k}}`));
+  return template.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? `{${k}}`)).replace(SINGULAR, "1 $1$2");
 }

@@ -6,6 +6,7 @@ import { fmt, useI18n } from "@/i18n";
 import { SINS } from "@/data/realms";
 import { applyImport, fillMissingDefinitions, planImport, type ImportPlan, type ImportResult } from "@/lib/import/leitner";
 import { useModal } from "@/hooks/useModal";
+import { useNames } from "@/lib/names";
 import { realmGhost, realmPrimary, realmSecondary } from "./ui";
 
 /**
@@ -14,6 +15,7 @@ import { realmGhost, realmPrimary, realmSecondary } from "./ui";
  */
 export function ImportSheet({ languageId, onClose }: { languageId: string; onClose: () => void }) {
   const { t } = useI18n();
+  const N = useNames();
   const I = t.learn.game.import;
   const [plan, setPlan] = useState<ImportPlan | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -91,7 +93,7 @@ export function ImportSheet({ languageId, onClose }: { languageId: string; onClo
             <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
               {SINS.map((s) => (
                 <li key={s.id} className="rounded-lg bg-black/30 px-2 py-1.5">
-                  <span style={{ color: s.color }}>{s.nameZh}</span> <span className="tabular-nums text-muted">{plan.bySin[s.id] ?? 0}</span>
+                  <span style={{ color: s.color }}>{N.sin(s)}</span> <span className="tabular-nums text-muted">{plan.bySin[s.id] ?? 0}</span>
                 </li>
               ))}
             </ul>

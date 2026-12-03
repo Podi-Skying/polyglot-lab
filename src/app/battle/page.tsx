@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Lightbulb, Swords } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
+import { useNames } from "@/lib/names";
 import { getDB } from "@/lib/db";
 import { bossById, themeById, themeCardId } from "@/data/realms";
 import { optionsFor } from "@/lib/cards/battle";
@@ -28,6 +29,7 @@ export default function BattlePage() {
 
 function Battle() {
   const { t } = useI18n();
+  const N = useNames();
   const G = t.learn.game;
   const runId = useSearchParams().get("run") ?? "";
   const router = useRouter();
@@ -102,7 +104,7 @@ function Battle() {
       <div className="mx-auto max-w-xl">
         {/* Boss status */}
         <div className="flex items-center justify-between gap-3 text-sm">
-          <span className="font-semibold">{boss.nameZh}</span>
+          <span className="font-semibold">{N.boss(boss)}</span>
           {confirmLeave ? (
             <span className="flex items-center gap-2 text-xs">
               <span className="text-muted">{G.leaveConfirm}</span>

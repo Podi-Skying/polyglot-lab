@@ -44,7 +44,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <aside className="hidden shrink-0 border-r border-[var(--gold)]/15 md:sticky md:top-0 md:flex md:h-dvh md:w-20 md:flex-col lg:w-64 md:bg-[#0b111c]/70 md:backdrop-blur">
         <Link href="/" className="flex items-center gap-3 px-4 pt-6 pb-3 lg:px-6">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`${BASE_PATH}/icon.svg`} alt="" width={44} height={44} className="size-11 rounded-full ring-1 ring-[var(--gold)]/40" />
+          <img src={`${BASE_PATH}/art/avatar-cat.webp`} alt="" width={44} height={44} className="size-11 rounded-full ring-1 ring-[var(--gold)]/50 shadow-[0_0_14px_-4px_rgba(235,201,143,0.6)]" />
           <span className="hidden leading-tight lg:block">
             <span className="font-display block text-xl text-text">{t.appName}</span>
             <span className="block text-xs text-muted">{t.nav.tagline}</span>
@@ -81,7 +81,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-[#0b111c]/90 px-4 backdrop-blur md:hidden">
         <Link href="/" className="font-display flex min-h-11 items-center gap-2 text-lg">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`${BASE_PATH}/icon.svg`} alt="" width={28} height={28} className="rounded-lg" />
+          <img src={`${BASE_PATH}/art/avatar-cat.webp`} alt="" width={32} height={32} className="size-8 rounded-full ring-1 ring-[var(--gold)]/50" />
           {t.appName}
         </Link>
         <Link

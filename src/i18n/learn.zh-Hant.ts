@@ -431,6 +431,7 @@ export const learnZh = {
     statStreak: "連續學習",
     statDelayed: "延遲回憶成功",
     days: "{n} 天",
+    day: "{n} 天",
     sentences: "{n} 句",
     streakHint: "錯過一天不會清零",
     fullPlan: "完整課表（{n} 分鐘）",

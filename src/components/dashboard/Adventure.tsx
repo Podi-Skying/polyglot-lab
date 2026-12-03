@@ -13,12 +13,14 @@ import { Crest, OrnateFrame } from "@/components/game/Ornament";
 import { SinMedallion } from "@/components/game/SinMedallion";
 import type { SinState } from "@/lib/cards/sins";
 import { StageLabel } from "@/components/game/ui";
+import { useNames } from "@/lib/names";
 
 const greeting = (h: number) => (h < 12 ? "morning" : h < 18 ? "afternoon" : "evening");
 
 /** Level, rank and EXP across the top of the board; today's EXP and the streak sit on the right. */
 export function StatusBar({ player, languages, menu }: { player: PlayerProgress; languages: Language[]; menu?: React.ReactNode }) {
   const { t, locale } = useI18n();
+  const N = useNames();
   const Q = t.learn.quest;
   const { level, rank, today, streak } = player;
   const pct = Math.min(100, Math.round((level.into / level.need) * 100));
@@ -49,13 +51,13 @@ export function StatusBar({ player, languages, menu }: { player: PlayerProgress;
         {streak.days > 0 && (
           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#0e1522]/70 px-3 py-1 tabular-nums" title={Q.streakHint}>
             <Flame className="size-4 text-[#e8a87c]" aria-hidden />
-            {Q.statStreak} {fmt(Q.days, { n: streak.days })}
+            {Q.statStreak} {fmt(streak.days === 1 ? Q.day : Q.days, { n: streak.days })}
           </span>
         )}
         {player.skills.length > 1 &&
           player.skills.map((s) => (
             <span key={s.languageId} className="hidden rounded-full border border-white/10 bg-[#0e1522]/70 px-3 py-1 tabular-nums sm:inline-block">
-              {fmt(Q.skill, { name: languages.find((l) => l.id === s.languageId)?.name ?? s.languageId, n: s.level.level })}
+              {fmt(Q.skill, { name: N.language(languages.find((l) => l.id === s.languageId)) || s.languageId, n: s.level.level })}
             </span>
           ))}
         {menu && <span className="ml-auto sm:ml-0">{menu}</span>}
@@ -74,10 +76,10 @@ export function Hero() {
       <div className="realm-motes absolute inset-0" aria-hidden />
       {/* The cat and the gate stand above the part the quest card covers. */}
       <StoneGate className="pointer-events-none absolute right-[3%] bottom-12 h-36 w-28 drop-shadow-[0_0_30px_rgba(235,201,143,0.45)] sm:bottom-14 sm:h-60 sm:w-48 lg:right-[10%] lg:h-72 lg:w-56" />
-      <CatExplorer className="pointer-events-none absolute right-[30%] bottom-12 h-24 w-20 drop-shadow-[0_8px_16px_rgba(0,0,0,0.6)] sm:bottom-14 sm:h-48 sm:w-40 lg:right-[32%] lg:h-60 lg:w-48" />
+      <CatExplorer className="pointer-events-none absolute right-[30%] bottom-12 h-24 w-20 drop-shadow-[0_8px_16px_rgba(0,0,0,0.6)] sm:bottom-14 sm:h-48 sm:w-40 lg:right-[29%] lg:h-60 lg:w-48 min-[1400px]:right-[26%] min-[1400px]:h-48 min-[1400px]:w-36" />
       <div className="absolute inset-y-0 left-0 w-3/5 bg-gradient-to-r from-[#0e1522]/85 via-[#0e1522]/45 to-transparent" aria-hidden />
-      <div className="relative max-w-md p-5 sm:p-8">
-        <h1 className="font-display text-3xl leading-tight text-text drop-shadow-[0_2px_8px_rgba(0,0,0,0.7)] sm:text-4xl lg:text-5xl">{Q[greeting(new Date().getHours())]}</h1>
+      <div className="relative max-w-md p-5 sm:max-w-[44%] sm:p-8 min-[1400px]:max-w-[48%] min-[1400px]:px-6">
+        <h1 className="font-display text-3xl leading-tight text-text drop-shadow-[0_2px_8px_rgba(0,0,0,0.7)] sm:text-4xl min-[1400px]:text-[1.75rem]! min-[1700px]:text-4xl!">{Q[greeting(new Date().getHours())]}</h1>
         <p className="mt-2 max-w-[9.5rem] text-sm text-text/85 drop-shadow sm:max-w-none sm:text-base">{Q.heroSub}</p>
       </div>
     </section>
@@ -262,6 +264,7 @@ export function TodayTile({ verified, total, due }: { verified: number; total: n
 /** The tutorial island, then the seven sins as seals on a dotted path; a sin with no cards yet is dim. */
 export function WorldMini({ cleared, sins }: { cleared: Set<string>; sins: SinState[] }) {
   const { t } = useI18n();
+  const N = useNames();
   const tutorial = REGIONS[0];
   return (
     <OrnateFrame crest className="p-5">
@@ -271,19 +274,19 @@ export function WorldMini({ cleared, sins }: { cleared: Set<string>; sins: SinSt
           <span className="flex shrink-0 flex-col items-center text-center">
             <IslandArt kind="cavern" className="h-20 w-24 drop-shadow-[0_0_18px_rgba(235,201,143,0.45)] sm:h-24 sm:w-28" />
             <span className="font-display text-sm">
-              {tutorial.name}
+              {N.region(tutorial)}
               {tutorial.bossId && cleared.has(tutorial.bossId) && <Check className="ml-1 inline size-4 text-[var(--success)]" aria-label="✓" />}
             </span>
-            <span className="text-xs text-muted">（{tutorial.subject}）</span>
+            <span className="text-xs text-muted">（{N.subject(tutorial)}）</span>
           </span>
           <ol className="relative grid min-w-0 flex-1 grid-cols-4 gap-x-1 gap-y-2">
             <svg viewBox="0 0 300 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
               <path d="M10 25 H290 M290 25 C300 50 300 50 290 75 H10" fill="none" stroke="#c9cfd6" strokeOpacity="0.3" strokeWidth="1.4" strokeDasharray="2 6" strokeLinecap="round" />
             </svg>
             {sins.map(({ sin, cards, pending }) => (
-              <li key={sin.id} className="relative flex flex-col items-center text-center" title={`${sin.nameZh} · ${sin.character}`}>
+              <li key={sin.id} className="relative flex flex-col items-center text-center" title={`${N.sin(sin)} · ${sin.character}`}>
                 <SinMedallion sin={sin} dim={!cards.length} className="size-10 text-base" />
-                <span className={`mt-0.5 text-xs ${cards.length ? "text-text" : "text-muted"}`}>{sin.nameZh}</span>
+                <span className={`mt-0.5 text-xs ${cards.length ? "text-text" : "text-muted"}`}>{N.sin(sin)}</span>
                 {cards.length > 0 && <span className={`text-[0.65rem] tabular-nums ${pending ? "text-[var(--warning)]" : "text-muted"}`}>{pending ? `${pending}↻` : cards.length}</span>}
               </li>
             ))}
@@ -297,6 +300,7 @@ export function WorldMini({ cleared, sins }: { cleared: Set<string>; sins: SinSt
 /** What the boss still needs, with a way to go and get it (never a dead, disabled button). */
 export function BossPanel({ boss, theme, region }: { boss: BossDef; theme: ThemeDef; region: RegionState }) {
   const { t } = useI18n();
+  const N = useNames();
   const Q = t.learn.quest;
   const G = t.learn.game;
   const rows = region.gate.requirements.filter((r) => r.key !== "deck");
@@ -318,8 +322,8 @@ export function BossPanel({ boss, theme, region }: { boss: BossDef; theme: Theme
           <Sparkles className="size-4 text-[var(--gold)]" aria-hidden />
           {Q.regionBoss}
         </p>
-        <h2 className="font-display mt-2 text-3xl text-text">{boss.nameZh}</h2>
-        <p className="mt-0.5 text-sm text-text/80">{boss.name}</p>
+        <h2 className="font-display mt-2 text-3xl text-text">{N.boss(boss)}</h2>
+        {!N.en && <p className="mt-0.5 text-sm text-text/80">{boss.name}</p>}
       </div>
       <div className="relative mt-6 rounded-xl border border-white/10 bg-[#0e1522]/80 p-4">
         <Crest className="absolute -top-2 left-1/2 -translate-x-1/2" />
