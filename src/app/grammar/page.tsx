@@ -4,7 +4,7 @@ import Link from "next/link";
 import { BookOpen, Check, Hammer, Lock, Tent } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
 import { art } from "@/components/game/Art";
-import { GameSwitch, RealmFrame, StageLabel, realmPrimary, realmSecondary } from "@/components/game/ui";
+import { RealmFrame, StageLabel, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { WorldTabs } from "@/components/grammar/WorldTabs";
 import { useGrammarData } from "@/components/grammar/useGrammarData";
 import { grammarPoint } from "@/data/japanese";
@@ -33,7 +33,6 @@ export default function GrammarPage() {
 
   return (
     <RealmFrame>
-      <GameSwitch current="world" />
       <WorldTabs current="ja" />
 
       <section className="relative overflow-hidden rounded-3xl border border-[var(--gold)]/25">

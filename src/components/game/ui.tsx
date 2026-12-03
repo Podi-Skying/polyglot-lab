@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import type { MasteryLevel, Vocabulary } from "@/types";
 import { useI18n } from "@/i18n";
 import type { CardMastery } from "@/lib/cards/mastery";
@@ -20,31 +19,6 @@ export function RealmFrame({ children, backdrop = true, className = "" }: { chil
       {backdrop && <CaveBackdrop className="pointer-events-none absolute inset-x-0 top-0 h-40 w-full opacity-70" />}
       <div className="relative mx-auto max-w-3xl">{children}</div>
     </div>
-  );
-}
-
-/** World ↔ collection, the two places inside "Adventure". */
-export function GameSwitch({ current }: { current: "world" | "collection" }) {
-  const { t } = useI18n();
-  const items = [
-    { key: "world", href: "/world/" },
-    { key: "collection", href: "/collection/" },
-  ] as const;
-  return (
-    <nav aria-label={t.nav.adventure} className="mb-5 inline-flex rounded-xl bg-black/30 p-1 ring-1 ring-white/5">
-      {items.map(({ key, href }) => (
-        <Link
-          key={key}
-          href={href}
-          aria-current={current === key ? "page" : undefined}
-          className={`flex h-9 items-center rounded-lg px-4 text-sm font-medium transition-[color,background-color,transform] active:scale-[0.97] ${
-            current === key ? "bg-surface-muted text-text" : "text-muted hover:text-text"
-          }`}
-        >
-          {t.nav[key]}
-        </Link>
-      ))}
-    </nav>
   );
 }
 

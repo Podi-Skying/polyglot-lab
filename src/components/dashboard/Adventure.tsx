@@ -8,7 +8,7 @@ import { REGIONS, type BossDef, type ThemeDef } from "@/data/realms";
 import type { PlayerProgress } from "@/lib/game/progress";
 import type { CardMastery } from "@/lib/cards/mastery";
 import type { RegionState } from "@/lib/cards/region";
-import { art, CardArt, CatExplorer, CaveBackdrop, GuardianArt, IslandArt, StoneGate } from "@/components/game/Art";
+import { art, CardArt, CatExplorer, CaveBackdrop, GuardianArt, HERO_PREVIEW, IslandArt, StoneGate } from "@/components/game/Art";
 import { Crest, OrnateFrame } from "@/components/game/Ornament";
 import { SinMedallion } from "@/components/game/SinMedallion";
 import type { SinState } from "@/lib/cards/sins";
@@ -71,12 +71,12 @@ export function Hero() {
   const { t } = useI18n();
   const Q = t.learn.quest;
   return (
-    <section className="relative h-52 overflow-hidden [mask-image:linear-gradient(to_bottom,black_80%,transparent),linear-gradient(to_right,transparent,black_6%,black_94%,transparent)] [mask-composite:intersect] sm:h-80 lg:h-[23rem]">
-      <CaveBackdrop className="absolute inset-0 h-full w-full scale-[1.06] [mask-image:none]" />
+    <section style={{ backgroundImage: `url(${HERO_PREVIEW})`, backgroundSize: "cover", backgroundPosition: "65% 40%" }} className="relative h-52 overflow-hidden [mask-image:linear-gradient(to_bottom,black_80%,transparent),linear-gradient(to_right,transparent,black_6%,black_94%,transparent)] [mask-composite:intersect] sm:h-80 lg:h-[23rem]">
+      <CaveBackdrop eager className="absolute inset-0 h-full w-full scale-[1.06] [mask-image:none]" />
       <div className="realm-motes absolute inset-0" aria-hidden />
       {/* The cat and the gate stand above the part the quest card covers. */}
-      <StoneGate className="pointer-events-none absolute right-[3%] bottom-12 h-36 w-28 drop-shadow-[0_0_30px_rgba(235,201,143,0.45)] sm:bottom-14 sm:h-60 sm:w-48 lg:right-[10%] lg:h-72 lg:w-56" />
-      <CatExplorer className="pointer-events-none absolute right-[30%] bottom-12 h-24 w-20 drop-shadow-[0_8px_16px_rgba(0,0,0,0.6)] sm:bottom-14 sm:h-48 sm:w-40 lg:right-[29%] lg:h-60 lg:w-48 min-[1400px]:right-[26%] min-[1400px]:h-48 min-[1400px]:w-36" />
+      <StoneGate eager className="pointer-events-none absolute right-[3%] bottom-12 h-36 w-28 drop-shadow-[0_0_30px_rgba(235,201,143,0.45)] sm:bottom-14 sm:h-60 sm:w-48 lg:right-[10%] lg:h-72 lg:w-56" />
+      <CatExplorer eager className="pointer-events-none absolute right-[30%] bottom-12 h-24 w-20 drop-shadow-[0_8px_16px_rgba(0,0,0,0.6)] sm:bottom-14 sm:h-48 sm:w-40 lg:right-[29%] lg:h-60 lg:w-48 min-[1400px]:right-[26%] min-[1400px]:h-48 min-[1400px]:w-36" />
       <div className="absolute inset-y-0 left-0 w-3/5 bg-gradient-to-r from-[#0e1522]/85 via-[#0e1522]/45 to-transparent" aria-hidden />
       <div className="relative max-w-md p-5 sm:max-w-[44%] sm:p-8 min-[1400px]:max-w-[48%] min-[1400px]:px-6">
         <h1 className="font-display text-3xl leading-tight text-text drop-shadow-[0_2px_8px_rgba(0,0,0,0.7)] sm:text-4xl min-[1400px]:text-[1.75rem]! min-[1700px]:text-4xl!">{Q[greeting(new Date().getHours())]}</h1>

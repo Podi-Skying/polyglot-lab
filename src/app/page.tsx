@@ -87,7 +87,19 @@ export default function DashboardPage() {
     weekday: "long",
   });
 
-  if (!data) return <p className="text-sm text-muted">{t.loading}</p>;
+  // The scene is in the first HTML, so the painting starts loading before the data is read.
+  if (!data)
+    return (
+      <div aria-busy="true">
+        <p className="sr-only">{t.loading}</p>
+        <div className="h-12" aria-hidden />
+        <div className="mt-5 grid gap-6 min-[1400px]:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]">
+          <div className="@container min-w-0">
+            <Hero />
+          </div>
+        </div>
+      </div>
+    );
 
   const activeLanguages = languages.filter((l) => l.isActive);
   const activeIds = new Set(activeLanguages.map((l) => l.id));

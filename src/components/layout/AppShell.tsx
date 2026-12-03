@@ -41,7 +41,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Sidebar: tablet & desktop */}
-      <aside className="hidden shrink-0 border-r border-[var(--gold)]/15 md:sticky md:top-0 md:flex md:h-dvh md:w-20 md:flex-col lg:w-64 md:bg-[#0b111c]/70 md:backdrop-blur">
+      <aside className={`hidden shrink-0 border-r border-[var(--gold)]/15 md:sticky md:top-0 md:flex md:h-dvh md:w-20 md:flex-col lg:w-64 md:bg-[#0b111c]/70 md:backdrop-blur ${focus ? "md:hidden!" : ""}`}>
         <Link href="/" className="flex items-center gap-3 px-4 pt-6 pb-3 lg:px-6">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={`${BASE_PATH}/art/avatar-cat.webp`} alt="" width={44} height={44} className="size-11 rounded-full ring-1 ring-[var(--gold)]/50 shadow-[0_0_14px_-4px_rgba(235,201,143,0.6)]" />

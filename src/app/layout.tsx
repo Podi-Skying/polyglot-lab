@@ -3,6 +3,7 @@ import { Cinzel, Noto_Serif_TC } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/components/layout/AppProvider";
 import { AppShell } from "@/components/layout/AppShell";
+import { preload } from "react-dom";
 import { BASE_PATH } from "@/lib/basePath";
 
 // Display faces for headings, from the design board: a carved Latin capital and a Chinese serif.
@@ -25,6 +26,8 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  // The cave painting sits at the top of most screens: fetch it with the HTML, before the app has read its data.
+  preload(`${BASE_PATH}/art/hero-bg.webp`, { as: "image", fetchPriority: "high" });
   return (
     // Browser extensions (e.g. writing assistants) add attributes to <html>/<body>
     // before React loads; ignore those attribute differences during hydration.

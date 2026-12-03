@@ -5,6 +5,7 @@ export const grammarZh = {
   lore: "把日文句子拆成積木：名詞接上助詞、動詞放在句尾，再依對象和時間選對形式。",
   tabEnglish: "English",
   tabJapanese: "日本語",
+  portalEn: "七宗罪單字冒險",
   needJapanese: "先在「我的語言」加入日文，才能進入工房。",
   addJapanese: "加入日文",
   chapter: "第 {n} 章",

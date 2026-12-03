@@ -6,6 +6,7 @@ export const grammarEn: typeof grammarZh = {
   lore: "Build Japanese sentences like blocks: nouns take particles, the verb goes last, and its form follows who you're talking to and when.",
   tabEnglish: "English",
   tabJapanese: "Japanese",
+  portalEn: "Seven sins vocabulary",
   needJapanese: "Add Japanese under Languages to enter the workshop.",
   addJapanese: "Add Japanese",
   chapter: "Chapter {n}",

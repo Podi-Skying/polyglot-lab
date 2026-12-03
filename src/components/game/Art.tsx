@@ -1,6 +1,8 @@
 "use client";
 
 import type { MasteryLevel } from "@/types";
+import { useCallback, useState } from "react";
+import { preload } from "react-dom";
 import { BASE_PATH } from "@/lib/basePath";
 
 /*
@@ -12,22 +14,43 @@ import { BASE_PATH } from "@/lib/basePath";
 
 export const art = (name: string) => `${BASE_PATH}/art/${name}.webp`;
 
-/** A decorative painted image, contained in its box. */
-function Art({ name, className = "", style }: { name: string; className?: string; style?: React.CSSProperties }) {
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={art(name)} alt="" aria-hidden draggable={false} decoding="async" className={`object-contain select-none ${className}`} style={style} />;
+/** A 32×14 copy of hero-bg (~200 bytes), shown blurred until the painting arrives. */
+export const HERO_PREVIEW = "data:image/webp;base64,UklGRrAAAABXRUJQVlA4IKQAAACwBACdASogAA4APtFUo0uoJKMhsAgBABoJYgCdMoAlvko6Ndj6Dk2cnBLeEg2MAP7+i5dSfNaIJZfETISutbfJHWcN9Rqf3Z0oBdlbXxl976RepL4s53B/d1Np35T6BIoz4wZC+5Z7LBOx2SsTUaHKLIZ20Vwutz7DPnBao6+WpkEwDFNGmynEjkMEkTnktSUbLG6/UnXXCb/WDgIdJnVoKuB4AA==";
+
+/** Fades an image in once it has loaded (also when it was already cached before hydration). */
+function useFadeIn() {
+  const [shown, setShown] = useState(false);
+  const ref = useCallback((img: HTMLImageElement | null) => {
+    if (img?.complete && img.naturalWidth) setShown(true);
+  }, []);
+  return { ref, onLoad: () => setShown(true), fade: `transition-opacity duration-500 ease-out motion-reduce:transition-none ${shown ? "opacity-100" : "opacity-0"}` };
 }
 
-/** The cave and castle scene; the painted edges fade out so it sits on any panel. */
-export function CaveBackdrop({ className = "" }: { className?: string }) {
+/** A decorative painted image, contained in its box. `eager` for art on the first screen. */
+function Art({ name, className = "", style, eager }: { name: string; className?: string; style?: React.CSSProperties; eager?: boolean }) {
+  const { ref, onLoad, fade } = useFadeIn();
+  if (eager) preload(art(name), { as: "image", fetchPriority: "high" });
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img ref={ref} onLoad={onLoad} src={art(name)} alt="" aria-hidden draggable={false} decoding="async" fetchPriority={eager ? "high" : undefined} className={`object-contain select-none ${eager ? fade : ""} ${className}`} style={style} />
+  );
+}
+
+/** The cave and castle scene; the painted edges fade out so it sits on any panel. `eager` on the first screen. */
+export function CaveBackdrop({ className = "", eager }: { className?: string; eager?: boolean }) {
+  const { ref, onLoad, fade } = useFadeIn();
+  if (eager) preload(art("hero-bg"), { as: "image", fetchPriority: "high" });
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
+      ref={ref}
+      onLoad={onLoad}
       src={art("hero-bg")}
       alt=""
       aria-hidden
       decoding="async"
-      className={`object-cover object-[65%_40%] [mask-image:linear-gradient(to_bottom,black_40%,transparent)] ${className}`}
+      fetchPriority={eager ? "high" : undefined}
+      className={`object-cover object-[65%_40%] [mask-image:linear-gradient(to_bottom,black_40%,transparent)] ${eager ? fade : ""} ${className}`}
     />
   );
 }
@@ -41,12 +64,12 @@ export function GuardianArt({ hp = 1, className = "" }: { hp?: number; className
 export const BossPortrait = ({ className = "" }: { className?: string }) => <GuardianArt hp={1} className={className} />;
 
 /** The white cat explorer. `pose` switches to the level-up jump or the campfire rest. */
-export function CatExplorer({ className = "", pose = "explorer" }: { className?: string; pose?: "explorer" | "levelup" | "rest"; lantern?: boolean }) {
-  return <Art name={`cat-${pose}`} className={className} />;
+export function CatExplorer({ className = "", pose = "explorer", eager }: { className?: string; pose?: "explorer" | "levelup" | "rest"; lantern?: boolean; eager?: boolean }) {
+  return <Art name={`cat-${pose}`} className={className} eager={eager} />;
 }
 
-export function StoneGate({ className = "" }: { className?: string }) {
-  return <Art name="stone-gate" className={className} />;
+export function StoneGate({ className = "", eager }: { className?: string; eager?: boolean }) {
+  return <Art name="stone-gate" className={className} eager={eager} />;
 }
 
 const PORTRAITS = ["rain", "bloom", "stars", "moon", "book"] as const;

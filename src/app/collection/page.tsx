@@ -9,7 +9,7 @@ import { useNames } from "@/lib/names";
 import { MASTERY_LEVELS, type MasteryLevel, type Vocabulary } from "@/types";
 import { SINS, THEMES } from "@/data/realms";
 import type { CardMastery } from "@/lib/cards/mastery";
-import { CardTile, GameSwitch, Meter, RealmFrame, StageLabel, realmPrimary, realmSecondary } from "@/components/game/ui";
+import { CardTile, Meter, RealmFrame, StageLabel, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { StageSigil } from "@/components/game/Art";
 import { useGameData } from "@/components/game/useGameData";
 import { Pronounce } from "@/components/game/Pronounce";
@@ -58,7 +58,6 @@ export default function CollectionPage() {
 
   return (
     <RealmFrame>
-      <GameSwitch current="collection" />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">{G.collectionTitle}</h1>
