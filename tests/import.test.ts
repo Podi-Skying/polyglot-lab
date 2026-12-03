@@ -76,7 +76,7 @@ describe("dictionary", () => {
         meanings: [{ partOfSpeech: "adjective", definitions: [{ definition: "Worried." }] }],
       },
     ]);
-    expect(e).toEqual({ phonetic: "/ˈæŋkʃəs/", audioUk: "https://x/anxious-uk.mp3", definition: "Worried.", partOfSpeech: "adj." });
+    expect(e).toEqual({ phonetic: "/ˈæŋkʃəs/", audioUk: "https://x/anxious-uk.mp3", definition: "Worried.", partOfSpeech: "adj.", senses: [{ pos: "adjective", definition: "Worried." }] });
     expect(parseEntries([{ phonetics: [{ text: "/a/", audio: "https://x/a-us.mp3" }] }]).audioUk).toBeUndefined();
   });
 });

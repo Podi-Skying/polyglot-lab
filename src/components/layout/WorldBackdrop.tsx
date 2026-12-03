@@ -24,7 +24,8 @@ const WORLDS: Record<WorldLang, { tint: string }> = {
 
 const PETALS = Array.from({ length: 14 }, (_, i) => i);
 
-export function WorldBackdrop({ lang }: { lang: WorldLang | null }) {
+/** `quiet` on focus screens (training, battles): the scene stays, the roses and petals step back from the questions. */
+export function WorldBackdrop({ lang, quiet }: { lang: WorldLang | null; quiet?: boolean }) {
   if (!lang) return null;
   return (
     <>
@@ -36,7 +37,7 @@ export function WorldBackdrop({ lang }: { lang: WorldLang | null }) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={art(`world-${key}`)} alt="" decoding="async" className="absolute inset-0 size-full object-cover opacity-90" />
           <div className="absolute inset-0" style={{ background: WORLDS[key].tint }} />
-          {key === "en" && (
+          {key === "en" && !quiet && (
             <>
               <RoseVine className="absolute top-12 -left-6 md:-top-2 w-[min(52vw,34rem)] md:left-16 lg:left-60" />
               <RoseVine flip className="absolute top-12 -right-6 md:-top-2 w-[min(52vw,34rem)]" />
@@ -44,7 +45,7 @@ export function WorldBackdrop({ lang }: { lang: WorldLang | null }) {
           )}
         </div>
       ))}
-      <div className={`world-petals ${lang === "en" ? "world-petals--rose" : ""} absolute inset-0`}>
+      <div className={`world-petals ${lang === "en" ? "world-petals--rose" : ""} absolute inset-0 ${quiet ? "opacity-40" : ""}`}>
         {PETALS.slice(0, lang === "en" ? 10 : 14).map((i) => (
           <span
             key={`${lang}-${i}`}

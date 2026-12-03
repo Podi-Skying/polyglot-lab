@@ -289,6 +289,8 @@ export interface DictionaryFacts {
   synonyms?: string[];
   antonyms?: string[];
   example?: string;
+  /** First definition per part of speech (adjective, verb…). Absent on cards looked up before senses were kept. */
+  senses?: { pos: string; definition: string; example?: string }[];
 }
 
 export interface LegacyLeitner {

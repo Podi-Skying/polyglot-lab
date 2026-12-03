@@ -1,5 +1,6 @@
 "use client";
 
+import { definitionOf } from "@/lib/cards/training";
 import { Loading } from "@/components/ui/Loading";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -165,7 +166,12 @@ function Battle() {
             </div>
             <p className="mt-0.5 text-xs text-muted">{G.phaseHelp[phaseIdx]}</p>
             <p className="mt-3 text-lg leading-relaxed">{result && word ? fillBlank(q.prompt, word.word) : q.prompt}</p>
-            {q.gloss && <p className="mt-1 text-sm text-[var(--primary)]">（{q.gloss}）</p>}
+            {/* English-only cue: the word's English definition when the dictionary has one (no Chinese gloss). */}
+            {q.type !== "context_selection" && !result && cardOf(q.answer) && definitionOf(cardOf(q.answer)!) && (
+              <p className="mt-1 text-sm text-[var(--primary)]" lang="en">
+                {definitionOf(cardOf(q.answer)!)}
+              </p>
+            )}
 
             {q.type === "context_selection" ? (
               <div className="mt-4 grid grid-cols-2 gap-2">
@@ -177,7 +183,7 @@ function Battle() {
                   const tone = result ? (isAnswer ? "ring-2 ring-[var(--success)]" : "opacity-40") : "";
                   return card ? (
                     <div key={key} className={tone}>
-                      <CardTile card={{ ...card, translation: result ? card.translation : "" }} mastery={data.mastery.get(card.id)} compact onClick={() => void submit(key)} disabled={!!result} />
+                      <CardTile card={{ ...card, translation: "" }} mastery={data.mastery.get(card.id)} compact onClick={() => void submit(key)} disabled={!!result} />
                     </div>
                   ) : (
                     <button

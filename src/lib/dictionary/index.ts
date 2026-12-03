@@ -17,6 +17,8 @@ export interface DictionaryEntry {
   antonyms?: string[];
   /** An example sentence from the entry that contains the word itself. */
   example?: string;
+  /** The first definition for each part of speech, so a question can use the sense that matches the card. */
+  senses?: { pos: string; definition: string; example?: string }[];
 }
 
 interface ApiPhonetic {
@@ -61,7 +63,15 @@ export function parseEntries(entries: ApiEntry[], word = ""): DictionaryEntry {
   const antonyms = cleanList([...meanings.flatMap((m) => m.antonyms ?? []), ...defs.flatMap((d) => d.antonyms ?? [])], head);
   const stem = head.slice(0, Math.max(3, head.length - 2));
   const example = head ? defs.map((d) => d.example?.trim()).find((x) => !!x && x.length <= 200 && x.toLowerCase().includes(stem)) : undefined;
+  const senses: NonNullable<DictionaryEntry["senses"]> = [];
+  for (const m of meanings) {
+    const d = m.definitions?.find((x) => x.definition);
+    if (!m.partOfSpeech || !d?.definition || senses.some((x) => x.pos === m.partOfSpeech)) continue;
+    const ex = (m.definitions ?? []).map((x) => x.example?.trim()).find((x) => !!x && x.length <= 200 && x.toLowerCase().includes(stem));
+    senses.push({ pos: m.partOfSpeech, definition: d.definition, ...(ex ? { example: ex } : {}) });
+  }
   return {
+    senses,
     synonyms,
     antonyms,
     example,

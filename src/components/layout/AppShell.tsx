@@ -41,7 +41,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </a>
       {/* Decorative layer: mist, light motes and plant silhouettes in the bottom corners. */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden>
-        <WorldBackdrop lang={world} />
+        <WorldBackdrop lang={world} quiet={focus} />
         <div className="realm-mist-layer absolute inset-0" />
         <div className="realm-motes absolute inset-0" />
         <PlantSilhouette className="absolute -bottom-4 left-0 h-56 w-48 opacity-90 md:left-20 lg:left-64" />

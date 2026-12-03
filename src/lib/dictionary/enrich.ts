@@ -2,8 +2,8 @@ import type { Vocabulary } from "@/types";
 import { getDB } from "@/lib/db";
 import { lookupWord } from "./index";
 
-/** An English card the dictionary hasn't been asked about yet. */
-export const needsLookup = (v: Vocabulary) => v.languageId === "lang-en" && !v.dictionary;
+/** An English card the dictionary hasn't been asked about yet (or was asked before senses per part of speech were kept). */
+export const needsLookup = (v: Vocabulary) => v.languageId === "lang-en" && (!v.dictionary || v.dictionary.senses === undefined);
 
 /**
  * Look a card up once and keep what the dictionary knows on it: IPA (when the card has none), an English
@@ -22,6 +22,7 @@ export async function enrichCard(v: Vocabulary, signal?: AbortSignal): Promise<V
       ...(entry?.synonyms ? { synonyms: entry.synonyms } : {}),
       ...(entry?.antonyms ? { antonyms: entry.antonyms } : {}),
       ...(entry?.example ? { example: entry.example } : {}),
+      senses: entry?.senses ?? [],
     },
     ...(v.pronunciation === undefined ? { pronunciation: entry?.phonetic ?? "" } : {}),
   };

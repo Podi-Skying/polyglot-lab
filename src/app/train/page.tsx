@@ -9,7 +9,7 @@ import { fmt, useI18n } from "@/i18n";
 import type { MasteryLevel, Vocabulary } from "@/types";
 import { PLACEMENT_ROUND, TRAINING_ROUND } from "@/data/realms";
 import { checkAnswer, fillBlank } from "@/lib/cards/answer";
-import { pickTrainingCards, trainingQuestion, type TrainingQuestion } from "@/lib/cards/training";
+import { definitionOf, passageQuestion, pickTrainingCards, QUESTION_TYPES, trainingQuestion, typeOfQuestionId, type TrainingQuestion } from "@/lib/cards/training";
 import { isClean } from "@/lib/cards/mastery";
 import { recordCardAttempt } from "@/lib/db/cards";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
@@ -61,14 +61,16 @@ function Training() {
   useEffect(() => {
     if (!data || built.current === roundKey) return;
     built.current = roundKey;
+    // Training is the English world: English cards only, asked in English.
+    const englishCards = data.vocabulary.filter((v) => v.languageId === "lang-en");
     const pool = cardParam
-      ? data.vocabulary.filter((v) => v.id === cardParam)
+      ? englishCards.filter((v) => v.id === cardParam)
       : themeId
-        ? data.vocabulary.filter((v) => v.themeIds?.includes(themeId))
-        : data.vocabulary;
+        ? englishCards.filter((v) => v.themeIds?.includes(themeId))
+        : englishCards;
     const source = retest ? pool.filter((v) => data.mastery.get(v.id)?.needsPlacement) : pool;
     const picked = pickTrainingCards(source, data.mastery, cardParam ? 1 : retest ? PLACEMENT_ROUND : TRAINING_ROUND, dueIds);
-    const distractorPool = themeId ? pool : data.vocabulary;
+    const distractorPool = themeId ? pool : englishCards;
     // Look the round's cards up in the dictionary first (definitions and synonyms for the question types),
     // waiting at most a moment; the next cards in line are looked up quietly for later rounds.
     const ahead = pickTrainingCards(source, data.mastery, 30, dueIds);
@@ -85,14 +87,25 @@ function Training() {
 
   const buildRound = (cards: Vocabulary[], distractorPool: Vocabulary[]) => {
     if (!data) return;
+    const englishCards = data.vocabulary.filter((v) => v.languageId === "lang-en");
+    const used: TrainingQuestion["type"][] = [];
     const questions = cards.map((c) => {
       const m = data.mastery.get(c.id);
-      const lastClean = data.cardAttempts.filter((a) => a.cardId === c.id && a.skill === "recall" && isClean(a)).at(-1);
-      return trainingQuestion(c, m, distractorPool.length >= 4 ? distractorPool : data.vocabulary, {
+      const mine = data.cardAttempts.filter((a) => a.cardId === c.id);
+      const lastClean = mine.filter((a) => a.skill === "recall" && isClean(a)).at(-1);
+      const q = trainingQuestion(c, m, distractorPool.length >= 4 ? distractorPool : englishCards, {
         canSpeak,
         delayed: !!lastClean && lastClean.date < today,
+        // Not the same way twice in a row for one card, and a mix of ways across the round.
+        avoid: typeOfQuestionId(mine.at(-1)?.questionId, c.id),
+        used,
       });
+      used.push(q.type);
+      return q;
     });
+    // A full round ends with a short passage that brings several of its words back together.
+    const passage = !cardParam && !retest && cards.length >= 4 ? passageQuestion(cards) : null;
+    if (passage) questions.push(passage);
     setRound({ questions, startStages: new Map(cards.map((c) => [c.id, data.mastery.get(c.id)?.level ?? 1])) });
     setIndex(0);
     setScore(0);
@@ -109,7 +122,7 @@ function Training() {
 
   useEffect(() => {
     if (q?.kind === "type" && !feedback) inputRef.current?.focus();
-    if (q?.skill === "listening" && !feedback) word.play(q.word, true);
+    if (q?.speak && !feedback) word.play(q.speak, true);
     // Only when the question changes: replaying on every render would repeat the word.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, feedback]);
@@ -131,7 +144,7 @@ function Training() {
 
   const submit = async (value: string, revealed = false) => {
     if (!q || !card || feedback) return;
-    const verdict = revealed ? "wrong" : q.kind === "choose" ? (value === q.cardId ? "correct" : "wrong") : checkAnswer(value, q.accepted);
+    const verdict = revealed ? "wrong" : q.kind === "choose" ? (value === q.answerKey ? "correct" : "wrong") : checkAnswer(value, q.accepted);
     const isCorrect = verdict === "correct";
     await recordCardAttempt({
       cardId: q.cardId,
@@ -143,12 +156,39 @@ function Training() {
       hintUsed: hint,
       answerRevealed: revealed,
       questionId: q.id,
-      answer: q.kind === "choose" ? (data.vocabulary.find((v) => v.id === value)?.translation ?? value) : value,
+      answer: q.kind === "choose" ? (q.options?.find((o) => o.key === value)?.label ?? value) : value,
       responseDurationMs: Date.now() - startedAt.current,
     });
     if (isCorrect && !hint) setScore((s) => s + 1);
-    setFeedback({ verdict: revealed ? "revealed" : isCorrect ? (hint ? "assisted" : "correct") : verdict === "typo" ? "typo" : "wrong", word: card.word, picked: q.kind === "choose" ? value : undefined });
+    setFeedback({ verdict: revealed ? "revealed" : isCorrect ? (hint ? "assisted" : "correct") : verdict === "typo" ? "typo" : "wrong", word: q.answerText, picked: q.kind === "choose" ? value : undefined });
     if (q.kind === "type") word.play(undefined, true);
+  };
+
+  /** Passage Cloze: each gap is an answer about its own card. */
+  const submitPassage = async (picks: string[]) => {
+    if (!q?.blanks || feedback) return;
+    let right = 0;
+    for (const [i, b] of q.blanks.entries()) {
+      const v = data.vocabulary.find((x) => x.id === b.cardId);
+      if (!v) continue;
+      const ok = (picks[i] ?? "").toLowerCase() === b.answer.toLowerCase();
+      if (ok) right++;
+      await recordCardAttempt({
+        cardId: b.cardId,
+        languageId: v.languageId,
+        date: today,
+        activityType: "recognition",
+        skill: "recognition",
+        isCorrect: ok,
+        hintUsed: false,
+        answerRevealed: false,
+        questionId: `train-${b.cardId}-p`,
+        answer: picks[i] ?? "",
+        responseDurationMs: Date.now() - startedAt.current,
+      });
+    }
+    if (right === q.blanks.length) setScore((s) => s + 1);
+    setFeedback({ verdict: right === q.blanks.length ? "correct" : "wrong", word: "", picked: picks.join("|") });
   };
 
   const next = () => {
@@ -194,22 +234,9 @@ function Training() {
 
   if (!q || !card) return null;
   const mastery = data.mastery.get(card.id);
-  const title =
-    q.skill === "listening"
-      ? G.listenChoose
-      : q.skill === "recognition"
-        ? q.variant === "definition"
-          ? G.chooseForDefinition
-          : q.variant === "synonym"
-            ? G.chooseSynonym
-            : G.chooseMeaning
-        : q.skill === "application"
-          ? G.fillSentence
-          : q.variant === "definition"
-            ? G.typeFromDefinition
-            : q.variant === "spelling"
-              ? G.spellWord
-              : G.typeWord;
+  const meta = QUESTION_TYPES[q.type];
+  const title = q.instruction ?? meta.instruction;
+  const listening = !!q.speak;
 
   return (
     <RealmFrame backdrop={false} scene={scene}>
@@ -230,50 +257,54 @@ function Training() {
 
         <section key={q.id} className="realm-rise mt-3 rounded-3xl border border-white/10 bg-black/30 p-5 sm:p-6">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-sm text-muted">{title}</p>
-            <StageLabel level={mastery?.level ?? 1} placement={mastery?.needsPlacement} />
+            <p className="text-xs font-semibold tracking-wide text-[var(--gold)]" lang="en">
+              {meta.name}
+            </p>
+            {q.kind !== "passage" && <StageLabel level={mastery?.level ?? 1} placement={mastery?.needsPlacement} />}
+          </div>
+          <p className="mt-1 text-sm text-muted" lang="en">
+            {title}
+          </p>
+
+          <div lang="en">
+            {listening && (
+              <button type="button" onClick={() => word.play(q.speak)} className={`${realmSecondary} mt-4 h-16 w-full text-lg`}>
+                <Volume2 className="size-6" aria-hidden />
+                {G.speak}
+              </button>
+            )}
+            {q.word && (
+              <p className={`mt-3 flex items-center gap-2 text-3xl font-semibold ${q.type === "spelling-correction" && q.word !== card.word ? "text-[var(--error)] line-through decoration-2" : ""}`}>
+                {q.word}
+                {word.canPlay && q.type !== "spelling-correction" && (
+                  <button type="button" onClick={() => word.play(q.word)} aria-label={G.speak} className="inline-flex size-11 items-center justify-center rounded-full text-[var(--primary)] hover:bg-white/5">
+                    <Volume2 className="size-5" aria-hidden />
+                  </button>
+                )}
+              </p>
+            )}
+            {word.english && word.voice.state === "loading" && word.voice.progress < 100 && <p className="mt-2 text-xs text-muted">{fmt(G.voiceLoading, { n: word.voice.progress })}</p>}
+            {word.silent && <p className="mt-2 text-xs text-[var(--warning)]">{G.noVoice}</p>}
+            {q.prompt && <p className="mt-3 text-xl leading-relaxed">{q.prompt}</p>}
+            {q.pattern && (
+              <p className="mt-2 font-mono text-2xl tracking-[0.3em] text-[var(--gold)]" aria-label={q.pattern.replace(/_/g, " blank ")}>
+                {q.pattern}
+              </p>
+            )}
+            {q.sentence && (
+              <p className="mt-3 text-xl leading-relaxed">
+                <Marked text={feedback && q.sentence.includes("______") ? fillBlank(q.sentence, q.type === "collocation" ? (q.options?.find((o) => o.key === q.answerKey)?.label ?? "") : card.word) : q.sentence} mark={q.highlight} />
+              </p>
+            )}
           </div>
 
-          {q.skill === "listening" ? (
-            <button type="button" onClick={() => word.play(q.word)} className={`${realmSecondary} mt-4 h-16 w-full text-lg`}>
-              <Volume2 className="size-6" aria-hidden />
-              {G.speak}
-            </button>
-          ) : q.word ? (
-            <p className="mt-3 flex items-center gap-2 text-3xl font-semibold">
-              {q.word}
-              {word.canPlay && (
-                <button type="button" onClick={() => word.play(q.word)} aria-label={G.speak} className="inline-flex size-11 items-center justify-center rounded-full text-[var(--primary)] hover:bg-white/5">
-                  <Volume2 className="size-5" aria-hidden />
-                </button>
-              )}
-            </p>
-          ) : null}
-          {word.english && word.voice.state === "loading" && word.voice.progress < 100 && <p className="mt-2 text-xs text-muted">{fmt(G.voiceLoading, { n: word.voice.progress })}</p>}
-          {word.silent && <p className="mt-2 text-xs text-[var(--warning)]">{G.noVoice}</p>}
-          {q.meaning && (
-            <p className="mt-3 text-2xl font-semibold">
-              {q.meaning} {q.partOfSpeech && <span className="text-base font-normal text-muted">{q.partOfSpeech}</span>}
-            </p>
-          )}
-          {q.prompt && <p className="mt-3 text-xl leading-relaxed" lang="en">{q.prompt}</p>}
-          {q.pattern && (
-            <p className="mt-2 font-mono text-2xl tracking-[0.3em] text-[var(--gold)]" lang="en" aria-label={q.pattern.replace(/_/g, " blank ")}>
-              {q.pattern}
-            </p>
-          )}
-          {q.sentence && (
-            <>
-              <p className="mt-3 text-xl leading-relaxed">{feedback ? fillBlank(q.sentence, card.word) : q.sentence}</p>
-              {q.sentenceTranslation && <p className="mt-1 text-sm text-muted">{q.sentenceTranslation}</p>}
-            </>
-          )}
-
-          {q.kind === "choose" ? (
-            <div className="mt-5 grid gap-2">
+          {q.kind === "passage" ? (
+            <Passage q={q} done={!!feedback} picks={feedback?.picked?.split("|")} onCheck={(p) => void submitPassage(p)} checkLabel={G.check} />
+          ) : q.kind === "choose" ? (
+            <div className="mt-5 grid gap-2" lang="en">
               {q.options?.map((o) => {
-                const isAnswer = o.cardId === q.cardId;
-                const wrongPick = !!feedback && !isAnswer && feedback.picked === o.cardId;
+                const isAnswer = o.key === q.answerKey;
+                const wrongPick = !!feedback && !isAnswer && feedback.picked === o.key;
                 const state = feedback
                   ? isAnswer
                     ? "border-[var(--success)] bg-[var(--success)]/15"
@@ -283,10 +314,10 @@ function Training() {
                   : "border-white/10 hover:border-[var(--primary)]/60";
                 return (
                   <button
-                    key={o.cardId}
+                    key={o.key}
                     type="button"
                     disabled={!!feedback}
-                    onClick={() => void submit(o.cardId)}
+                    onClick={() => void submit(o.key)}
                     className={`flex min-h-12 items-center gap-2 rounded-xl border bg-white/5 px-4 py-2 text-left transition-[transform,opacity,background-color,border-color] duration-100 active:scale-[0.98] ${state}`}
                   >
                     <span className="flex-1">{o.label}</span>
@@ -310,13 +341,14 @@ function Training() {
               <input
                 id="train-answer"
                 ref={inputRef}
+                lang="en"
                 value={answer}
                 onChange={(e) => setAnswer(e.target.value)}
                 disabled={!!feedback}
                 autoComplete="off"
                 autoCapitalize="none"
                 spellCheck={false}
-                placeholder={hint ? fmt(G.hintShown, { c: card.word[0] }) : G.yourAnswer}
+                placeholder={hint ? fmt(G.hintShown, { c: q.accepted[0][0] }) : G.yourAnswer}
                 className={`h-14 w-full rounded-xl border bg-black/30 px-4 text-xl text-text placeholder:text-muted focus:border-[var(--primary)] focus:outline-none ${
                   !feedback ? "border-white/15" : feedback.verdict === "correct" || feedback.verdict === "assisted" ? "border-[var(--success)]" : "realm-hit border-[var(--error)]"
                 }`}
@@ -343,50 +375,44 @@ function Training() {
 
           {feedback && (
             <div className="realm-rise mt-5" aria-live="polite">
-              <p
-                className={`flex items-start gap-2 rounded-xl px-4 py-3 text-sm font-medium ${
-                  feedback.verdict === "correct" ? "bg-[var(--success)]/15 text-[var(--success)]" : feedback.verdict === "assisted" ? "bg-white/5 text-text" : "bg-[var(--error)]/10 text-text"
-                }`}
-              >
-                {feedback.verdict === "correct" || feedback.verdict === "assisted" ? (
-                  <Check className="mt-0.5 size-4 shrink-0 text-[var(--success)]" aria-hidden />
-                ) : (
-                  <X className="mt-0.5 size-4 shrink-0 text-[var(--error)]" aria-hidden />
-                )}
-                {feedback.verdict === "correct"
-                  ? G.correct
-                  : feedback.verdict === "assisted"
-                    ? G.correctAssisted
-                    : feedback.verdict === "typo"
-                      ? fmt(G.typo, { w: feedback.word })
-                      : feedback.verdict === "revealed"
-                        ? fmt(G.revealed, { w: feedback.word })
-                        : fmt(G.wrong, { w: `${feedback.word}（${card.translation}）` })}
-              </p>
-              {/* After every answer: the word, how it sounds and how it is used. */}
-              <div className="mt-3 rounded-xl bg-black/25 p-3 text-sm">
-                <p className="font-semibold">
-                  {card.word} <span className="font-normal text-muted">{card.partOfSpeech} {card.translation}</span>
+              {q.kind !== "passage" && (
+                <p
+                  className={`flex items-start gap-2 rounded-xl px-4 py-3 text-sm font-medium ${
+                    feedback.verdict === "correct" ? "bg-[var(--success)]/15 text-[var(--success)]" : feedback.verdict === "assisted" ? "bg-white/5 text-text" : "bg-[var(--error)]/10 text-text"
+                  }`}
+                >
+                  {feedback.verdict === "correct" || feedback.verdict === "assisted" ? (
+                    <Check className="mt-0.5 size-4 shrink-0 text-[var(--success)]" aria-hidden />
+                  ) : (
+                    <X className="mt-0.5 size-4 shrink-0 text-[var(--error)]" aria-hidden />
+                  )}
+                  <span lang={feedback.verdict === "correct" || feedback.verdict === "assisted" ? undefined : "en"}>
+                    {feedback.verdict === "correct"
+                      ? G.correct
+                      : feedback.verdict === "assisted"
+                        ? G.correctAssisted
+                        : feedback.verdict === "typo"
+                          ? fmt(G.typo, { w: feedback.word })
+                          : feedback.verdict === "revealed"
+                            ? fmt(G.revealed, { w: feedback.word })
+                            : fmt(G.wrong, { w: feedback.word })}
+                  </span>
                 </p>
-                <Pronounce card={card} />
-                {!!card.collocations?.length && <p className="mt-1 text-muted">{G.collocations}：{card.collocations.join(" · ")}</p>}
-                {card.dictionary?.definition && (
-                  <p className="mt-1 text-muted">
-                    {G.englishDefinition}：<span lang="en">{card.dictionary.definition}</span>
+              )}
+              {/* After every answer: the word in English — how it sounds, what it means, how it is used. */}
+              {q.kind !== "passage" && (
+                <div className="mt-3 rounded-xl bg-black/25 p-3 text-sm" lang="en">
+                  <p className="font-semibold">
+                    {card.word} <span className="font-normal text-muted">{card.partOfSpeech}</span>
                   </p>
-                )}
-                {!!card.dictionary?.synonyms?.length && (
-                  <p className="mt-1 text-muted">
-                    {G.synonyms}：<span lang="en">{card.dictionary.synonyms.join(" · ")}</span>
-                    {!!card.dictionary.antonyms?.length && (
-                      <>
-                        {" "}· {G.antonyms}：<span lang="en">{card.dictionary.antonyms.join(" · ")}</span>
-                      </>
-                    )}
-                  </p>
-                )}
-                {card.dictionary?.definition && <p className="mt-1 text-[0.7rem] text-muted">{G.dictionarySource}</p>}
-              </div>
+                  <Pronounce card={card} />
+                  {definitionOf(card) && <p className="mt-1 text-text/85">{definitionOf(card)}</p>}
+                  {!!card.collocations?.length && <p className="mt-1 text-muted">Collocations: {card.collocations.join(" · ")}</p>}
+                  {!!card.dictionary?.synonyms?.length && <p className="mt-1 text-muted">Synonyms: {card.dictionary.synonyms.join(" · ")}</p>}
+                  {!!card.dictionary?.antonyms?.length && <p className="mt-1 text-muted">Antonyms: {card.dictionary.antonyms.join(" · ")}</p>}
+                  {card.dictionary?.definition && <p className="mt-1 text-xs text-muted">{G.dictionarySource}</p>}
+                </div>
+              )}
               <button type="button" onClick={next} className={`${realmPrimary} mt-3 w-full`} autoFocus>
                 {index + 1 >= round.questions.length ? G.finish : G.next}
               </button>
@@ -395,5 +421,72 @@ function Training() {
         </section>
       </div>
     </RealmFrame>
+  );
+}
+
+/** A sentence with one word marked (the word being asked about). */
+function Marked({ text, mark }: { text: string; mark?: string }) {
+  if (!mark) return <>{text}</>;
+  const re = new RegExp(`\\b(${mark.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})\\b`, "i");
+  const m = text.match(re);
+  if (!m || m.index === undefined) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, m.index)}
+      <mark className="rounded bg-[var(--primary)]/20 px-1 text-text">{m[0]}</mark>
+      {text.slice(m.index + m[0].length)}
+    </>
+  );
+}
+
+/** Passage Cloze: a select per gap, filled from the word box. */
+function Passage({ q, done, picks, onCheck, checkLabel }: { q: TrainingQuestion; done: boolean; picks?: string[]; onCheck: (picks: string[]) => void; checkLabel: string }) {
+  const blanks = q.blanks ?? [];
+  const [chosen, setChosen] = useState<string[]>(() => blanks.map(() => ""));
+  const shown = done && picks ? picks : chosen;
+  return (
+    <div className="mt-4" lang="en">
+      <p className="flex flex-wrap gap-2 rounded-xl border border-dashed border-white/15 p-3 text-sm" aria-label="Word box">
+        {q.bank?.map((w) => (
+          <span key={w} className="rounded-lg bg-white/5 px-2 py-1">
+            {w}
+          </span>
+        ))}
+      </p>
+      <ol className="mt-4 space-y-3 text-lg leading-relaxed">
+        {blanks.map((b, i) => {
+          const [before, after] = b.sentence.split("______");
+          const right = done && shown[i]?.toLowerCase() === b.answer.toLowerCase();
+          return (
+            <li key={b.cardId}>
+              {before}
+              <label className="sr-only" htmlFor={`gap-${i}`}>{`Gap ${i + 1}`}</label>
+              <select
+                id={`gap-${i}`}
+                value={shown[i]}
+                disabled={done}
+                onChange={(e) => setChosen((c) => c.map((x, j) => (j === i ? e.target.value : x)))}
+                className={`mx-1 min-h-11 rounded-lg border bg-black/40 px-2 text-base ${done ? (right ? "border-[var(--success)]" : "border-[var(--error)]") : "border-white/20"}`}
+              >
+                <option value="">______</option>
+                {q.bank?.map((w) => (
+                  <option key={w} value={w}>
+                    {w}
+                  </option>
+                ))}
+              </select>
+              {done && !right && <span className="text-sm text-[var(--success)]">({b.answer})</span>}
+              {after}
+            </li>
+          );
+        })}
+      </ol>
+      {!done && (
+        <button type="button" disabled={chosen.some((c) => !c)} onClick={() => onCheck(chosen)} className={`${realmPrimary} mt-4 w-full`}>
+          <Check className="size-5" aria-hidden />
+          {checkLabel}
+        </button>
+      )}
+    </div>
   );
 }

@@ -216,6 +216,7 @@ export const vocabularySchema = z.object({
       synonyms: z.array(text(60)).max(12).optional(),
       antonyms: z.array(text(60)).max(12).optional(),
       example: text(500).optional(),
+      senses: z.array(z.object({ pos: text(40), definition: text(2000), example: text(500).optional() })).max(12).optional(),
     })
     .optional(),
   legacy: z
