@@ -55,6 +55,48 @@ export function CaveBackdrop({ className = "", eager }: { className?: string; ea
   );
 }
 
+/**
+ * The Japanese side's sky: a moonlit mountain night with drifting petals, in SVG until the painted
+ * bg-ja arrives. Same footprint and fade as CaveBackdrop so the two swap cleanly.
+ */
+export function SakuraBackdrop({ className = "" }: { className?: string }) {
+  const petals = [
+    [8, 30, 1.2], [18, 62, 0.9], [27, 22, 1], [41, 48, 0.8], [56, 18, 1.1], [63, 70, 0.9], [72, 35, 1.3], [84, 55, 1], [93, 24, 0.8],
+  ];
+  return (
+    <svg viewBox="0 0 1200 300" preserveAspectRatio="xMidYMid slice" aria-hidden className={`[mask-image:linear-gradient(to_bottom,black_40%,transparent)] ${className}`}>
+      <defs>
+        <linearGradient id="ja-sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#2a2250" />
+          <stop offset="0.6" stopColor="#4a3368" />
+          <stop offset="1" stopColor="#6b3f6e" />
+        </linearGradient>
+        <radialGradient id="ja-moon">
+          <stop offset="0" stopColor="#fff4dc" />
+          <stop offset="0.45" stopColor="#f6dcc0" />
+          <stop offset="1" stopColor="#f6dcc0" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <rect width="1200" height="300" fill="url(#ja-sky)" />
+      <circle cx="840" cy="95" r="120" fill="url(#ja-moon)" opacity="0.35" />
+      <circle cx="840" cy="95" r="46" fill="#fbecd2" opacity="0.92" />
+      <path d="M0 230 L160 150 L280 200 L420 120 L560 210 L700 160 L860 225 L1000 140 L1200 210 V300 H0Z" fill="#3a2a55" opacity="0.85" />
+      <path d="M0 260 L220 205 L380 245 L540 190 L760 250 L920 205 L1200 255 V300 H0Z" fill="#251b3d" />
+      {/* a small pagoda on the near ridge */}
+      <g fill="#1b1430" transform="translate(300 160)">
+        <rect x="18" y="40" width="14" height="50" />
+        <path d="M0 48 H50 L40 40 H10Z M4 30 H46 L37 22 H13Z M8 12 H42 L34 5 H16Z" />
+        <rect x="23" y="-8" width="4" height="14" />
+      </g>
+      <g fill="#f4b6c8">
+        {petals.map(([x, y, s], i) => (
+          <ellipse key={i} cx={x * 12} cy={y * 3} rx={5 * s} ry={3 * s} transform={`rotate(${i * 37} ${x * 12} ${y * 3})`} opacity="0.75" />
+        ))}
+      </g>
+    </svg>
+  );
+}
+
 /** The Forgotten Guardian. It fades and cools as its HP falls. */
 export function GuardianArt({ hp = 1, className = "" }: { hp?: number; className?: string }) {
   const h = Math.max(0, Math.min(1, hp));

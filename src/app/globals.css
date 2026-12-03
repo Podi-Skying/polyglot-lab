@@ -84,6 +84,14 @@ body {
     radial-gradient(120% 60% at 50% -10%, rgba(156, 195, 224, 0.12), transparent 60%),
     linear-gradient(180deg, rgba(22, 34, 49, 0.6) 0%, rgba(14, 21, 34, 0.2) 100%);
 }
+/* The Japanese side: blossom pink takes the primary role, the sky turns violet. */
+.realm[data-lang="ja"] {
+  --primary: #f2b3c6;
+  --mist: #c9b3e6;
+  background:
+    radial-gradient(120% 60% at 50% -10%, rgba(242, 179, 198, 0.14), transparent 60%),
+    linear-gradient(180deg, rgba(42, 30, 64, 0.55) 0%, rgba(14, 21, 34, 0.2) 100%);
+}
 .realm h1,
 .realm h2 {
   letter-spacing: -0.01em;

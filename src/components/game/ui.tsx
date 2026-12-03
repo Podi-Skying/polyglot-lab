@@ -3,7 +3,8 @@
 import type { MasteryLevel, Vocabulary } from "@/types";
 import { useI18n } from "@/i18n";
 import type { CardMastery } from "@/lib/cards/mastery";
-import { CaveBackdrop, StageSigil } from "./Art";
+import { usePathname } from "next/navigation";
+import { CaveBackdrop, SakuraBackdrop, StageSigil } from "./Art";
 
 export const realmPrimary =
   "inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-5 text-base font-semibold text-[var(--on-primary)] shadow-sm transition-transform duration-100 hover:brightness-110 active:scale-[0.97] disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-muted disabled:shadow-none disabled:hover:brightness-100 disabled:active:scale-100";
@@ -12,11 +13,25 @@ export const realmSecondary =
 export const realmGhost =
   "inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium text-[var(--primary)] transition-transform duration-100 hover:bg-white/5 active:scale-[0.97]";
 
-/** The dark fantasy surface every game screen sits on. */
+/** Which language's world a path belongs to: the Word Workshop is Japanese, the rest of the realm English. */
+export function realmLanguage(pathname: string | null): "en" | "ja" {
+  return pathname?.startsWith("/grammar") ? "ja" : "en";
+}
+
+/**
+ * The dark fantasy surface every game screen sits on. English screens hang under the gothic cave castle with
+ * gold accents; Japanese screens under a moonlit sakura night with blossom-pink accents (globals.css, data-lang).
+ */
 export function RealmFrame({ children, backdrop = true, className = "" }: { children: React.ReactNode; backdrop?: boolean; className?: string }) {
+  const lang = realmLanguage(usePathname());
   return (
-    <div className={`realm relative -mx-4 -my-6 min-h-[calc(100dvh-3.5rem)] overflow-hidden px-4 py-6 sm:mx-0 sm:my-0 sm:min-h-0 sm:rounded-3xl sm:p-8 ${className}`}>
-      {backdrop && <CaveBackdrop className="pointer-events-none absolute inset-x-0 top-0 h-40 w-full opacity-70" />}
+    <div data-lang={lang} className={`realm relative -mx-4 -my-6 min-h-[calc(100dvh-3.5rem)] overflow-hidden px-4 py-6 sm:mx-0 sm:my-0 sm:min-h-0 sm:rounded-3xl sm:p-8 ${className}`}>
+      {backdrop &&
+        (lang === "ja" ? (
+          <SakuraBackdrop className="realm-rise pointer-events-none absolute inset-x-0 top-0 h-40 w-full opacity-80" />
+        ) : (
+          <CaveBackdrop eager className="pointer-events-none absolute inset-x-0 top-0 h-40 w-full opacity-70" />
+        ))}
       <div className="relative mx-auto max-w-3xl">{children}</div>
     </div>
   );
