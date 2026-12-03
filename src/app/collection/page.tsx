@@ -10,13 +10,14 @@ import { useNames } from "@/lib/names";
 import { MASTERY_LEVELS, type MasteryLevel, type Vocabulary } from "@/types";
 import { SINS, THEMES } from "@/data/realms";
 import type { CardMastery } from "@/lib/cards/mastery";
-import { CardTile, Meter, RealmFrame, StageLabel, realmPrimary, realmSecondary } from "@/components/game/ui";
+import { CardTile, CefrBadge, Meter, RealmFrame, StageLabel, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { StageSigil } from "@/components/game/Art";
 import { useGameData } from "@/components/game/useGameData";
 import { Pronounce } from "@/components/game/Pronounce";
 import { SayButton } from "@/components/game/SayButton";
 import { ImportSheet } from "@/components/game/ImportSheet";
 import { useModal } from "@/hooks/useModal";
+import { CEFR_LEVELS, useCefr, type CefrLevel } from "@/lib/cefr";
 
 export default function CollectionPage() {
   const { t } = useI18n();
@@ -30,12 +31,14 @@ export default function CollectionPage() {
   }, []);
   const [theme, setTheme] = useState<string>("all");
   const [stage, setStage] = useState<MasteryLevel | "all">("all");
+  const [band, setBand] = useState<CefrLevel | "none" | "all">("all");
+  const cefr = useCefr();
   const [open, setOpen] = useState<string | null>(null);
   const [sort, setSort] = useState<SortKey>("learned");
   const [page, setPage] = useState(0);
   const perPage = usePageSize();
   // A new filter or sort starts again from page 1.
-  useEffect(() => setPage(0), [theme, stage, sort]);
+  useEffect(() => setPage(0), [theme, stage, band, sort]);
 
   if (!data) return <RealmFrame><Loading label={t.loading} /></RealmFrame>;
 
@@ -43,13 +46,17 @@ export default function CollectionPage() {
   const learned = (id: string) => (data.mastery.get(id)?.attempts ?? 0) > 0;
   const lv = (id: string) => data.mastery.get(id)?.level ?? 1;
   const byWord = (a: Vocabulary, b: Vocabulary) => a.word.localeCompare(b.word);
+  const bandOf = (v: Vocabulary): CefrLevel | "none" => cefr?.(v.word, v.partOfSpeech)?.level ?? "none";
+  const bandRank = (v: Vocabulary) => { const b = bandOf(v); return b === "none" ? CEFR_LEVELS.length : CEFR_LEVELS.indexOf(b); };
   const order: Record<SortKey, (a: Vocabulary, b: Vocabulary) => number> = {
     learned: (a, b) => Number(learned(b.id)) - Number(learned(a.id)) || lv(b.id) - lv(a.id) || byWord(a, b),
     az: byWord,
     level: (a, b) => lv(b.id) - lv(a.id) || byWord(a, b),
+    cefr: (a, b) => bandRank(a) - bandRank(b) || byWord(a, b),
     due: (a, b) => Number(dueIds.has(b.id)) - Number(dueIds.has(a.id)) || (data.mastery.get(a.id)?.nextDue ?? "").localeCompare(data.mastery.get(b.id)?.nextDue ?? "") || byWord(a, b),
   };
-  const cards = themed.filter((v) => stage === "all" || lv(v.id) === stage).sort(order[sort]);
+  const cards = themed.filter((v) => (stage === "all" || lv(v.id) === stage) && (band === "all" || !cefr || bandOf(v) === band)).sort(order[sort]);
+  const bandCounts = cefr ? themed.reduce<Record<string, number>>((n, v) => ((n[bandOf(v)] = (n[bandOf(v)] ?? 0) + 1), n), {}) : {};
   const pages = Math.max(1, Math.ceil(cards.length / perPage));
   const current = Math.min(page, pages - 1);
   const shown = cards.slice(current * perPage, (current + 1) * perPage);
@@ -112,6 +119,20 @@ export default function CollectionPage() {
             ))}
           </div>
 
+          {cefr && (
+            <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label={G.cefrFilter}>
+              <span className="text-xs text-muted">CEFR</span>
+              <Chip active={band === "all"} onClick={() => setBand("all")}>
+                {G.filterAll}
+              </Chip>
+              {[...CEFR_LEVELS, "none" as const].filter((b) => bandCounts[b] || band === b).map((b) => (
+                <Chip key={b} active={band === b} onClick={() => setBand(b)}>
+                  {b === "none" ? G.cefrNotListed : b} <span className="tabular-nums text-muted">{bandCounts[b] ?? 0}</span>
+                </Chip>
+              ))}
+            </div>
+          )}
+
           <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label={G.sortLabel}>
             <span className="text-xs text-muted">{G.sortLabel}</span>
             {SORT_KEYS.map((k) => (
@@ -166,7 +187,7 @@ export default function CollectionPage() {
   );
 }
 
-const SORT_KEYS = ["learned", "az", "level", "due"] as const;
+const SORT_KEYS = ["learned", "az", "level", "cefr", "due"] as const;
 type SortKey = (typeof SORT_KEYS)[number];
 
 /** Seven rows a page: 2 columns on phones, 3 from the sm breakpoint. */
@@ -217,6 +238,8 @@ function CardDetail({ card, mastery, nextReview, onClose }: { card: Vocabulary; 
   const level = mastery?.level ?? 1;
   const dialog = useModal<HTMLDivElement>(onClose);
   const s = mastery?.scores;
+  const cefr = useCefr();
+  const match = cefr?.(card.word, card.partOfSpeech) ?? null;
   return (
     <div className="realm-scrim fixed inset-0 z-40 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center" onClick={onClose}>
       <div
@@ -233,7 +256,9 @@ function CardDetail({ card, mastery, nextReview, onClose }: { card: Vocabulary; 
           <div className="min-w-0 flex-1">
             <h2 className="flex items-center gap-2 text-2xl font-semibold">
               {card.word}
+              {cefr && <CefrBadge level={match?.level ?? null} />}
             </h2>
+            {match?.via === "form" && <p className="text-xs text-muted">{fmt(G.cefrFormOf, { base: match.base })}</p>}
             <Pronounce card={card} className="mt-1" />
             <p className="text-muted">
               {card.partOfSpeech && <span className="mr-1">{card.partOfSpeech}</span>}
@@ -283,6 +308,7 @@ function CardDetail({ card, mastery, nextReview, onClose }: { card: Vocabulary; 
             {fmt(G.evidence, { n: mastery?.attempts ?? 0, r: mastery?.successfulRecallCount ?? 0, d: mastery?.successfulDelayedRecallCount ?? 0 })}
             {nextReview && <> · {fmt(G.nextReviewOn, { date: nextReview })}</>}
           </p>
+          {cefr && <p className="text-[0.7rem] leading-snug text-muted/80">{G.cefrSource}</p>}
         </div>
 
         <Link href={`/train/?card=${encodeURIComponent(card.id)}`} className={`${realmSecondary} mt-5 w-full`}>

@@ -74,3 +74,14 @@ is linked to, never scraped or embedded.
 Gate: 10 cards collected in the sin, 5 of them at Lv.3 or above. The battle is
 four phases worth 100 points, with 80 to pass. Gate progress is shown now; the
 battles are not built yet.
+
+## CEFR levels
+
+Every English card shows its CEFR level (A1–C2) next to its Leitner level, and the card book can filter
+and sort by it. Levels come from two open lists, built into `public/data/cefr-en.json` by
+`scripts/build_cefr.py`: the CEFR-J Wordlist 1.5 (A1–B2, Tono Laboratory, TUFS; free with citation) and the
+Octanove C1/C2 profile (CC BY-SA 4.0). Credits in `public/data/CEFR-SOURCES.md`; Cambridge's English
+Vocabulary Profile is not used. A word matches when it is listed (by its part of speech where levels
+differ) or is a regular inflection of a listed word (plural, -ed, -ing). Derived words (arrogance from
+arrogant) and words in neither list show "未收錄 / Not listed": no level is guessed. Matching runs in the
+browser, so imported word lists never leave it.

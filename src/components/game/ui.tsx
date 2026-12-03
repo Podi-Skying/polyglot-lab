@@ -4,6 +4,7 @@ import type { MasteryLevel, Vocabulary } from "@/types";
 import { useI18n } from "@/i18n";
 import type { CardMastery } from "@/lib/cards/mastery";
 import { usePathname } from "next/navigation";
+import { useCefr, type CefrLevel } from "@/lib/cefr";
 import { art, CaveBackdrop, SakuraBackdrop, StageSigil } from "./Art";
 
 export const realmPrimary =
@@ -78,6 +79,27 @@ const STAGE_TEXT: Record<MasteryLevel, string> = {
   7: "text-[var(--gold)]",
 };
 
+/** CEFR band colours: A teal, B mist blue, C gold, in the palette's own tones. */
+const CEFR_TONE: Record<CefrLevel, string> = {
+  A1: "text-[var(--success)] border-[var(--success)]/40",
+  A2: "text-[var(--success)] border-[var(--success)]/40",
+  B1: "text-[var(--mist)] border-[var(--mist)]/40",
+  B2: "text-[var(--mist)] border-[var(--mist)]/40",
+  C1: "text-[var(--gold)] border-[var(--gold)]/45",
+  C2: "text-[var(--gold)] border-[var(--gold)]/45",
+};
+
+/** A word's CEFR level as a small tag, e.g. B2. `level` null = the word is in neither open list. */
+export function CefrBadge({ level, className = "" }: { level: CefrLevel | null; className?: string }) {
+  const { t } = useI18n();
+  if (!level) return <span className={`text-[0.68rem] tracking-wide text-muted ${className}`} title={t.learn.game.cefrNotListedHint}>{t.learn.game.cefrNotListed}</span>;
+  return (
+    <span className={`inline-flex h-5 items-center rounded-md border px-1.5 text-[0.7rem] font-semibold tabular-nums tracking-wide ${CEFR_TONE[level]} ${className}`} title={`CEFR ${level}`} aria-label={`CEFR ${level}`}>
+      {level}
+    </span>
+  );
+}
+
 /** "Lv.4 穩定", or 待檢定 for an imported card that hasn't been re-tested. */
 export function StageLabel({ level, placement }: { level: MasteryLevel; placement?: boolean }) {
   const { t } = useI18n();
@@ -111,6 +133,7 @@ export function CardTile({
   framed?: boolean;
 }) {
   const { t } = useI18n();
+  const cefr = useCefr();
   const level = mastery?.level ?? 1;
   const Tag = onClick ? "button" : "div";
   return (
@@ -134,6 +157,7 @@ export function CardTile({
       <span className={`pr-8 font-semibold break-words ${compact || card.word.length > 10 ? "text-base" : "text-lg"}`}>{card.word}</span>
       <span className="mt-0.5 text-sm text-muted">{card.translation}</span>
       <span className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+        {cefr && cefr(card.word, card.partOfSpeech) && <CefrBadge level={cefr(card.word, card.partOfSpeech)!.level} />}
         <StageLabel level={level} placement={mastery?.needsPlacement} />
         {due && <span className="text-xs text-[var(--warning)]">· {t.learn.game.due}</span>}
         {!due && mastery?.shaky && <span className="text-xs text-[var(--error)]">· {t.learn.game.shaky}</span>}
