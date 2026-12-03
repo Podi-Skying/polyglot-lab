@@ -219,12 +219,12 @@ function Training() {
             <Link href="/world/" aria-label={G.backWorld} title={G.backWorld} className="-ml-2 inline-flex size-11 items-center justify-center rounded-full hover:bg-white/5 hover:text-text">
               <X className="size-5" aria-hidden />
             </Link>
-            {G.trainingTitle}
+            <h1 className="text-sm font-normal">{G.trainingTitle}</h1>
           </span>
           <span className="tabular-nums">{fmt(G.trainingOf, { i: index + 1, n: round.questions.length })}</span>
         </div>
-        <div className="mb-5 h-1 overflow-hidden rounded-full bg-white/10">
-          <div className="h-full bg-[var(--primary)] transition-[width] duration-300" style={{ width: `${(index / round.questions.length) * 100}%` }} />
+        <div className="mb-5 h-1 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label={G.trainingTitle} aria-valuemin={0} aria-valuemax={round.questions.length} aria-valuenow={index}>
+          <div className="h-full bg-[var(--primary)] transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${(index / round.questions.length) * 100}%` }} />
         </div>
         <StudyTimerBar activeMs={timer.activeMs} status={timer.status} onPause={timer.pause} />
 
