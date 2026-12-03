@@ -9,7 +9,7 @@ import { Card, Disclosure } from "@/components/ui";
 import { Menu } from "@/components/ui/Menu";
 import { TaskList } from "@/components/dashboard/TaskList";
 import { TodayProgress } from "@/components/dashboard/TodayProgress";
-import { BossPanel, Hero, QuestCard, RecentCards, TodayTile, WorldMini, type Quest } from "@/components/dashboard/Adventure";
+import { BossPanel, Hero, QuestCard, RecentCards, StatusBar, TodayTile, WorldMini, type Quest } from "@/components/dashboard/Adventure";
 import { hintText } from "@/components/dashboard/hintText";
 import { bossById, DISCOVERY_BATCH, REGIONS, themeById, TRAINING_ROUND } from "@/data/realms";
 import { masteryMap } from "@/lib/cards/mastery";
@@ -122,7 +122,7 @@ export default function DashboardPage() {
   const regionName = `${region.name} · ${region.nameEn}`;
   let quest: Quest | null = null;
   if (due > 0)
-    quest = { eyebrow, title: fmt(Q.questRest, { n: due }), body: Q.questRestBody, href: "/review/?start=due", minutes: Math.max(2, Math.min(15, Math.ceil(due / 3))), secondary: planNext };
+    quest = { eyebrow, title: fmt(Q.questRest, { n: due }), body: Q.questRestBody, href: "/review/?start=due", minutes: Math.max(2, Math.min(15, Math.ceil(due / 3))), exp: due * 5, secondary: planNext };
   else if (rs.recommended === "training" && (rs.weak.length > 0 || rs.belowSkilled.length > 0))
     quest = {
       eyebrow,
@@ -131,13 +131,15 @@ export default function DashboardPage() {
       body: fmt(Q.questTrainBody, { boss: boss.nameZh }),
       href: `/train/?theme=${theme.id}`,
       minutes: 5,
+      // Recall +3 and a sentence +5 for each card in the round.
+      exp: Math.min(TRAINING_ROUND, rs.weak.length || rs.belowSkilled.length) * 8,
       secondary: planNext,
     };
   else if (rs.recommended === "discovery" && rs.undiscovered > 0)
-    quest = { eyebrow, regionName, title: fmt(Q.questDiscover, { theme: theme.name, n: Math.min(DISCOVERY_BATCH, rs.undiscovered) }), body: Q.questDiscoverBody, href: "/world/", minutes: 3, secondary: planNext };
+    quest = { eyebrow, regionName, title: fmt(Q.questDiscover, { theme: theme.name, n: Math.min(DISCOVERY_BATCH, rs.undiscovered) }), body: Q.questDiscoverBody, href: "/world/", minutes: 3, exp: Math.min(DISCOVERY_BATCH, rs.undiscovered) * 5, secondary: planNext };
   else if (rs.gate.open && !rs.cleared)
-    quest = { eyebrow, regionName, title: fmt(Q.questGate, { boss: boss.nameZh }), body: Q.questGateBody, href: `/boss/?id=${boss.id}`, minutes: 8, secondary: planNext };
-  else if (next) quest = { eyebrow, title: hintText(next.hint, t), body: Q.mainBody, href: next.href, minutes: 5 };
+    quest = { eyebrow, regionName, title: fmt(Q.questGate, { boss: boss.nameZh }), body: Q.questGateBody, href: `/boss/?id=${boss.id}`, minutes: 8, exp: 20, secondary: planNext };
+  else if (next) quest = { eyebrow, title: hintText(next.hint, t), body: Q.mainBody, href: next.href, minutes: 5, exp: 10 };
 
   const recent = [...data.vocabulary]
     .sort((a, b) => (data.mastery.get(b.id)?.lastPractisedAt ?? b.createdAt).localeCompare(data.mastery.get(a.id)?.lastPractisedAt ?? a.createdAt))
@@ -169,21 +171,29 @@ export default function DashboardPage() {
     );
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div>
       <p className="sr-only">{dateLabel}</p>
-      <Hero player={player} languages={activeLanguages} menu={menu} />
+      <StatusBar player={player} languages={activeLanguages} menu={menu} />
       {rest && (
         <div className="mt-4">
           <EmptyState icon={<Coffee className="size-6" aria-hidden />} title={t.dashboard.restDayTitle} body={t.dashboard.restDayBody} />
         </div>
       )}
-      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="min-w-0 space-y-5">
-          <QuestCard quest={quest} quickHref={quickHref(hasCards, hints)} />
-          <RecentCards cards={recent} mastery={data.mastery} />
-          <TodayTile verified={verified} total={planned.length} due={due} />
+      <div className="mt-5 grid gap-6 min-[1400px]:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]">
+        <div className="@container min-w-0">
+          <Hero />
+          {/* The quest card overlaps the bottom of the scene, as on the design board. */}
+          <div className="relative z-10 -mt-12 sm:mx-4 sm:-mt-16">
+            <QuestCard quest={quest} quickHref={quickHref(hasCards, hints)} />
+          </div>
+          <div className="mt-6 grid gap-4 @2xl:grid-cols-[minmax(0,1fr)_11rem]">
+            <RecentCards cards={recent} mastery={data.mastery} />
+            <div className="@2xl:pt-10">
+              <TodayTile verified={verified} total={planned.length} due={due} />
+            </div>
+          </div>
         </div>
-        <div className="min-w-0 space-y-5">
+        <div className="min-w-0 space-y-6 md:grid md:grid-cols-2 md:items-start md:gap-6 md:space-y-0 min-[1400px]:block min-[1400px]:space-y-6">
           <WorldMini cleared={new Set(data.battleRuns.filter((r) => r.status === "victory").map((r) => r.bossId))} />
           <BossPanel boss={boss} theme={theme} region={rs} />
         </div>

@@ -77,6 +77,8 @@ export interface RegionDef {
   id: string;
   name: string;
   nameEn: string;
+  /** The theme in one word, shown under the name on the map. */
+  subject: string;
   themeId?: string;
   bossId?: string;
   /** Short atmosphere line. */
@@ -197,9 +199,9 @@ export const THEMES: ThemeDef[] = [EMOTIONS];
 export const BOSSES: BossDef[] = [FORGOTTEN_GUARDIAN];
 
 export const REGIONS: RegionDef[] = [
-  { id: "forgotten-cavern", name: "遺忘洞窟", nameEn: "The Forgotten Cavern", themeId: "emotions", bossId: "forgotten-guardian", lore: "霧氣裡漂著被遺忘的情緒詞。把它們找回來，守衛才會讓路。", available: true },
-  { id: "sunken-archive", name: "沉沒書庫", nameEn: "The Sunken Archive", lore: "學習與記憶的詞彙沉在水底的書架間。", available: false },
-  { id: "silent-citadel", name: "寂靜城塞", nameEn: "The Silent Citadel", lore: "職場的語言在石牆後低聲交談。", available: false },
+  { id: "forgotten-cavern", name: "遺忘洞窟", nameEn: "The Forgotten Cavern", subject: "情緒", themeId: "emotions", bossId: "forgotten-guardian", lore: "霧氣裡漂著被遺忘的情緒詞。把它們找回來，守衛才會讓路。", available: true },
+  { id: "verdant-hollow", name: "蒼綠谷地", nameEn: "The Verdant Hollow", subject: "自然", lore: "自然與天氣的詞彙長在谷地的樹下。", available: false },
+  { id: "sunken-archive", name: "沉沒書庫", nameEn: "The Sunken Archive", subject: "學習", lore: "學習與記憶的詞彙沉在水底的書架間。", available: false },
 ];
 
 export const themeById = (id: string) => THEMES.find((t) => t.id === id);

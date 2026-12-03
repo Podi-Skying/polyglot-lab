@@ -1,8 +1,13 @@
 import type { Metadata, Viewport } from "next";
+import { Cinzel, Noto_Serif_TC } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/components/layout/AppProvider";
 import { AppShell } from "@/components/layout/AppShell";
 import { BASE_PATH } from "@/lib/basePath";
+
+// Display faces for headings, from the design board: a carved Latin capital and a Chinese serif.
+const cinzel = Cinzel({ subsets: ["latin"], weight: ["600", "700"], variable: "--font-cinzel", display: "swap" });
+const serifTC = Noto_Serif_TC({ subsets: ["latin"], weight: ["600", "700"], variable: "--font-serif-tc", display: "swap", preload: false });
 
 export const metadata: Metadata = {
   title: "Polyglot Lab",
@@ -23,7 +28,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     // Browser extensions (e.g. writing assistants) add attributes to <html>/<body>
     // before React loads; ignore those attribute differences during hydration.
-    <html lang="zh-Hant" suppressHydrationWarning>
+    <html lang="zh-Hant" className={`${cinzel.variable} ${serifTC.variable}`} suppressHydrationWarning>
       <body className="antialiased" suppressHydrationWarning>
         <AppProvider>
           <AppShell>{children}</AppShell>

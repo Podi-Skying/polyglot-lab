@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, BookOpen, CalendarCheck, Compass, Settings } from "lucide-react";
+import { BarChart3, BookOpen, CalendarCheck, Compass, Map as MapIcon, Settings, Sparkles, SquareLibrary } from "lucide-react";
 import { useI18n } from "@/i18n";
 import { BASE_PATH } from "@/lib/basePath";
+import { Divider, PlantSilhouette } from "@/components/game/Ornament";
 
 // Four places, named for what you do there. Review opens from Today; the library sits
 // under Learn next to materials; languages and settings share the gear (spec: fewer choices).
@@ -13,6 +14,14 @@ const NAV = [
   { href: "/world/", key: "adventure", icon: Compass, match: ["/world/", "/collection/", "/train/", "/boss/", "/battle/"] },
   { href: "/materials/", key: "learn", icon: BookOpen, match: ["/materials/", "/library/"] },
   { href: "/stats/", key: "progress", icon: BarChart3, match: ["/stats/"] },
+] as const;
+// The sidebar has room for the design board's fuller list; the bottom bar keeps the four places.
+const SIDE = [
+  { href: "/", key: "explore", icon: Sparkles, match: ["/", "/review/"] },
+  { href: "/world/", key: "worldMap", icon: MapIcon, match: ["/world/", "/train/", "/boss/", "/battle/"] },
+  { href: "/collection/", key: "cardBook", icon: SquareLibrary, match: ["/collection/"] },
+  { href: "/materials/", key: "learn", icon: BookOpen, match: ["/materials/", "/library/"] },
+  { href: "/stats/", key: "growth", icon: BarChart3, match: ["/stats/"] },
 ] as const;
 const GEAR = { href: "/settings/", key: "settings", match: ["/settings/", "/languages/"] } as const;
 
@@ -24,18 +33,32 @@ function isActive(pathname: string, match: readonly string[]) {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
   const { t } = useI18n();
+  // The home screen is a wide game board; reading and form pages keep a comfortable measure.
+  const wide = pathname === "/" || pathname === "";
 
   return (
-    <div className="min-h-dvh md:flex">
+    <div className="relative isolate min-h-dvh md:flex">
+      {/* Decorative layer: mist, light motes and plant silhouettes in the bottom corners. */}
+      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden>
+        <div className="realm-mist-layer absolute inset-0" />
+        <div className="realm-motes absolute inset-0" />
+        <PlantSilhouette className="absolute -bottom-4 left-0 h-56 w-48 opacity-90 md:left-20 lg:left-64" />
+        <PlantSilhouette flip className="absolute -right-2 -bottom-4 h-48 w-40 opacity-90" />
+      </div>
+
       {/* Sidebar: tablet & desktop */}
-      <aside className="hidden shrink-0 border-r border-border md:sticky md:top-0 md:flex md:h-dvh md:w-20 md:flex-col lg:w-60 md:bg-black/25 md:backdrop-blur">
-        <div className="flex h-16 items-center gap-2 px-4 lg:px-6">
+      <aside className="hidden shrink-0 border-r border-[var(--gold)]/15 md:sticky md:top-0 md:flex md:h-dvh md:w-20 md:flex-col lg:w-64 md:bg-[#0b111c]/70 md:backdrop-blur">
+        <Link href="/" className="flex items-center gap-3 px-4 pt-6 pb-3 lg:px-6">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`${BASE_PATH}/icon.svg`} alt="" width={32} height={32} className="rounded-lg" />
-          <span className="hidden text-base font-semibold lg:inline">{t.appName}</span>
-        </div>
-        <nav aria-label="Main" className="flex flex-1 flex-col gap-1 px-2 py-2 lg:px-3">
-          {[...NAV, { ...GEAR, icon: Settings }].map(({ href, key, icon: Icon, match }) => {
+          <img src={`${BASE_PATH}/icon.svg`} alt="" width={44} height={44} className="size-11 rounded-full ring-1 ring-[var(--gold)]/40" />
+          <span className="hidden leading-tight lg:block">
+            <span className="font-display block text-xl text-text">{t.appName}</span>
+            <span className="block text-xs text-muted">{t.nav.tagline}</span>
+          </span>
+        </Link>
+        <Divider className="mb-4 hidden px-6 lg:block" />
+        <nav aria-label="Main" className="flex flex-1 flex-col gap-1.5 px-2 py-2 lg:px-4">
+          {[...SIDE, { ...GEAR, icon: Settings }].map(({ href, key, icon: Icon, match }) => {
             const active = isActive(pathname, match);
             return (
               <Link
@@ -43,11 +66,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 title={t.nav[key]}
-                className={`flex items-center justify-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors active:scale-[0.98] lg:justify-start ${
-                  key === "settings" ? "mt-auto mb-4" : ""
-                } ${active ? "bg-primary/10 text-primary ring-1 ring-primary/40" : "text-muted hover:bg-surface-muted hover:text-text"}`}
+                className={`relative flex items-center justify-center gap-3 rounded-xl px-3 py-3 text-[0.95rem] font-medium transition-colors active:scale-[0.98] lg:justify-start lg:px-4 ${
+                  key === "settings" ? "mt-auto mb-6" : ""
+                } ${
+                  active
+                    ? "border border-[var(--gold)]/70 bg-gradient-to-r from-[#3a2f1c]/80 via-[#2a2416]/70 to-[#1a1f2a]/60 text-[#f7e6c4] shadow-[0_0_18px_-6px_rgba(235,201,143,0.6),inset_0_0_0_3px_rgba(14,21,34,0.7),inset_0_0_0_4px_rgba(235,201,143,0.25)]"
+                    : "border border-transparent text-muted hover:bg-white/5 hover:text-text"
+                }`}
               >
-                <Icon className="size-5 shrink-0" aria-hidden />
+                {active && <span className="absolute top-1/2 -left-1.5 hidden size-2.5 -translate-y-1/2 rotate-45 border border-[var(--gold)] bg-[#0e1522] lg:block" aria-hidden />}
+                <Icon className={`size-5 shrink-0 ${active ? "text-[var(--gold)]" : ""}`} aria-hidden />
                 <span className="sr-only lg:not-sr-only">{t.nav[key]}</span>
               </Link>
             );
@@ -56,8 +84,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Top bar: mobile. The gear holds languages and settings; the bottom bar holds the three places. */}
-      <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-surface/95 px-4 backdrop-blur md:hidden">
-        <Link href="/" className="flex items-center gap-2 font-semibold">
+      <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-[#0b111c]/90 px-4 backdrop-blur md:hidden">
+        <Link href="/" className="font-display flex items-center gap-2 text-lg">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={`${BASE_PATH}/icon.svg`} alt="" width={28} height={28} className="rounded-lg" />
           {t.appName}
@@ -73,13 +101,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       <main className="min-w-0 flex-1 pb-24 md:pb-0">
-        <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 lg:px-10 lg:py-10">{children}</div>
+        <div className={`mx-auto w-full px-4 py-6 sm:px-6 lg:py-8 ${wide ? "max-w-[96rem] lg:px-8" : "max-w-5xl lg:px-10 lg:py-10"}`}>{children}</div>
       </main>
 
       {/* Bottom navigation: mobile */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-[var(--gold)]/20 bg-[#0b111c]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
       >
         {NAV.map(({ href, key, icon: Icon, match }) => {
           const active = isActive(pathname, match);
