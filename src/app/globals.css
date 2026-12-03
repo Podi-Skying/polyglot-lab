@@ -581,10 +581,12 @@ html[data-fx="reduced"] .fx-evolve-rune { animation: none !important; }
 }
 
 /* ---------- Explorer level-up notice (game level only) ---------- */
+/* Bottom of the screen (above the phone tab bar), so it never covers the Explorer badge and EXP bar
+   in the home header, which play their own seal and sweep at the same moment. */
 .levelup {
   position: fixed;
   z-index: 65;
-  top: max(1rem, env(safe-area-inset-top));
+  bottom: calc(4.75rem + env(safe-area-inset-bottom));
   left: 50%;
   translate: -50% 0;
   width: min(92vw, 25rem);
@@ -609,11 +611,20 @@ html[data-fx="reduced"] .fx-evolve-rune { animation: none !important; }
 .levelup__bar { position: relative; margin-top: 0.45rem; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
 .levelup__bar > i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: linear-gradient(90deg, #6f8fd8, var(--fx-blue), #cfe4f5); }
 .levelup__bar::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 241, 207, 0.85) 50%, transparent 70%); transform: translateX(-100%); animation: levelup-sweep 900ms 250ms ease-out both; }
-@keyframes levelup-in { from { opacity: 0; transform: translateY(-10px); } }
+@media (min-width: 768px) { .levelup { bottom: max(1.5rem, env(safe-area-inset-bottom)); } }
+@keyframes levelup-in { from { opacity: 0; transform: translateY(10px); } }
 @keyframes levelup-seal { from { opacity: 0; transform: scale(0.4) rotate(-40deg); } 40% { opacity: 0.9; } to { opacity: 0.55; transform: scale(1) rotate(0); } }
 @keyframes levelup-rune { from { opacity: 0; transform: translate(-50%, 4px); } 30% { opacity: 0.9; } to { opacity: 0; transform: translate(-50%, -26px); } }
 @keyframes levelup-sweep { to { transform: translateX(100%); } }
 .levelup--still, .levelup--still * { animation: none !important; }
+/* The same moment on the home header: seal behind the Explorer badge, one sweep along the EXP bar. */
+.home-levelup__seal { position: absolute; inset: -22%; width: 144%; height: 144%; overflow: visible; fill: var(--fx-gold); pointer-events: none; opacity: 0; animation: levelup-seal 1200ms var(--fx-ease-out) both, levelup-seal-out 600ms 1600ms ease-in forwards; }
+.home-levelup__seal circle { fill: none; stroke: var(--fx-gold); stroke-width: 1.2; }
+.home-levelup__seal circle.thin { stroke-width: 0.6; stroke-dasharray: 2 4; }
+.home-levelup .home-levelup__bar::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 241, 207, 0.85) 50%, transparent 70%); transform: translateX(-100%); animation: levelup-sweep 900ms 250ms ease-out both; }
+@keyframes levelup-seal-out { to { opacity: 0; } }
+html[data-fx="reduced"] .home-levelup__seal, html[data-fx="reduced"] .home-levelup__bar::after { display: none; }
+@media (prefers-reduced-motion: reduce) { .home-levelup__seal, .home-levelup__bar::after { display: none; } }
 @media (prefers-reduced-motion: reduce) { .levelup, .levelup * { animation: none !important; } }
 
 /* ---------- Reward chest (src/components/fx/RewardChest.tsx), ~1.1 s, skippable ---------- */

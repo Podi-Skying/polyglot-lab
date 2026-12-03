@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { openPortal } from "@/components/fx/PortalTransition";
+import { useEffect, useState } from "react";
+import { LEVEL_UP_EVENT } from "@/components/fx/LevelUpWatcher";
 import { ChevronRight, Clock, Feather, Flame, Layers, Settings, Swords, Target, Zap } from "lucide-react";
 import type { ProficiencyRecord } from "@/types";
 import { fmt, useI18n } from "@/i18n";
@@ -22,10 +24,28 @@ export function HomeHeader({ player, name, menu }: { player: PlayerProgress; nam
   const n = (v: number) => v.toLocaleString(locale);
   const pct = Math.min(100, Math.round((level.into / level.need) * 100));
   const toNext = fmt(Q.toNext, { n: n(level.need - level.into) });
+  // On a genuine level-up (the watcher's event), the badge's seal and the EXP-bar sweep play once.
+  const [flash, setFlash] = useState(0);
+  useEffect(() => {
+    const on = () => setFlash(Date.now());
+    window.addEventListener(LEVEL_UP_EVENT, on);
+    return () => window.removeEventListener(LEVEL_UP_EVENT, on);
+  }, []);
   return (
-    <header className="flex items-center gap-3 sm:gap-4">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={art("avatar-cat")} alt="" className="size-14 shrink-0 rounded-full border border-[var(--gold)]/60 bg-[#0e1522] object-cover shadow-[0_0_18px_-6px_rgba(235,201,143,0.8)] sm:size-16" />
+    <header className={`flex items-center gap-3 sm:gap-4 ${flash ? "home-levelup" : ""}`} key={flash || undefined}>
+      <span className="relative shrink-0">
+        {flash > 0 && (
+          <svg className="home-levelup__seal" viewBox="-50 -50 100 100" aria-hidden>
+            <circle r="44" />
+            <circle r="36" className="thin" />
+            {Array.from({ length: 12 }, (_, i) => (
+              <path key={i} transform={`rotate(${i * 30}) translate(0 -44)`} d="M0 -3 L2 0 L0 3 L-2 0Z" />
+            ))}
+          </svg>
+        )}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={art("avatar-cat")} alt="" className="relative size-14 rounded-full border border-[var(--gold)]/60 bg-[#0e1522] object-cover shadow-[0_0_18px_-6px_rgba(235,201,143,0.8)] sm:size-16" />
+      </span>
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-baseline gap-x-2.5">
           <span className="font-display truncate text-xl text-text">{name}</span>
@@ -34,7 +54,7 @@ export function HomeHeader({ player, name, menu }: { player: PlayerProgress; nam
           </span>
         </p>
         <div className="mt-1.5 flex items-center gap-3">
-          <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/10 ring-1 ring-white/5" role="progressbar" aria-valuemin={0} aria-valuemax={level.need} aria-valuenow={level.into} aria-label={`EXP · ${toNext}`}>
+          <div className="home-levelup__bar relative h-2 flex-1 overflow-hidden rounded-full bg-white/10 ring-1 ring-white/5" role="progressbar" aria-valuemin={0} aria-valuemax={level.need} aria-valuenow={level.into} aria-label={`EXP · ${toNext}`}>
             <div className="h-full rounded-full bg-gradient-to-r from-[#6f8fd8] via-[var(--mist)] to-[#cfe4f5] transition-[width] duration-700 motion-reduce:transition-none" style={{ width: `${Math.max(pct, 2)}%` }} />
           </div>
           <span className="shrink-0 text-xs text-muted tabular-nums">

@@ -12,6 +12,8 @@ import { BASE_PATH } from "@/lib/basePath";
 import { useFxText } from "./text";
 
 const SEEN = "pl-explorer-level";
+/** Fired once per genuine level-up, for the home header's badge and EXP bar. */
+export const LEVEL_UP_EVENT = "pl-explorer-levelup";
 
 /**
  * Explorer (game character) level-up notice. The level is computed from the saved EXP rows by
@@ -46,14 +48,19 @@ export function LevelUpWatcher() {
       seen = null;
     }
     const now = { level: player.level.level, rank: player.rank };
+    // Only the highest level ever reached is kept. If EXP drops (records deleted) and climbs back, the
+    // levels already celebrated don't fire again: a notice means a level never reached before.
+    const best = seen && seen.level >= now.level ? seen : now;
     try {
-      localStorage.setItem(SEEN, JSON.stringify(now));
+      localStorage.setItem(SEEN, JSON.stringify(best));
     } catch {
       // storage blocked: no notices, nothing else changes
       return;
     }
     if (seen && now.level > seen.level) {
       setShown({ level: now.level, rank: now.rank, newRank: now.rank !== seen.rank, pct: Math.round((player.level.into / player.level.need) * 100) });
+      // The home header plays its own seal and EXP-bar sweep on the same event, if it's on screen.
+      window.dispatchEvent(new CustomEvent(LEVEL_UP_EVENT));
     }
   }, [player]);
 
