@@ -1,4 +1,4 @@
-import Dexie, { type EntityTable } from "dexie";
+import Dexie, { type EntityTable, type Table } from "dexie";
 import type {
   AppSettings,
   BattleEvent,
@@ -103,8 +103,68 @@ export class PolyglotDB extends Dexie {
 let instance: PolyglotDB | null = null;
 
 export function getDB(): PolyglotDB {
-  if (!instance) instance = new PolyglotDB();
+  if (!instance) {
+    instance = new PolyglotDB();
+    installSyncHooks(instance);
+  }
   return instance;
+}
+
+/* ------------------------------- sync stamps ------------------------------- */
+
+/*
+ * For syncing between devices (lib/sync): every write stamps the row with `_syncAt`, so the newer copy of a
+ * row can be told apart, and every delete is remembered as a tombstone. Writes made while a synced copy is
+ * being applied keep the copy's own stamps and don't count as local changes.
+ */
+const TOMBSTONES = "pl-sync-deleted";
+let applying = false;
+const changeListeners = new Set<() => void>();
+
+export function setApplyingSync(on: boolean) {
+  applying = on;
+}
+/** Runs after any local change to the data (not changes from a sync). */
+export function onLocalChange(cb: () => void) {
+  changeListeners.add(cb);
+  return () => void changeListeners.delete(cb);
+}
+export function readTombstones(): Record<string, Record<string, string>> {
+  try {
+    return JSON.parse(localStorage.getItem(TOMBSTONES) ?? "{}");
+  } catch {
+    return {};
+  }
+}
+export function writeTombstones(t: Record<string, Record<string, string>>) {
+  try {
+    localStorage.setItem(TOMBSTONES, JSON.stringify(t));
+  } catch {
+    // storage full or blocked: deletions just won't carry to other devices
+  }
+}
+
+function installSyncHooks(db: PolyglotDB) {
+  const changed = () => changeListeners.forEach((l) => l());
+  for (const table of allTables(db) as unknown as Table<Record<string, unknown>, string>[]) {
+    table.hook("creating", (_key, obj) => {
+      if (applying) return;
+      obj._syncAt = new Date().toISOString();
+      queueMicrotask(changed);
+    });
+    table.hook("updating", () => {
+      if (applying) return;
+      queueMicrotask(changed);
+      return { _syncAt: new Date().toISOString() };
+    });
+    table.hook("deleting", (key) => {
+      if (applying || typeof window === "undefined") return;
+      const t = readTombstones();
+      (t[table.name] ??= {})[String(key)] = new Date().toISOString();
+      writeTombstones(t);
+      queueMicrotask(changed);
+    });
+  }
 }
 
 /** First run: seed settings and the English/Japanese profiles. */

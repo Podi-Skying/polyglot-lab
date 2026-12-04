@@ -16,7 +16,6 @@ import { GUIDE_SECTIONS, loadGuideProgress } from "@/lib/japanese/verbGuide";
 import { fmt, useI18n } from "@/i18n";
 import { art } from "@/components/game/Art";
 import { RealmFrame, StageLabel, realmPrimary, realmSecondary } from "@/components/game/ui";
-import { WorldTabs } from "@/components/grammar/WorldTabs";
 import { useGrammarData } from "@/components/grammar/useGrammarData";
 import { grammarPoint } from "@/data/japanese";
 import { chapterStates, dueGrammar, grammarStage, learnedCards, workshopNext } from "@/lib/japanese/progress";
@@ -66,7 +65,6 @@ export default function GrammarPage() {
 
   return (
     <RealmFrame backdrop={false}>
-      <WorldTabs current="ja" />
 
       {/* The moonlit pagoda seen through the torii (world-ja), as on the page behind. */}
       <section className="relative overflow-hidden rounded-3xl border border-[var(--primary)]/30">

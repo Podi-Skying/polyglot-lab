@@ -31,7 +31,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     ensureSeeded()
-      .then(() => setReady(true))
+      .then(() => {
+        setReady(true);
+        // Signed in with Google on this device: bring in changes from other devices and keep them in step.
+        void import("@/lib/sync/sync").then((m) => m.startAutoSync());
+      })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, []);
 

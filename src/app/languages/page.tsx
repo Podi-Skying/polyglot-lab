@@ -7,7 +7,7 @@ import { LanguageCard } from "@/components/languages/LanguageCard";
 import { AddLanguage } from "@/components/languages/AddLanguage";
 import { useI18n } from "@/i18n";
 import { languageMinutes } from "@/lib/scheduling/plan";
-import { SectionSwitch } from "@/components/layout/SectionSwitch";
+import Link from "next/link";
 
 export default function LanguagesPage() {
   const { t } = useI18n();
@@ -16,7 +16,9 @@ export default function LanguagesPage() {
 
   return (
     <>
-      <SectionSwitch section="gear" current="/languages/" />
+      <Link href="/settings/" className="mb-3 flex w-fit min-h-9 items-center gap-1 text-sm text-muted hover:text-text">
+        ‹ {t.settings.title}
+      </Link>
       <PageHeader title={t.languages.title} subtitle={t.languages.subtitle} />
       <div className="grid gap-5 lg:grid-cols-5">
         <div className="lg:col-span-2">

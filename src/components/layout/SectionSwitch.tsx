@@ -3,24 +3,20 @@
 import Link from "next/link";
 import { useI18n } from "@/i18n";
 
-type Section = "learn" | "gear";
+type Section = "learn";
 
 const SECTIONS = {
   learn: [
     { href: "/materials/", key: "materials" },
     { href: "/library/", key: "library" },
   ],
-  gear: [
-    { href: "/settings/", key: "settings" },
-    { href: "/languages/", key: "languages" },
-  ],
 } as const;
 
-/** Segmented switch between the pages that share one navigation place (Learn: materials + library; gear: settings + languages). */
+/** Segmented switch between the pages that share one navigation place (the Archive: materials + library). */
 export function SectionSwitch({ section, current }: { section: Section; current: string }) {
   const { t } = useI18n();
   return (
-    <nav aria-label={section === "learn" ? t.nav.learn : t.nav.settings} className="mb-4 inline-flex rounded-xl bg-surface-muted p-1">
+    <nav aria-label={t.nav.learn} className="mb-4 inline-flex rounded-xl bg-surface-muted p-1">
       {SECTIONS[section].map(({ href, key }) => {
         const active = href === current;
         return (

@@ -1,18 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Coffee, Languages as LanguagesIcon } from "lucide-react";
 import { useAppData } from "@/components/layout/AppProvider";
-import { Card, Disclosure } from "@/components/ui";
-import { Menu } from "@/components/ui/Menu";
-import { TaskList } from "@/components/dashboard/TaskList";
-import { TodayProgress } from "@/components/dashboard/TodayProgress";
+import { Card } from "@/components/ui";
 import type { Quest } from "@/components/dashboard/quest";
 import { Loading } from "@/components/ui/Loading";
 import { HomeHeader, RealmCard, WorldProgress, type LeitnerSummary, type RealmInfo, type SideQuest, type WorldRow } from "@/components/dashboard/Realms";
-import { StudyLog } from "@/components/dashboard/StudyLog";
 import { hintText } from "@/components/dashboard/hintText";
 import { bossById, DISCOVERY_BATCH, PLACEMENT_ROUND, REGIONS, SIN_GATE, themeById, TRAINING_ROUND } from "@/data/realms";
 import { placedToday, placementQuest, sinStates } from "@/lib/cards/sins";
@@ -30,7 +25,6 @@ import { useCefr } from "@/lib/cefr";
 import { placementEstimate, recordsFor } from "@/lib/game/proficiency";
 import { getDB } from "@/lib/db";
 import { useActiveLang } from "@/lib/activeLang";
-import { regenerateDailyPlan } from "@/lib/db/actions";
 import { addDays, parseDateKey } from "@/lib/dates";
 import { isRestDay } from "@/lib/scheduling/plan";
 import { buildTaskHints } from "@/lib/review/hints";
@@ -51,11 +45,6 @@ export default function DashboardPage() {
   // Today shows only the language of the portal chosen in the sidebar.
   const lang = useActiveLang();
   const en = lang === "en";
-  // "⋯ → Log extra study" opens the plan with the log form (/?log=1).
-  const [logOpen, setLogOpen] = useState(false);
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("log")) setLogOpen(true);
-  }, []);
 
   const data = useLiveQuery(async () => {
     const db = getDB();
@@ -113,7 +102,6 @@ export default function DashboardPage() {
   const hints = buildTaskHints(languages, data.materials, data.units, data.cards, today, settings.newUnitsPerDay);
   const counts = countEvidence(data.reviewLogs, data.activities, today, data.cardAttempts);
   const evidence = new Map(data.tasks.map((task) => [task.id, taskEvidence(task, data.sessions, counts)]));
-  const planned = data.tasks.filter((x) => x.status !== "skipped");
   const next = nextStep(data.tasks, evidence, hints);
   // A word card nobody has answered yet goes to training first, not to the review queue's count.
   const due = data.cards.filter((c) => activeIds.has(c.languageId) && c.dueDate <= today && !(c.itemType === "vocabulary" && !data.mastery.get(c.itemId)?.attempts)).length;
@@ -131,8 +119,6 @@ export default function DashboardPage() {
   );
   // A brand-new learner gets the normal main quest, not a "welcome back".
   const questState = player.streak.state === "new" && player.streak.totalDays === 0 ? "waiting" : player.streak.state;
-  const verified = planned.filter((x) => evidence.get(x.id)?.state === "verified").length;
-  const goal = planned.reduce((sum, x) => sum + x.plannedMinutes, 0);
 
   // The region quest (cards and boss) and the daily plan feed one main quest (spec §12.3).
   const region = REGIONS.find((r) => r.available && r.themeId && r.bossId)!;
@@ -308,18 +294,6 @@ export default function DashboardPage() {
   // For the rest state: what comes due tomorrow.
   const tomorrow = addDays(today, 1);
   const tomorrowDue = data.cards.filter((c) => activeIds.has(c.languageId) && c.dueDate > today && c.dueDate <= tomorrow && !(c.itemType === "vocabulary" && !data.mastery.get(c.itemId)?.attempts)).length;
-  const menu = (
-    <Menu
-      label={t.learn.today.pageMenu}
-      items={[
-        { label: t.dashboard.regenerate, onSelect: () => void regenerateDailyPlan(today) },
-        { label: t.dashboard.logExtra, onSelect: () => {
-          setLogOpen(true);
-          requestAnimationFrame(() => document.getElementById("study-log")?.scrollIntoView({ block: "start" }));
-        } },
-      ]}
-    />
-  );
 
   if (activeLanguages.length === 0)
     return (
@@ -342,7 +316,7 @@ export default function DashboardPage() {
       <h1 className="sr-only">
         {t.nav.explore} · {dateLabel}
       </h1>
-      <HomeHeader player={player} name={settings.characterName?.trim() || H.defaultName} menu={menu} />
+      <HomeHeader player={player} name={settings.characterName?.trim() || H.defaultName} />
       {rest && (
         <div className="mt-4">
           <EmptyState icon={<Coffee className="size-6" aria-hidden />} title={t.dashboard.restDayTitle} body={t.dashboard.restDayBody} />
@@ -359,18 +333,6 @@ export default function DashboardPage() {
           <WorldProgress rows={worldRows} collected={collected} next={sideQuests.some((x) => x.kind === "boss") ? undefined : nextGoal} />
         </div>
       )}
-      {/* The full plan and the extra-study log stay one tap away, not the first thing a procrastinator sees. */}
-      <div className="mt-5">
-        <Disclosure key={logOpen ? "open" : "closed"} open={logOpen} title={`${fmt(Q.fullPlan, { n: goal })} · ${verified}/${planned.length}`}>
-          <div className="space-y-4">
-            <TodayProgress goal={goal} sessions={data.sessions} verified={verified} total={planned.length} />
-            <TaskList tasks={data.tasks} languages={languages} hints={hints} evidence={evidence} />
-            <div id="study-log" className="scroll-mt-20">
-              <StudyLog sessions={data.sessions} languages={languages} date={today} />
-            </div>
-          </div>
-        </Disclosure>
-      </div>
     </div>
   );
 }

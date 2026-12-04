@@ -8,16 +8,35 @@ import { EffectsSetting } from "@/components/fx/EffectsSetting";
 import { useRef, useState } from "react";
 import { Download, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { useAppData } from "@/components/layout/AppProvider";
-import { Button, Card, Field, Notice, PageHeader, Select, inputClass } from "@/components/ui";
+import { Button, Card, Disclosure, Field, Notice, PageHeader, Select, inputClass } from "@/components/ui";
 import { fmt, useI18n } from "@/i18n";
 import { ensureSeeded, SCHEMA_VERSION } from "@/lib/db";
 import { ensureDailyPlan, regenerateDailyPlan, requestReplan, updateSettings } from "@/lib/db/actions";
 import { clearAllData, downloadJson, exportBackup, restoreBackup } from "@/lib/storage/backup";
-import { SectionSwitch } from "@/components/layout/SectionSwitch";
+import Link from "next/link";
+import { AccountCard } from "@/components/settings/AccountCard";
 import { ProficiencyCard } from "@/components/settings/ProficiencyCard";
 
+const MORE = {
+  "zh-Hant": {
+    prefs: "語言與聲音",
+    goal: "每日目標",
+    advanced: "進階",
+    languagesHint: "目標程度、學習目標、開始日期、各種學習方式的時間分配",
+    privacy: "不登入也能用；登入後資料只存在你自己的 Google 雲端硬碟。沒有廣告、不收集個人資料。",
+  },
+  en: {
+    prefs: "Language and sound",
+    goal: "Daily goal",
+    advanced: "Advanced",
+    languagesHint: "Target level, goal, start date and how time splits between methods",
+    privacy: "Works without an account; signed in, your data stays in your own Google Drive. No ads, no personal data collected.",
+  },
+} as const;
+
 export default function SettingsPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const X = MORE[locale === "en" ? "en" : "zh-Hant"];
   const { settings, today } = useAppData();
   const fileRef = useRef<HTMLInputElement>(null);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
@@ -67,13 +86,40 @@ export default function SettingsPage() {
 
   return (
     <>
-      <SectionSwitch section="gear" current="/settings/" />
       <PageHeader title={t.settings.title} />
-      <div className="grid gap-5 lg:grid-cols-2">
+      {/* One column of grouped sections, the everyday ones first; the rarely changed ones are folded away. */}
+      <div className="mx-auto max-w-2xl space-y-5">
+        <AccountCard />
         <ProficiencyCard settings={settings} />
+
+        <Card aria-labelledby="prefs">
+          <h2 id="prefs" className="mb-4 text-lg font-semibold">
+            {X.prefs}
+          </h2>
+          <div className="space-y-5">
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor="ui-lang" className="text-sm font-medium">
+                {t.settings.interfaceLanguage}
+              </label>
+              <Select
+                id="ui-lang"
+                className="w-40"
+                value={settings.interfaceLanguage}
+                onChange={(v) => updateSettings({ interfaceLanguage: v })}
+                options={[
+                  { value: "zh-Hant" as const, label: "繁體中文" },
+                  { value: "en" as const, label: "English" },
+                ]}
+              />
+            </div>
+            <EnglishVoice />
+            <EffectsSetting />
+          </div>
+        </Card>
+
         <Card aria-labelledby="sched">
           <h2 id="sched" className="mb-4 text-lg font-semibold">
-            {t.settings.schedule}
+            {X.goal}
           </h2>
           <div className="space-y-5">
             <div className="flex items-center justify-between gap-3">
@@ -97,7 +143,6 @@ export default function SettingsPage() {
                 }}
               />
             </div>
-
             <fieldset>
               <legend className="text-sm font-medium">{t.settings.restDays}</legend>
               <p className="mb-2 text-xs text-muted">{t.settings.restDaysHint}</p>
@@ -120,37 +165,6 @@ export default function SettingsPage() {
                 })}
               </div>
             </fieldset>
-
-            <ReviewSettings />
-
-            <label className="flex items-center justify-between gap-3 text-sm font-medium">
-              {t.settings.showStreak}
-              <input
-                type="checkbox"
-                className="size-5 accent-[var(--primary)]"
-                checked={settings.showStreak}
-                onChange={(e) => updateSettings({ showStreak: e.target.checked })}
-              />
-            </label>
-
-            <div className="flex items-center justify-between gap-3">
-              <label htmlFor="ui-lang" className="text-sm font-medium">
-                {t.settings.interfaceLanguage}
-              </label>
-              <Select
-                id="ui-lang"
-                className="w-40"
-                value={settings.interfaceLanguage}
-                onChange={(v) => updateSettings({ interfaceLanguage: v })}
-                options={[
-                  { value: "zh-Hant" as const, label: "繁體中文" },
-                  { value: "en" as const, label: "English" },
-                ]}
-              />
-            </div>
-
-            <EnglishVoice />
-            <EffectsSetting />
           </div>
         </Card>
 
@@ -161,7 +175,7 @@ export default function SettingsPage() {
           <p className="mb-2 text-sm text-muted">{t.settings.dataHint}</p>
           <p className="mb-4 text-xs text-muted">{t.learn.materials.copyright}</p>
           <div className="flex flex-wrap gap-2">
-            <Button variant="primary" onClick={onExport}>
+            <Button variant="secondary" onClick={onExport}>
               <Download className="size-4" aria-hidden />
               {t.settings.export}
             </Button>
@@ -196,25 +210,40 @@ export default function SettingsPage() {
           </div>
         </Card>
 
-        <Card aria-labelledby="roadmap" className="lg:col-span-2">
-          {/* How EXP works lives here, out of Today's way. */}
-          <h2 id="roadmap" className="mb-3 text-lg font-semibold">
-            {t.learn.quest.howExp}
-          </h2>
-          <p className="text-sm text-muted">{t.learn.quest.howExpBody}</p>
-          <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-            {t.learn.quest.rules.map((item) => (
-              <li key={item} className="flex items-start gap-2">
-                <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-muted" />
-                {item}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-4 flex items-center gap-2 text-sm text-muted">
-            <ShieldCheck className="size-4 text-success" aria-hidden />
-            {t.settings.privacy}
-          </p>
-        </Card>
+        <Disclosure title={X.advanced}>
+          <div className="space-y-5">
+            <ReviewSettings />
+            <label className="flex items-center justify-between gap-3 text-sm font-medium">
+              {t.settings.showStreak}
+              <input type="checkbox" className="size-5 accent-[var(--primary)]" checked={settings.showStreak} onChange={(e) => updateSettings({ showStreak: e.target.checked })} />
+            </label>
+            <SpeechCheckSwitch />
+            <Link href="/languages/" className="flex min-h-11 items-center justify-between rounded-xl border border-border px-4 text-sm hover:bg-surface-muted">
+              <span>
+                <span className="block font-medium">{t.languages.title}</span>
+                <span className="block text-xs text-muted">{X.languagesHint}</span>
+              </span>
+              <span aria-hidden className="text-muted">›</span>
+            </Link>
+            <section aria-labelledby="exp" className="border-t border-border pt-4">
+              <h3 id="exp" className="text-sm font-semibold">{t.learn.quest.howExp}</h3>
+              <p className="mt-1 text-sm text-muted">{t.learn.quest.howExpBody}</p>
+              <ul className="mt-2 space-y-1 text-sm">
+                {t.learn.quest.rules.map((item) => (
+                  <li key={item} className="flex items-start gap-2">
+                    <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-muted" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+        </Disclosure>
+
+        <p className="flex items-center justify-center gap-2 pb-4 text-xs text-muted">
+          <ShieldCheck className="size-4 text-success" aria-hidden />
+          {X.privacy}
+        </p>
       </div>
     </>
   );
@@ -238,7 +267,7 @@ function ReviewSettings() {
   }
 
   return (
-    <fieldset className="space-y-4 border-t border-border pt-4">
+    <fieldset className="space-y-4">
       <legend className="sr-only">{S.review}</legend>
       <Field label={S.intervals} htmlFor="intervals" hint={error ? S.intervalsInvalid : S.intervalsHint}>
         <input
@@ -289,7 +318,6 @@ function EnglishVoice() {
       <button type="button" onClick={() => void speak({ text: "Welcome to Polyglot Lab. Let's learn some new words today.", lang: "en" })} className="mt-1 inline-flex min-h-11 items-center text-sm text-[var(--primary)] underline-offset-2 hover:underline">
         ▶ {t.settings.voiceTry}
       </button>
-      <SpeechCheckSwitch />
     </div>
   );
 }
@@ -299,7 +327,7 @@ function SpeechCheckSwitch() {
   const T = useSpeechReasonText();
   const on = useSpeechCheck();
   return (
-    <div className="mt-3 border-t border-white/10 pt-3">
+    <div>
       <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
         <span className="text-sm font-medium">{T.settingsLabel}</span>
         <input type="checkbox" checked={on} onChange={(e) => setSpeechCheck(e.target.checked)} className="size-5 accent-[var(--primary)]" />

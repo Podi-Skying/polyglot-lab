@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
+import { StudyLog } from "@/components/dashboard/StudyLog";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { LEARNING_METHODS } from "@/types";
 import { useAppData } from "@/components/layout/AppProvider";
@@ -192,6 +193,12 @@ export default function StatsPage() {
           </ul>
         </Card>}
       </div>
+      {/* Study away from the app (a book, a class, a film) is logged here, next to the time it adds to. */}
+      {isCurrentWeek && (
+        <div className="mt-5">
+          <StudyLog sessions={data.sessions.filter((x) => x.date === today)} languages={allLanguages} date={today} />
+        </div>
+      )}
     </>
   );
 }

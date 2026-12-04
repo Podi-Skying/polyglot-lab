@@ -16,7 +16,6 @@ import { SinMedallion } from "@/components/game/SinMedallion";
 import { CardTile, RealmFrame, realmPrimary } from "@/components/game/ui";
 import { useGameData } from "@/components/game/useGameData";
 import { useNames } from "@/lib/names";
-import { WorldTabs } from "@/components/grammar/WorldTabs";
 import { useHallText } from "@/components/english/text";
 import { EG_POINTS, isEnglishGrammarId } from "@/data/englishGrammar";
 import { dueEnglishGrammar, egLearned } from "@/lib/english/grammar";
@@ -43,7 +42,6 @@ export default function WorldPage() {
 
   return (
     <RealmFrame backdrop={false}>
-      <WorldTabs current="en" />
       <h1 className="text-2xl font-semibold">{G.worldTitle}</h1>
       <p className="mt-1 text-sm text-muted">{G.worldSubtitle}</p>
 
