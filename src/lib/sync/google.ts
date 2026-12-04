@@ -6,8 +6,12 @@
  * this app can see), and the learning data is kept there as one file. Nothing goes to any other server.
  */
 
-/** The OAuth client of this site (public by design). Set NEXT_PUBLIC_GOOGLE_CLIENT_ID at build time. */
-export const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "";
+/**
+ * The OAuth client of this site. A client ID is public by design (it is sent to every browser); only
+ * the origins listed in Google Cloud can use it. NEXT_PUBLIC_GOOGLE_CLIENT_ID overrides it at build time.
+ */
+const DEFAULT_CLIENT_ID = "108117255303-mocosdsueuj4umq9qknin28gi76bdvkm.apps.googleusercontent.com";
+export const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || DEFAULT_CLIENT_ID;
 export const syncAvailable = () => GOOGLE_CLIENT_ID.length > 0;
 
 const SCOPES = "https://www.googleapis.com/auth/drive.appdata openid email profile";
