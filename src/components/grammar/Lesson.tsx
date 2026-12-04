@@ -1,12 +1,12 @@
 "use client";
 
-import { Volume2 } from "lucide-react";
+import { SpeakButton } from "@/components/game/SayButton";
 import { GRAMMAR_POINTS, type ChapterDef } from "@/data/japanese";
 import { realmPrimary } from "@/components/game/ui";
 import { useQuizText } from "./useQuizText";
 
 /** The teaching step of a chapter: each rule with an example to hear, before the first task. */
-export function Lesson({ chapter, canSpeak, speak, onStart }: { chapter: ChapterDef; canSpeak: boolean; speak: (text: string) => void; onStart: () => void }) {
+export function Lesson({ chapter, canSpeak, onStart }: { chapter: ChapterDef; canSpeak: boolean; onStart: () => void }) {
   const t = useQuizText();
   const G = t.grammar;
   const points = GRAMMAR_POINTS.filter((p) => p.chapter === chapter.id);
@@ -30,9 +30,7 @@ export function Lesson({ chapter, canSpeak, speak, onStart }: { chapter: Chapter
                 {p.example}
               </span>
               {canSpeak && p.exampleKana && (
-                <button type="button" onClick={() => speak(p.example)} aria-label={G.speak} title={G.speak} className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-[var(--primary)] hover:bg-white/5">
-                  <Volume2 className="size-5" aria-hidden />
-                </button>
+                <SpeakButton text={p.example} lang="ja" label={G.speak} />
               )}
             </p>
             <p className="text-sm text-muted">{p.exampleMeaningEn}</p>

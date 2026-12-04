@@ -1,5 +1,6 @@
 "use client";
 
+import { useSpeechTarget } from "@/lib/speech/check";
 import { ExternalLink, LoaderCircle, Volume2 } from "lucide-react";
 import type { Vocabulary } from "@/types";
 import { fmt, useI18n } from "@/i18n";
@@ -14,11 +15,12 @@ export function Pronounce({ card, className = "" }: { card: Vocabulary; classNam
   const { t } = useI18n();
   const G = t.learn.game;
   const { ipa, english, canPlay, play, silent, busy, voice } = useWordAudio(card);
+  const target = useSpeechTarget<HTMLButtonElement>(card.word, card.languageId === "lang-ja" ? "ja" : "en");
 
   return (
     <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-sm ${className}`}>
       {canPlay && (
-        <button type="button" onClick={() => play()} aria-label={G.speak} className="inline-flex size-9 items-center justify-center rounded-full text-[var(--primary)] hover:bg-white/5 active:scale-95">
+        <button ref={target} type="button" onClick={() => play()} aria-label={G.speak} className="inline-flex size-9 items-center justify-center rounded-full text-[var(--primary)] hover:bg-white/5 active:scale-95">
           {busy ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : <Volume2 className="size-5" aria-hidden />}
         </button>
       )}

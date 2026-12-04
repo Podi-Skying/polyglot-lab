@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import { AmbientMotes } from "@/components/fx/AmbientMotes";
 import { PortalTransition } from "@/components/fx/PortalTransition";
 import { LevelUpWatcher } from "@/components/fx/LevelUpWatcher";
+import { SpeechCheck } from "@/components/speech/SpeechCheck";
 import { applyFxAttribute } from "@/lib/fx";
 import { openPortal } from "@/components/fx/PortalTransition";
 import { art } from "@/components/game/Art";
@@ -146,6 +147,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main id="main" tabIndex={-1} className={`min-w-0 outline-none flex-1 md:pb-0 ${focus ? "pb-[env(safe-area-inset-bottom)]" : "pb-24"}`}>
         <div className={`mx-auto w-full px-4 py-6 sm:px-6 lg:py-8 ${wide ? "max-w-[96rem] lg:px-8" : "max-w-5xl lg:px-10 lg:py-10"}`}>{children}</div>
       </main>
+      <SpeechCheck />
 
       {/* Bottom navigation: mobile */}
       {!focus && (

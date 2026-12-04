@@ -123,7 +123,7 @@ export function prefetchNatural(text: string) {
 }
 
 /** Speaks with the natural voice. Resolves true once audio starts, false if it couldn't (caller falls back). */
-export async function speakNatural(text: string, voice = snapshot.voice): Promise<boolean> {
+export async function speakNatural(text: string, voice = snapshot.voice, onEnd?: () => void): Promise<boolean> {
   init();
   const clean = text.trim();
   if (!clean || voice === "device" || !naturalActive()) return false;
@@ -132,6 +132,11 @@ export async function speakNatural(text: string, voice = snapshot.voice): Promis
   if (!clip) return false;
   unlockAudio();
   if (!ctx) return false;
+  // A context the browser keeps suspended (no tap yet) would "play" in silence: report it instead.
+  if (ctx.state !== "running") {
+    await Promise.race([ctx.resume().catch(() => undefined), new Promise((r) => setTimeout(r, 400))]);
+    if ((ctx.state as AudioContextState) !== "running") return false;
+  }
   try {
     source?.stop();
   } catch {
@@ -142,6 +147,7 @@ export async function speakNatural(text: string, voice = snapshot.voice): Promis
   const node = ctx.createBufferSource();
   node.buffer = buffer;
   node.connect(ctx.destination);
+  if (onEnd) node.onended = onEnd;
   node.start();
   source = node;
   return true;
@@ -173,4 +179,31 @@ export function useNaturalVoice(): NaturalState {
     },
     () => server,
   );
+}
+
+/** Stops the natural voice if it is playing (another line is about to start). */
+export function stopNatural() {
+  try {
+    source?.stop();
+  } catch {
+    // already stopped
+  }
+  source = null;
+}
+
+/** True once the natural voice's model is loaded and chosen. */
+export function naturalReady() {
+  init();
+  return snapshot.voice !== "device" && snapshot.state === "ready";
+}
+
+/** The natural voice's state right now (outside React). */
+export function naturalSnapshot(): NaturalState {
+  init();
+  return snapshot;
+}
+
+/** Whether the natural clip for this text is already made (a tap can play it at once). */
+export function naturalCached(text: string, voice = snapshot.voice) {
+  return clips.has(`${voice}|${text.trim()}`);
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useSpeechTarget } from "@/lib/speech/check";
 import { Loading } from "@/components/ui/Loading";
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -134,6 +135,8 @@ function Training() {
   const q = round?.questions[index];
   const card = q && data?.vocabulary.find((v) => v.id === q.cardId);
   const word = useWordAudio(card);
+  const listenRef = useSpeechTarget<HTMLButtonElement>(q?.speak, card?.languageId === "lang-ja" ? "ja" : "en");
+  const wordRef = useSpeechTarget<HTMLButtonElement>(q?.word, card?.languageId === "lang-ja" ? "ja" : "en");
   const timer = useStudyTimer(card ? { languageId: card.languageId, method: "vocabulary" } : null, today, IDLE_AFTER_MS.flashcards);
 
   useEffect(() => {
@@ -325,7 +328,7 @@ function Training() {
 
           <div lang="en">
             {listening && (
-              <button type="button" onClick={() => word.play(q.speak)} className={`${realmSecondary} mt-4 h-16 w-full text-lg`}>
+              <button ref={listenRef} type="button" onClick={() => word.play(q.speak)} className={`${realmSecondary} mt-4 h-16 w-full text-lg`}>
                 <Volume2 className="size-6" aria-hidden />
                 {G.speak}
               </button>
@@ -334,7 +337,7 @@ function Training() {
               <p className={`mt-3 flex items-center gap-2 text-3xl font-semibold ${q.type === "spelling-correction" && q.word !== card.word ? "text-[var(--error)] line-through decoration-2" : ""}`}>
                 {q.word}
                 {word.canPlay && q.type !== "spelling-correction" && q.type !== "letter-order" && (
-                  <button type="button" onClick={() => word.play(q.word)} aria-label={G.speak} className="inline-flex size-11 items-center justify-center rounded-full text-[var(--primary)] hover:bg-white/5">
+                  <button ref={wordRef} type="button" onClick={() => word.play(q.word)} aria-label={G.speak} className="inline-flex size-11 items-center justify-center rounded-full text-[var(--primary)] hover:bg-white/5">
                     <Volume2 className="size-5" aria-hidden />
                   </button>
                 )}

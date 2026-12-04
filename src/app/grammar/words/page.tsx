@@ -1,5 +1,7 @@
 "use client";
 
+import { useSpeechTarget } from "@/lib/speech/check";
+import { SpeakButton } from "@/components/game/SayButton";
 import { Loading } from "@/components/ui/Loading";
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -290,6 +292,7 @@ function Question({
 }) {
   const Q = JA_QUIZ;
   const w = q.word;
+  const listenRef = useSpeechTarget<HTMLButtonElement>(q.type === "listen-choice" ? w.surface : undefined, "ja");
   const choice = !!q.options;
   const [value, setValue] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
@@ -347,7 +350,7 @@ function Question({
       </div>
 
       {q.type === "listen-choice" ? (
-        <button type="button" onClick={() => speak(w.surface)} className={`${realmSecondary} mt-4`}>
+        <button ref={listenRef} type="button" onClick={() => speak(w.surface)} className={`${realmSecondary} mt-4`}>
           <Volume2 className="size-4" aria-hidden /> {Q.play}
         </button>
       ) : q.type === "produce-type" ? (
@@ -441,17 +444,13 @@ function Question({
               <span className="text-[var(--mist)]">{toRomaji(w.kana)}</span>
               <span>· {w.meaningEn}</span>
               {hasClip(w) && (
-                <button type="button" onClick={() => speak(w.surface)} aria-label={Q.play} className="inline-flex size-9 items-center justify-center rounded-full text-muted hover:bg-white/5 hover:text-text">
-                  <Volume2 className="size-4" aria-hidden />
-                </button>
+                <SpeakButton text={w.surface} lang="ja" label={Q.play} className="size-9" />
               )}
             </p>
             <p className="mt-2 text-muted">{Q.example}</p>
             <p lang="ja" className="flex items-center gap-1">
               {w.example}
-              <button type="button" onClick={() => speak(w.example)} aria-label={Q.play} className="inline-flex size-9 items-center justify-center rounded-full text-muted hover:bg-white/5 hover:text-text">
-                <Volume2 className="size-4" aria-hidden />
-              </button>
+              <SpeakButton text={w.example} lang="ja" label={Q.play} className="size-9" />
             </p>
             <p className="text-muted">{w.exampleEn}</p>
           </div>

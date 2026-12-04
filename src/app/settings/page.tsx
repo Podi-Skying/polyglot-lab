@@ -1,6 +1,9 @@
 "use client";
 
-import { NATURAL_VOICES, setNaturalVoice, speakNatural, unlockAudio, useNaturalVoice, type NaturalVoiceId } from "@/lib/speech/natural";
+import { NATURAL_VOICES, setNaturalVoice, useNaturalVoice, type NaturalVoiceId } from "@/lib/speech/natural";
+import { speak } from "@/lib/speech/speak";
+import { setSpeechCheck, useSpeechCheck } from "@/lib/speech/check";
+import { useSpeechReasonText } from "@/components/speech/speechText";
 import { EffectsSetting } from "@/components/fx/EffectsSetting";
 import { useRef, useState } from "react";
 import { Download, ShieldCheck, Trash2, Upload } from "lucide-react";
@@ -288,9 +291,25 @@ function EnglishVoice() {
         </select>
       </div>
       <p className="mt-1 text-xs text-muted">{t.settings.englishVoiceHint}</p>
-      <button type="button" onClick={() => { unlockAudio(); void speakNatural("Welcome to Polyglot Lab. Let's learn some new words today."); }} className="mt-1 inline-flex min-h-11 items-center text-sm text-[var(--primary)] underline-offset-2 hover:underline">
+      <button type="button" onClick={() => void speak({ text: "Welcome to Polyglot Lab. Let's learn some new words today.", lang: "en" })} className="mt-1 inline-flex min-h-11 items-center text-sm text-[var(--primary)] underline-offset-2 hover:underline">
         ▶ {t.settings.voiceTry}
       </button>
+      <SpeechCheckSwitch />
+    </div>
+  );
+}
+
+/** Turns the read-aloud check panel on or off (components/speech/SpeechCheck). */
+function SpeechCheckSwitch() {
+  const T = useSpeechReasonText();
+  const on = useSpeechCheck();
+  return (
+    <div className="mt-3 border-t border-white/10 pt-3">
+      <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
+        <span className="text-sm font-medium">{T.settingsLabel}</span>
+        <input type="checkbox" checked={on} onChange={(e) => setSpeechCheck(e.target.checked)} className="size-5 accent-[var(--primary)]" />
+      </label>
+      <p className="text-xs text-muted">{T.settingsHint}</p>
     </div>
   );
 }

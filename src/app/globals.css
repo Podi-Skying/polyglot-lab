@@ -801,3 +801,9 @@ html[data-fx="reduced"] .sin-aura { display: none; }
 @media (hover: hover) {
   .memory-tower:hover .memory-tower__floor { filter: brightness(1.15); }
 }
+
+/* Read-aloud check (components/speech/SpeechCheck): each read-aloud button shows whether it made a sound. */
+.speech-check-on [data-speech-button] { outline: 2px dashed color-mix(in srgb, var(--mist) 55%, transparent); outline-offset: 1px; }
+.speech-check-on [data-speech-result="testing"] { outline: 3px solid var(--gold); }
+.speech-check-on [data-speech-result="ok"] { outline: 2px solid var(--success); }
+.speech-check-on [data-speech-result="fail"] { outline: 3px solid var(--error); }

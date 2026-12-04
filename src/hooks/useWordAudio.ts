@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Vocabulary } from "@/types";
-import { useSpeech } from "./useSpeech";
 import { enrichCard } from "@/lib/dictionary/enrich";
-import { naturalActive, prefetchNatural, preloadNatural, speakNatural, unlockAudio, useNaturalVoice } from "@/lib/speech/natural";
+import { naturalActive, prefetchNatural, preloadNatural, useNaturalVoice } from "@/lib/speech/natural";
+import { deviceSupported } from "@/lib/speech/device";
+import { speak } from "@/lib/speech/speak";
 
 /**
  * A card's pronunciation. The first time a card is shown it is looked up once in the public dictionary
@@ -15,7 +16,8 @@ import { naturalActive, prefetchNatural, preloadNatural, speakNatural, unlockAud
  * `silent` turns true when the device didn't speak, so the page can say why.
  */
 export function useWordAudio(card: Vocabulary | undefined) {
-  const { canSpeak, speak } = useSpeech("en-GB");
+  const [canSpeak, setCanSpeak] = useState(false);
+  useEffect(() => setCanSpeak(deviceSupported()), []);
   const [ipa, setIpa] = useState(card?.pronunciation);
   const [silent, setSilent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -53,20 +55,14 @@ export function useWordAudio(card: Vocabulary | undefined) {
     /** `auto`: played without a tap (a listening question opening); a browser may refuse that, so no warning. */
     (text?: string, auto = false) => {
       const say = text ?? word;
-      if (!auto) unlockAudio();
-      // Natural voice once its model is ready; the device voice meanwhile, so the first taps aren't silent.
-      // If the device voice stays silent while the model downloads, wait for the model instead.
-      if (english && naturalActive()) {
-        const naturalFirst = voice.state === "ready" || !canSpeak;
-        setBusy(true);
-        void (naturalFirst ? speakNatural(say).then((ok) => ok || speak(say)) : speak(say).then((ok) => ok || speakNatural(say)))
-          .then((ok) => !auto && setSilent(!ok))
-          .finally(() => setBusy(false));
-        return;
-      }
-      void speak(say).then((ok) => !auto && setSilent(!ok));
+      // One path for every read-aloud (lib/speech/speak): natural voice when ready, device voice in the tap
+      // meanwhile, each falling back to the other.
+      setBusy(true);
+      void speak({ text: say, lang: card?.languageId === "lang-ja" ? "ja" : "en", auto })
+        .then((r) => !auto && setSilent(!r.ok))
+        .finally(() => setBusy(false));
     },
-    [word, speak, english, voice.state, canSpeak],
+    [word, card?.languageId],
   );
 
   return { ipa, english, canPlay: canSpeak || (english && naturalActive()), play, silent, busy, voice };

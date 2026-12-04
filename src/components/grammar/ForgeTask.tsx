@@ -1,7 +1,8 @@
 "use client";
 
+import { SpeakButton } from "@/components/game/SayButton";
 import { useMemo, useState } from "react";
-import { Check, Hammer, Lightbulb, Volume2, X } from "lucide-react";
+import { Check, Hammer, Lightbulb, X } from "lucide-react";
 import { fmt } from "@/i18n";
 import { formPointId, gid, grammarPoint, verbById } from "@/data/japanese";
 import { ENDINGS, conjugate, forgeCorrect, specFromKey, stemOptions, isTe, type ForgeForm, type VerbClass } from "@/lib/japanese/verbs";
@@ -26,7 +27,6 @@ export function ForgeTask({
   form,
   reading,
   canSpeak,
-  speak,
   onAnswer,
   onNext,
   last,
@@ -35,7 +35,6 @@ export function ForgeTask({
   form: ForgeForm;
   reading: Reading;
   canSpeak: boolean;
-  speak: (text: string) => void;
   onAnswer: (r: AnswerRecord) => Promise<void>;
   onNext: (firstTry: boolean) => void;
   last: boolean;
@@ -168,9 +167,7 @@ export function ForgeTask({
             {fmt(done ? G.forgeRight : G.forgeWrong, { form: answer.surface })}
             <span className="text-muted" lang="ja">（{answer.kana}{reading.romaji ? ` · ${toRomaji(answer.kana)}` : ""}）</span>
             {canSpeak && (
-              <button type="button" onClick={() => speak(answer.surface)} aria-label={G.speak} title={G.speak} className="ml-auto inline-flex size-11 shrink-0 items-center justify-center rounded-full text-[var(--primary)] hover:bg-white/5">
-                <Volume2 className="size-5" aria-hidden />
-              </button>
+              <SpeakButton text={answer.surface} lang="ja" label={G.speak} className="ml-auto" />
             )}
           </p>
           <ol className="mt-2 space-y-1 rounded-xl bg-black/25 p-3 text-sm">

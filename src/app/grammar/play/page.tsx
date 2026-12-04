@@ -36,7 +36,7 @@ function Play() {
   const review = params.get("review") === "1";
   const chapterParam = params.get("chapter") as ChapterDef["id"] | null;
   const { attempts, japanese, today } = useGrammarData();
-  const { canSpeak, speak } = useJaVoice();
+  const { canSpeak } = useJaVoice();
   const [reading, setReading] = useJaReading();
 
   // The round is fixed when it starts, so live updates don't reshuffle it mid-way.
@@ -160,11 +160,11 @@ function Play() {
 
         <section key={`${roundKey}-${index}`} className="realm-rise mt-3 rounded-3xl border border-white/10 bg-black/30 p-5 sm:p-6">
           {round.lesson && !lessonDone && index === 0 ? (
-            <Lesson chapter={round.lesson} canSpeak={canSpeak} speak={(s) => void speak(s)} onStart={() => setLessonDone(true)} />
+            <Lesson chapter={round.lesson} canSpeak={canSpeak} onStart={() => setLessonDone(true)} />
           ) : item.type === "mission" ? (
-            <MissionTask mission={item.mission} reading={reading} canSpeak={canSpeak} speak={(s) => void speak(s)} onAnswer={onAnswer} onNext={onNext} last={last} />
+            <MissionTask mission={item.mission} reading={reading} canSpeak={canSpeak} onAnswer={onAnswer} onNext={onNext} last={last} />
           ) : (
-            <ForgeTask verbId={item.verb} form={item.form} reading={reading} canSpeak={canSpeak} speak={(s) => void speak(s)} onAnswer={onAnswer} onNext={onNext} last={last} />
+            <ForgeTask verbId={item.verb} form={item.form} reading={reading} canSpeak={canSpeak} onAnswer={onAnswer} onNext={onNext} last={last} />
           )}
         </section>
       </div>

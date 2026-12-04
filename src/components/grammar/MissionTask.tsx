@@ -1,8 +1,9 @@
 "use client";
 
+import { SpeakButton } from "@/components/game/SayButton";
 import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, Check, Lightbulb, Trash2, Volume2, X } from "lucide-react";
+import { ArrowLeft, Check, Lightbulb, Trash2, X } from "lucide-react";
 import { fmt } from "@/i18n";
 import { CHAPTER_PARTICLES, nounById, verbById, type MissionDef } from "@/data/japanese";
 import {
@@ -47,7 +48,6 @@ export function MissionTask({
   mission,
   reading,
   canSpeak,
-  speak,
   onAnswer,
   onNext,
   last,
@@ -55,7 +55,6 @@ export function MissionTask({
   mission: MissionDef;
   reading: Reading;
   canSpeak: boolean;
-  speak: (text: string) => void;
   onAnswer: (r: AnswerRecord) => Promise<void>;
   /** Moves on; says whether the first check passed. */
   onNext: (firstTry: boolean) => void;
@@ -436,9 +435,7 @@ export function MissionTask({
             <p className="mt-1 flex items-center gap-2 text-xl" lang="ja">
               <SentenceRuby a={model} reading={{ kana: true, romaji: reading.romaji }} />
               {canSpeak && (
-                <button type="button" onClick={() => speak(modelText)} aria-label={G.speak} title={G.speak} className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-[var(--primary)] hover:bg-white/5">
-                  <Volume2 className="size-5" aria-hidden />
-                </button>
+                <SpeakButton text={modelText} lang="ja" label={G.speak} />
               )}
             </p>
             <p className="mt-1 text-xs text-muted">{G.alsoRight}</p>

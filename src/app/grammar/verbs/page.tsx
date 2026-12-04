@@ -57,7 +57,7 @@ function Ja({ v, reading, big, say = true }: { v: JaText; reading: Reading; big?
   return (
     <span className="inline-flex items-center gap-1 align-middle">
       <Jp text={v.text} kana={v.kana ?? v.text} reading={reading} className={big ? "text-2xl" : "text-lg"} />
-      {say && <LangSay text={v.kana ?? v.text} lang="ja" label={`${QUIZ.listen}: ${v.text}`} className="size-9" />}
+      {say && <LangSay text={v.text} lang="ja" label={`${QUIZ.listen}: ${v.text}`} className="size-9" />}
     </span>
   );
 }
@@ -69,7 +69,7 @@ function Line({ l, reading, say = true }: { l: JaLine; reading: Reading; say?: b
       {l.map((p, i) => (
         <Jp key={i} text={p.text} kana={p.kana ?? p.text} reading={reading} className="text-lg" />
       ))}
-      {say && <LangSay text={lineKana(l)} lang="ja" label={`${QUIZ.listen}: ${lineText(l)}`} className="ml-1 size-9 self-center" />}
+      {say && <LangSay text={lineText(l)} lang="ja" label={`${QUIZ.listen}: ${lineText(l)}`} className="ml-1 size-9 self-center" />}
     </span>
   );
 }
@@ -105,7 +105,7 @@ function Split({ id, k, reading }: { id: string; k: string; reading: Reading }) 
         <span className="text-[var(--mist)]">{f.stem}</span>
         <span className="text-[var(--gold)]">{f.ending}</span>
       </span>
-      <LangSay text={f.kana} lang="ja" label={`${QUIZ.listen}: ${f.text}`} className="size-9" />
+      <LangSay text={f.text} lang="ja" label={`${QUIZ.listen}: ${f.text}`} className="size-9" />
       {(reading.kana || reading.romaji) && (
         <span className="text-xs text-muted">
           {reading.kana && f.kana !== f.text && f.kana}
@@ -1036,7 +1036,7 @@ function Checks({ T, checks, reading, passed, onPass }: { T: T; checks: GuideChe
               </p>
               <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-text/85">
                 {c.why}
-                {isJa(answer) && <LangSay text={lineKana(answer)} lang="ja" label={QUIZ.listen} className="size-9" />}
+                {isJa(answer) && <LangSay text={lineText(answer)} lang="ja" label={QUIZ.listen} className="size-9" />}
               </p>
               <button type="button" className={`${realmPrimary} mt-3 w-full`} onClick={next} autoFocus>
                 {i + 1 < checks.length ? QUIZ.next : QUIZ.done}
