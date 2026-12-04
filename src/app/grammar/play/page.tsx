@@ -11,7 +11,7 @@ import { RealmFrame, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { useGrammarData } from "@/components/grammar/useGrammarData";
 import { MissionTask, type AnswerRecord } from "@/components/grammar/MissionTask";
 import { ForgeTask } from "@/components/grammar/ForgeTask";
-import type { Reading } from "@/components/grammar/Jp";
+import { ReadingToggles, useJaReading } from "@/components/grammar/useJaReading";
 import { StudyTimerBar } from "@/components/learning/StudyTimerBar";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
 import { useJaVoice } from "@/components/grammar/useJaVoice";
@@ -37,24 +37,7 @@ function Play() {
   const chapterParam = params.get("chapter") as ChapterDef["id"] | null;
   const { attempts, japanese, today } = useGrammarData();
   const { canSpeak, speak } = useJaVoice();
-  const [reading, setReadingState] = useState<Reading>({ kana: true, romaji: false });
-  // Remembered per browser; the page works the same without it.
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem("pl-ja-reading") ?? "null");
-      if (saved && typeof saved.kana === "boolean" && typeof saved.romaji === "boolean") setReadingState(saved);
-    } catch {
-      // storage blocked: keep the default
-    }
-  }, []);
-  const setReading = (next: Reading) => {
-    setReadingState(next);
-    try {
-      localStorage.setItem("pl-ja-reading", JSON.stringify(next));
-    } catch {
-      // storage blocked: the choice lasts for this visit
-    }
-  };
+  const [reading, setReading] = useJaReading();
 
   // The round is fixed when it starts, so live updates don't reshuffle it mid-way.
   const [round, setRound] = useState<{ items: RoundItem[]; before: Map<string, number>; lesson: ChapterDef | null } | null>(null);
@@ -166,14 +149,7 @@ function Play() {
             {chapterName}
           </span>
           <span className="flex items-center gap-3">
-            <label className="flex min-h-11 cursor-pointer items-center gap-1.5">
-              <input type="checkbox" checked={reading.kana} onChange={(e) => setReading({ ...reading, kana: e.target.checked })} className="size-4 accent-[var(--primary)]" />
-              {G.furigana}
-            </label>
-            <label className="flex min-h-11 cursor-pointer items-center gap-1.5">
-              <input type="checkbox" checked={reading.romaji} onChange={(e) => setReading({ ...reading, romaji: e.target.checked })} className="size-4 accent-[var(--primary)]" />
-              {G.romaji}
-            </label>
+            <ReadingToggles reading={reading} onChange={setReading} kanaLabel={G.furigana} romajiLabel={G.romaji} />
             <span className="tabular-nums">{fmt(G.roundOf, { i: index + 1, n: round.items.length })}</span>
           </span>
         </div>

@@ -2,13 +2,16 @@
 
 import { Loading } from "@/components/ui/Loading";
 import Link from "next/link";
-import { BookOpen, Check, Hammer, Library, Lock, ScrollText, Tent } from "lucide-react";
+import { useEffect, useState } from "react";
+import { BookOpen, Blocks, Check, Hammer, Library, Lock, ScrollText, Tent } from "lucide-react";
 import { useSentenceText } from "@/components/grammar/sentencesText";
 import { JA_BOOK_COURSE, stagesOf } from "@/lib/japanese/bookSentences";
 import { useLiveQuery } from "dexie-react-hooks";
 import { getDB } from "@/lib/db";
 import { JA_VOCAB_THEME, JA_WORDS } from "@/data/japaneseVocab";
 import { useShelfText } from "@/components/grammar/wordsText";
+import { useVerbGuideText } from "@/components/grammar/verbGuideText";
+import { GUIDE_SECTIONS, loadGuideProgress } from "@/lib/japanese/verbGuide";
 import { fmt, useI18n } from "@/i18n";
 import { art } from "@/components/game/Art";
 import { RealmFrame, StageLabel, realmPrimary, realmSecondary } from "@/components/game/ui";
@@ -36,6 +39,12 @@ export default function GrammarPage() {
     return { n: units, u: [...ids].filter((id) => stagesOf(acts.filter((a) => a.learningUnitId === id)).understood).length };
   }, []) ?? { n: 0, u: 0 };
 
+  // The Verb Building Blocks guide: the teaching material, kept on this device.
+  const VG = useVerbGuideText();
+  const [guideDone, setGuideDone] = useState(0);
+  useEffect(() => setGuideDone(loadGuideProgress().size), []);
+  const guideTotal = GUIDE_SECTIONS.length;
+
   if (!attempts) return <RealmFrame backdrop={false}><Loading label={t.loading} /></RealmFrame>;
 
   const chapters = chapterStates(attempts);
@@ -44,8 +53,9 @@ export default function GrammarPage() {
   const next = workshopNext(attempts, today);
   const forgeState = chapters.find((c) => c.chapter.id === "forge")!;
   const learnChapter = next.kind === "chapter" ? next.chapter : chapters.filter((c) => c.unlocked).at(-1)!.chapter;
-  const recommended = next.kind === "review" ? "review" : next.kind === "chapter" && next.chapter.id === "forge" ? "forge" : next.kind === "chapter" ? "learn" : null;
+  const recommended = next.kind === "review" ? "review" : guideDone < guideTotal ? "verbs" : next.kind === "chapter" && next.chapter.id === "forge" ? "forge" : next.kind === "chapter" ? "learn" : null;
   const nodes = [
+    { key: "verbs", icon: Blocks, title: VG.title, body: guideDone < guideTotal ? fmt(VG.hubBody, { done: guideDone, total: guideTotal }) : VG.hubDone, href: "/grammar/verbs/", cta: G.play },
     { key: "learn", icon: BookOpen, title: fmt(G.continueChapter, { chapter: en ? learnChapter.nameEn : learnChapter.name }), body: en ? learnChapter.loreEn : learnChapter.lore, href: learnChapter.id === "forge" ? null : `/grammar/play/?chapter=${learnChapter.id}`, cta: G.play },
     { key: "forge", icon: Hammer, title: G.forgeTitle, body: forgeState.unlocked ? fmt(G.nodeForgeBody, { done: forgeState.done, total: forgeState.total }) : G.locked, href: forgeState.unlocked ? "/grammar/play/?chapter=forge" : null, cta: G.play },
     { key: "sentences", icon: ScrollText, title: S.hubTitle, body: book.n ? fmt(S.hubBody, book) : S.hubEmpty, href: "/grammar/sentences/", cta: G.play },
