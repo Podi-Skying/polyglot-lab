@@ -205,6 +205,9 @@ export function RealmCard({
   const glow = resting ? MOON : QUEST_GLOW[quest?.kind ?? "learn"];
   const titleId = `realm-${realm.lang}`;
   const level = realm.self ? `${realm.self.framework} ${realm.self.value}` : null;
+  // Grammar appears once: as a side quest when there is one, otherwise in the workshop list.
+  const grammarSide = side.some((x) => x.kind === "grammar");
+  const workshop = realm.workshop && (!grammarSide || realm.workshop.kana || realm.workshop.vocab !== undefined) ? realm.workshop : undefined;
   return (
     <OrnateFrame tone="soft" className="overflow-hidden p-0">
       <article aria-labelledby={titleId} data-world={realm.lang}>
@@ -322,29 +325,33 @@ export function RealmCard({
         )}
 
         {/* Quiet progress: the workshop or hall, and the Memory Tower. */}
-        <div className="grid gap-4 border-t border-white/10 p-4 sm:grid-cols-2 sm:p-5">
-          {realm.workshop && (
+        <div className={`grid gap-4 border-t border-white/10 p-4 sm:p-5 ${workshop ? "sm:grid-cols-2" : ""}`}>
+          {workshop && (
             <section aria-label={H.workshopTitle}>
               <h3 className="text-xs font-semibold tracking-wide text-muted">{en ? HG.title : H.workshopTitle}</h3>
               <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-                {realm.workshop.kana && (
+                {workshop.kana && (
                   <>
                     <dt className="text-text/70">{H.kana}</dt>
                     <dd className="text-muted">{H.kanaSoon}</dd>
                   </>
                 )}
-                {realm.workshop.vocab !== undefined && (
+                {workshop.vocab !== undefined && (
                   <>
                     <dt className="text-text/70">{H.vocab}</dt>
                     <dd className="tabular-nums">
-                      <WorkshopLink href={realm.workshop.vocabHref}>{fmt(H.vocabCount, { n: realm.workshop.vocab })}</WorkshopLink>
+                      <WorkshopLink href={workshop.vocabHref}>{fmt(H.vocabCount, { n: workshop.vocab })}</WorkshopLink>
                     </dd>
                   </>
                 )}
-                <dt className="text-text/70">{H.grammar}</dt>
-                <dd className="tabular-nums">
-                  <WorkshopLink href={realm.workshop.grammarHref}>{fmt(H.grammarCount, { n: realm.workshop.grammarDone, total: realm.workshop.grammarTotal })}</WorkshopLink>
-                </dd>
+                {!grammarSide && (
+                  <>
+                    <dt className="text-text/70">{H.grammar}</dt>
+                    <dd className="tabular-nums">
+                      <WorkshopLink href={workshop.grammarHref}>{fmt(H.grammarCount, { n: workshop.grammarDone, total: workshop.grammarTotal })}</WorkshopLink>
+                    </dd>
+                  </>
+                )}
               </dl>
             </section>
           )}
@@ -422,7 +429,7 @@ export interface WorldRow {
 }
 
 /** Regions explored and still locked, cards collected, each region's boss and the next goal. */
-export function WorldProgress({ rows, collected, next }: { rows: WorldRow[]; collected: number; next: { label: string; href: string } }) {
+export function WorldProgress({ rows, collected, next }: { rows: WorldRow[]; collected: number; next?: { label: string; href: string } }) {
   const { t } = useI18n();
   const H = t.learn.home;
   const explored = rows.filter((r) => r.explored).length;
@@ -440,14 +447,16 @@ export function WorldProgress({ rows, collected, next }: { rows: WorldRow[]; col
             <span>{fmt(H.collected, { n: collected })}</span>
           </p>
         </div>
-        <Link href={next.href} className="mt-3 flex min-h-12 items-center gap-3 rounded-xl border border-[var(--gold)]/40 bg-[var(--gold)]/[0.06] px-4 py-2 transition-colors hover:bg-[var(--gold)]/[0.12] focus-visible:outline-2 focus-visible:outline-[var(--gold)]">
-          <Target className="size-5 shrink-0 text-[var(--gold)]" aria-hidden />
-          <span className="min-w-0 flex-1">
-            <span className="block text-xs text-muted">{H.nextGoal}</span>
-            <span className="block text-sm text-text">{next.label}</span>
-          </span>
-          <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />
-        </Link>
+        {next && (
+          <Link href={next.href} className="mt-3 flex min-h-12 items-center gap-3 rounded-xl border border-[var(--gold)]/40 bg-[var(--gold)]/[0.06] px-4 py-2 transition-colors hover:bg-[var(--gold)]/[0.12] focus-visible:outline-2 focus-visible:outline-[var(--gold)]">
+            <Target className="size-5 shrink-0 text-[var(--gold)]" aria-hidden />
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs text-muted">{H.nextGoal}</span>
+              <span className="block text-sm text-text">{next.label}</span>
+            </span>
+            <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />
+          </Link>
+        )}
         <ul className="mt-3 grid gap-1 sm:grid-cols-2">
           {rows.map((r) => (
             <li key={r.key}>

@@ -356,7 +356,7 @@ export default function DashboardPage() {
       </div>
       {en && (
         <div className="mt-5">
-          <WorldProgress rows={worldRows} collected={collected} next={nextGoal} />
+          <WorldProgress rows={worldRows} collected={collected} next={sideQuests.some((x) => x.kind === "boss") ? undefined : nextGoal} />
         </div>
       )}
       {/* The full plan and the extra-study log stay one tap away, not the first thing a procrastinator sees. */}
