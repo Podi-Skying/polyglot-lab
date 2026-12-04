@@ -1,5 +1,7 @@
 "use client";
 
+import { clozeOf, isJapanesePromptUnit } from "@/lib/japanese/bookSentences";
+import { SayButton } from "@/components/game/SayButton";
 import { glossOf } from "@/lib/cards/gloss";
 import { dictionaryExampleOf } from "@/lib/cards/training";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -22,6 +24,9 @@ import { masteryMap, type CardMastery } from "@/lib/cards/mastery";
 import { CardEvolution } from "@/components/fx/CardEvolution";
 import { recordCardAttempt } from "@/lib/db/cards";
 import { checkWord, wordTest, type WordTest } from "@/lib/review/wordTest";
+
+/** English book sentences practised without their Japanese prompt. */
+const SENTENCE_QUIZ = { complete: "Complete the sentence. Write the whole sentence." } as const;
 
 /** Inside a word test: English only (quiz rule). */
 const WORD_QUIZ = {
@@ -346,7 +351,7 @@ export function ReviewSession({
             </form>
           </div>
         ) : (
-          <Front item={current} langName={lang?.name ?? ""} />
+          <Front item={current} langName={lang?.name ?? ""} langCode={lang?.code} />
         )}
 
         {current.kind === "unit" && (
@@ -440,7 +445,7 @@ export function ReviewSession({
   );
 }
 
-function Front({ item, langName }: { item: ReviewItem; langName: string }) {
+function Front({ item, langName, langCode }: { item: ReviewItem; langName: string; langCode?: string }) {
   const { t } = useI18n();
   const L = t.learn;
   switch (item.kind) {
@@ -449,6 +454,17 @@ function Front({ item, langName }: { item: ReviewItem; langName: string }) {
     case "vocabulary":
       return <p className="text-3xl font-semibold break-words">{item.item.word}</p>;
     case "unit":
+      // An English sentence whose book prompt is Japanese: practised in English only, as a gap-fill.
+      if (isJapanesePromptUnit(item.item, langCode))
+        return (
+          <div lang="en">
+            <p className="mb-2 text-xs text-muted">{SENTENCE_QUIZ.complete}</p>
+            <p className="flex items-start gap-2 text-xl leading-relaxed font-medium break-words">
+              <span className="min-w-0 flex-1">{clozeOf(item.item.content!)}</span>
+              <SayButton text={item.item.content!} label="Listen" />
+            </p>
+          </div>
+        );
       return (
         <>
           <p className="mb-2 text-xs text-muted">{fmt(L.review.recallPrompt, { lang: langName })}</p>

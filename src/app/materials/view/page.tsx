@@ -1,7 +1,8 @@
 "use client";
 
+import { JA_BOOK_COURSE, hasKana } from "@/lib/japanese/bookSentences";
 import { Loading } from "@/components/ui/Loading";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -55,7 +56,13 @@ function MaterialView() {
     return { material, units, cards, dueLoad };
   }, [id, today]);
 
-  if (!data) return <Loading label={t.loading} />;
+  // The book course's Japanese side has its own staged page.
+  const toSentences = data?.material?.courseKey === JA_BOOK_COURSE;
+  useEffect(() => {
+    if (toSentences) router.replace("/grammar/sentences/");
+  }, [toSentences, router]);
+
+  if (!data || toSentences) return <Loading label={t.loading} />;
   if (!data.material) {
     return (
       <Card>
@@ -252,8 +259,15 @@ function UnitRow({ unit, card, today }: { unit: LearningUnit; card?: ReviewCard;
       <Link href={`/materials/unit/?id=${unit.id}`} className="flex items-center gap-3 px-3 py-2.5 hover:bg-surface-muted sm:px-4">
         <span className="w-12 shrink-0 text-sm font-semibold tabular-nums text-muted">{unit.title}</span>
         <span className="min-w-0 flex-1">
-          <span className={`block truncate text-sm ${unit.prompt ? "" : "text-muted italic"}`}>{unit.prompt || L.materials.emptyUnit}</span>
-          {unit.content && <span className="block truncate text-xs text-muted">{unit.content}</span>}
+          {hasKana(unit.prompt) && unit.content ? (
+            // English practice of a book sentence: the English only, never its Japanese prompt.
+            <span lang="en" className="block truncate text-sm">{unit.content}</span>
+          ) : (
+            <>
+              <span className={`block truncate text-sm ${unit.prompt ? "" : "text-muted italic"}`}>{unit.prompt || L.materials.emptyUnit}</span>
+              {unit.content && <span className="block truncate text-xs text-muted">{unit.content}</span>}
+            </>
+          )}
         </span>
         {due && <Badge tone="warning">{L.common.due}</Badge>}
         <Badge tone={STATUS_TONE[unit.status]}>{L.unitStatuses[unit.status]}</Badge>

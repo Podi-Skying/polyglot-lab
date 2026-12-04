@@ -1,7 +1,9 @@
 "use client";
 
+import { syncJapaneseBookSentences } from "@/lib/db/bookSentences";
+import { JA_BOOK_COURSE } from "@/lib/japanese/bookSentences";
 import { Loading } from "@/components/ui/Loading";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -31,6 +33,10 @@ export default function MaterialsPage() {
   const [status, setStatus] = useState("active");
   const [favOnly, setFavOnly] = useState(false);
 
+  // The book course's Japanese side appears in the Japanese materials once its sentences are imported.
+  useEffect(() => {
+    void syncJapaneseBookSentences();
+  }, []);
   const data = useLiveQuery(async () => {
     const db = getDB();
     const [materials, units, activities] = await Promise.all([db.materials.toArray(), db.learningUnits.toArray(), db.learningActivities.toArray()]);
@@ -190,7 +196,7 @@ function MaterialCard({
   const started = ready.filter((u) => u.status !== "new").length;
   return (
     <li>
-      <Link href={`/materials/view/?id=${material.id}`} className="block h-full rounded-2xl border border-border bg-surface p-5 shadow-sm transition-colors hover:border-primary/50">
+      <Link href={material.courseKey === JA_BOOK_COURSE ? "/grammar/sentences/" : `/materials/view/?id=${material.id}`} className="block h-full rounded-2xl border border-border bg-surface p-5 shadow-sm transition-colors hover:border-primary/50">
         <div className="mb-2 flex items-start gap-2">
           <LanguageDot color={langColor ?? "#94a3b8"} className="mt-2" />
           <p className="flex-1 font-semibold">{material.title}</p>

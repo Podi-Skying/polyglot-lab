@@ -2,7 +2,9 @@
 
 import { Loading } from "@/components/ui/Loading";
 import Link from "next/link";
-import { BookOpen, Check, Hammer, Library, Lock, Tent } from "lucide-react";
+import { BookOpen, Check, Hammer, Library, Lock, ScrollText, Tent } from "lucide-react";
+import { useSentenceText } from "@/components/grammar/sentencesText";
+import { JA_BOOK_COURSE, stagesOf } from "@/lib/japanese/bookSentences";
 import { useLiveQuery } from "dexie-react-hooks";
 import { getDB } from "@/lib/db";
 import { JA_VOCAB_THEME, JA_WORDS } from "@/data/japaneseVocab";
@@ -23,6 +25,16 @@ export default function GrammarPage() {
   const W = useShelfText();
   // The Word Shelf: Japanese vocabulary cards collected from the workshop's words.
   const shelf = useLiveQuery(() => getDB().vocabulary.filter((v) => !!v.themeIds?.includes(JA_VOCAB_THEME)).count(), []) ?? 0;
+  // Sentence Study: the book's Japanese sentences, understood and recognised.
+  const S = useSentenceText();
+  const book = useLiveQuery(async () => {
+    const db = getDB();
+    const m = (await db.materials.toArray()).find((x) => x.courseKey === JA_BOOK_COURSE);
+    if (!m) return { n: 0, u: 0 };
+    const [units, acts] = await Promise.all([db.learningUnits.where("materialId").equals(m.id).count(), db.learningActivities.where("materialId").equals(m.id).toArray()]);
+    const ids = new Set(acts.map((a) => a.learningUnitId));
+    return { n: units, u: [...ids].filter((id) => stagesOf(acts.filter((a) => a.learningUnitId === id)).understood).length };
+  }, []) ?? { n: 0, u: 0 };
 
   if (!attempts) return <RealmFrame backdrop={false}><Loading label={t.loading} /></RealmFrame>;
 
@@ -36,6 +48,7 @@ export default function GrammarPage() {
   const nodes = [
     { key: "learn", icon: BookOpen, title: fmt(G.continueChapter, { chapter: en ? learnChapter.nameEn : learnChapter.name }), body: en ? learnChapter.loreEn : learnChapter.lore, href: learnChapter.id === "forge" ? null : `/grammar/play/?chapter=${learnChapter.id}`, cta: G.play },
     { key: "forge", icon: Hammer, title: G.forgeTitle, body: forgeState.unlocked ? fmt(G.nodeForgeBody, { done: forgeState.done, total: forgeState.total }) : G.locked, href: forgeState.unlocked ? "/grammar/play/?chapter=forge" : null, cta: G.play },
+    { key: "sentences", icon: ScrollText, title: S.hubTitle, body: book.n ? fmt(S.hubBody, book) : S.hubEmpty, href: "/grammar/sentences/", cta: G.play },
     { key: "words", icon: Library, title: W.shelfLink, body: fmt(W.shelfBody, { n: shelf, total: JA_WORDS.length }), href: "/grammar/words/", cta: G.play },
     { key: "review", icon: Tent, title: G.nodeReview, body: due.size ? fmt(G.nodeReviewDue, { n: due.size }) : G.nodeReviewNone, href: due.size ? "/grammar/play/?review=1" : null, cta: G.play },
   ];

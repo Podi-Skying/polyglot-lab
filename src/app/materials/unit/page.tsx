@@ -1,10 +1,12 @@
 "use client";
 
+import { JA_BOOK_COURSE, clozeOf, isJapanesePromptUnit } from "@/lib/japanese/bookSentences";
+import { SayButton } from "@/components/game/SayButton";
 import { glossOf } from "@/lib/cards/gloss";
 import { Loading } from "@/components/ui/Loading";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ArrowLeft, ChevronLeft, ChevronRight, Eye, Pencil } from "lucide-react";
 import { ASSESSMENT_DIMENSIONS, REVIEW_GRADES, type AssessmentDimension, type LearningUnit, type ReviewCard, type ReviewGrade } from "@/types";
@@ -35,6 +37,7 @@ function UnitView() {
   const L = t.learn;
   const { languages, today } = useAppData();
   const id = useSearchParams().get("id") ?? "";
+  const router = useRouter();
   const [editing, setEditing] = useState(false);
 
   const data = useLiveQuery(async () => {
@@ -66,7 +69,13 @@ function UnitView() {
     IDLE_AFTER_MS.recall,
   );
 
-  if (!data) return <Loading label={t.loading} />;
+  // The book course's Japanese side has its own staged page.
+  const toSentences = loaded?.material?.courseKey === JA_BOOK_COURSE ? `/grammar/sentences/?id=${loaded.unit.id}` : null;
+  useEffect(() => {
+    if (toSentences) router.replace(toSentences);
+  }, [toSentences, router]);
+
+  if (!data || toSentences) return <Loading label={t.loading} />;
   if (!data.unit) return <Card><p className="text-sm">{L.unit.notFound}</p></Card>;
 
   const { unit, material, siblings, card, activities } = data;
@@ -229,7 +238,7 @@ function UnitContent({ unit, langCode }: { unit: LearningUnit; langCode?: string
   if (!unit.prompt && !unit.content) return <p className="text-sm text-muted italic">{t.learn.materials.emptyUnit}</p>;
   return (
     <dl className="space-y-3">
-      {row(L.unit.prompt, unit.prompt)}
+      {!isJapanesePromptUnit(unit, langCode) && row(L.unit.prompt, unit.prompt)}
       {unit.content &&
         (show ? (
           row(L.unit.answer, unit.content, langCode)
@@ -333,7 +342,17 @@ function Recall({ unit, card, langCode, nextHref }: { unit: LearningUnit; card?:
   }
   return (
     <div>
-      <p className="mb-2 rounded-xl bg-surface-muted px-3 py-2 text-base">{unit.prompt}</p>
+      {isJapanesePromptUnit(unit, langCode) ? (
+        <div lang="en" className="mb-2 rounded-xl bg-surface-muted px-3 py-2">
+          <p className="text-xs text-muted">Complete the sentence. Write the whole sentence.</p>
+          <p className="flex items-start gap-2 text-base">
+            <span className="min-w-0 flex-1">{clozeOf(unit.content!)}</span>
+            <SayButton text={unit.content!} label="Listen" />
+          </p>
+        </div>
+      ) : (
+        <p className="mb-2 rounded-xl bg-surface-muted px-3 py-2 text-base">{unit.prompt}</p>
+      )}
       <label htmlFor="u-recall" className="sr-only">{L.review.typeAnswer}</label>
       <textarea id="u-recall" lang={langCode} placeholder={L.review.typeAnswer} className={textareaClass} value={answer} readOnly={revealed} onChange={(e) => setAnswer(e.target.value)} spellCheck={false} autoComplete="off" />
       {!revealed ? (

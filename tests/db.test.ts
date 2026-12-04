@@ -224,3 +224,30 @@ describe("deleting a language", () => {
     expect(await db.reviewCards.count()).toBe(0);
   });
 });
+
+describe("Japanese book sentences", () => {
+  it("copies sentences with a Japanese prompt into one Japanese course, once, even when synced twice at once", async () => {
+    const { syncJapaneseBookSentences, recordSentenceStep } = await import("@/lib/db/bookSentences");
+    const { JA_BOOK_COURSE, stagesOf } = await import("@/lib/japanese/bookSentences");
+    const course = await dragonCourse();
+    const units = await db.learningUnits.where("materialId").equals(course.id).sortBy("unitNumber");
+    await db.learningUnits.update(units[0].id, { prompt: "窓を開けてもいいですか。", content: "May I open the window?" });
+    await db.learningUnits.update(units[1].id, { prompt: "No Japanese here", content: "Hello." });
+
+    await Promise.all([syncJapaneseBookSentences(db), syncJapaneseBookSentences(db)]);
+    await syncJapaneseBookSentences(db);
+
+    const ja = (await db.materials.toArray()).filter((m) => m.courseKey === JA_BOOK_COURSE);
+    expect(ja).toHaveLength(1);
+    expect(ja[0].languageId).toBe("lang-ja");
+    const jaUnits = await db.learningUnits.where("materialId").equals(ja[0].id).toArray();
+    expect(jaUnits).toHaveLength(1);
+    expect(jaUnits[0]).toMatchObject({ prompt: "May I open the window?", content: "窓を開けてもいいですか。" });
+
+    await recordSentenceStep(jaUnits[0], "understand", true, TODAY, undefined, db);
+    await recordSentenceStep(jaUnits[0], "choose", true, TODAY, "窓を開けてもいいですか。", db);
+    const acts = await db.learningActivities.where("learningUnitId").equals(jaUnits[0].id).toArray();
+    expect(stagesOf(acts)).toEqual({ understood: true, chose: true, ordered: false });
+    expect((await db.reviewCards.toArray()).filter((c) => JSON.stringify(c).includes(jaUnits[0].id))).toHaveLength(0);
+  });
+});
