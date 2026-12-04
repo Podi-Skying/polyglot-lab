@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import type { Language } from "@/types";
-import { Button, Card, Field, inputClass } from "@/components/ui";
+import { Button, Card, Field, Select, inputClass } from "@/components/ui";
 import { useI18n } from "@/i18n";
 import { DEFAULT_WEIGHTS_GENERIC, LANGUAGE_PRESETS } from "@/data/seed/defaults";
 import { addLanguage, requestReplan } from "@/lib/db/actions";
@@ -60,14 +60,7 @@ export function AddLanguage({ languages, today }: { languages: Language[]; today
       <form onSubmit={add} className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={t.dashboard.language} htmlFor="add-lang">
-            <select id="add-lang" className={inputClass} value={isCustom ? CUSTOM : choice} onChange={(e) => setChoice(e.target.value)}>
-              {presets.map((p) => (
-                <option key={p.code} value={p.code}>
-                  {p.name} · {p.nativeName}
-                </option>
-              ))}
-              <option value={CUSTOM}>…</option>
-            </select>
+            <Select id="add-lang" value={isCustom ? CUSTOM : choice} onChange={(v: string) => setChoice(v)} options={[...presets.map((p) => ({ value: p.code, label: `${p.name} · ${p.nativeName}` })), { value: CUSTOM, label: "…" }]} />
           </Field>
           {isCustom && (
             <>

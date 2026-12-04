@@ -2,6 +2,7 @@
 
 import { useSpeechTarget } from "@/lib/speech/check";
 import { Loading } from "@/components/ui/Loading";
+import { Select } from "@/components/ui";
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -544,20 +545,14 @@ function Passage({ q, done, picks, onCheck, checkLabel }: { q: TrainingQuestion;
             <li key={b.cardId}>
               {before}
               <label className="sr-only" htmlFor={`gap-${i}`}>{`Gap ${i + 1}`}</label>
-              <select
+              <Select
                 id={`gap-${i}`}
-                value={shown[i]}
+                value={shown[i] ?? ""}
                 disabled={done}
-                onChange={(e) => setChosen((c) => c.map((x, j) => (j === i ? e.target.value : x)))}
-                className={`mx-1 min-h-11 rounded-lg border bg-black/40 px-2 text-base ${done ? (right ? "border-[var(--success)]" : "border-[var(--error)]") : "border-white/20"}`}
-              >
-                <option value="">______</option>
-                {q.bank?.map((w) => (
-                  <option key={w} value={w}>
-                    {w}
-                  </option>
-                ))}
-              </select>
+                onChange={(v: string) => setChosen((c) => c.map((x, j) => (j === i ? v : x)))}
+                options={[{ value: "", label: "______" }, ...(q.bank ?? []).map((w) => ({ value: w, label: w }))]}
+                triggerClassName={`mx-1 inline-flex min-h-11 min-w-24 items-center justify-between gap-1 rounded-lg border bg-black/40 px-2 align-middle text-base disabled:opacity-100 ${done ? (right ? "border-[var(--success)]" : "border-[var(--error)]") : "border-white/20 hover:border-[var(--gold)]/50"}`}
+              />
               {done && !right && <span className="text-sm text-[var(--success)]">({b.answer})</span>}
               {after}
               {done && <SayButton text={`${before}${b.answer}${after}`} className="ml-1 inline-flex align-middle" />}

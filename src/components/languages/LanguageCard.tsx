@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ChevronDown, Pause, Play, Trash2 } from "lucide-react";
 import { LEARNING_METHODS, type Language, type LearningMethod } from "@/types";
-import { Button, Card, Field, LanguageDot, inputClass } from "@/components/ui";
+import { Button, Card, Field, LanguageDot, DateInput, inputClass } from "@/components/ui";
 import { fmt, useI18n } from "@/i18n";
 import { allocateMinutes } from "@/lib/scheduling/allocate";
 import { deleteLanguage, renormaliseActive, requestReplan, saveLanguages } from "@/lib/db/actions";
@@ -112,8 +112,7 @@ export function LanguageCard({ lang, dailyMinutes, today }: { lang: Language; da
                 onBlur={(e) => e.target.value !== lang.goal && save({ goal: e.target.value.trim() })} />
             </Field>
             <Field label={t.languages.startDate} htmlFor={id("start")}>
-              <input id={id("start")} type="date" className={inputClass} defaultValue={lang.startDate}
-                onChange={(e) => e.target.value && save({ startDate: e.target.value })} />
+              <DateInput id={id("start")} value={lang.startDate ?? ""} clearable={false} onChange={(v) => v && save({ startDate: v })} />
             </Field>
           </div>
 

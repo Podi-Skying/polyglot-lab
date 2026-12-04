@@ -807,3 +807,11 @@ html[data-fx="reduced"] .sin-aura { display: none; }
 .speech-check-on [data-speech-result="testing"] { outline: 3px solid var(--gold); }
 .speech-check-on [data-speech-result="ok"] { outline: 2px solid var(--success); }
 .speech-check-on [data-speech-result="fail"] { outline: 3px solid var(--error); }
+
+/* The app's dropdown and calendar popups (components/ui/pickers): they grow out of their field. */
+.picker-panel { transform-origin: top center; animation: picker-in 140ms var(--fx-ease-out, ease-out); }
+.picker-panel.picker-up { transform-origin: bottom center; }
+@keyframes picker-in { from { opacity: 0; transform: translateY(-4px) scale(0.97); } }
+.picker-up.picker-panel { animation-name: picker-in-up; }
+@keyframes picker-in-up { from { opacity: 0; transform: translateY(4px) scale(0.97); } }
+@media (prefers-reduced-motion: reduce) { .picker-panel { animation: picker-fade 120ms ease-out; } @keyframes picker-fade { from { opacity: 0; } } }

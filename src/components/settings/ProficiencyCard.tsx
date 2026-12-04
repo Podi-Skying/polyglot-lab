@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import type { AppSettings, ProficiencyRecord } from "@/types";
-import { Button, Card, Field, inputClass } from "@/components/ui";
+import { Button, Card, Field, DateInput, inputClass } from "@/components/ui";
 import { fmt, useI18n } from "@/i18n";
 import { updateSettings } from "@/lib/db/actions";
 import { recordsFor, removeProficiency, saveProficiency } from "@/lib/game/proficiency";
@@ -109,7 +109,7 @@ function RecordForm({ title, record, base }: { title: string; record?: Proficien
           <input id={`${key}-v`} className={inputClass} value={value} maxLength={40} required onChange={(e) => (setValue(e.target.value), setSaved(false))} />
         </Field>
         <Field label={H.profDate} htmlFor={`${key}-d`}>
-          <input id={`${key}-d`} type="date" className={inputClass} value={date} onChange={(e) => (setDate(e.target.value), setSaved(false))} />
+          <DateInput id={`${key}-d`} value={date} onChange={(v) => (setDate(v), setSaved(false))} />
         </Field>
         <Field label={H.profNote} htmlFor={`${key}-n`}>
           <input id={`${key}-n`} className={inputClass} value={note} maxLength={200} onChange={(e) => (setNote(e.target.value), setSaved(false))} />

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { LEARNING_METHODS, type Language, type LearningMethod, type StudySession } from "@/types";
-import { Button, Card, Field, LanguageDot, inputClass } from "@/components/ui";
+import { Button, Card, Field, LanguageDot, Select, inputClass } from "@/components/ui";
 import { useI18n } from "@/i18n";
 import { deleteStudySession, logStudySession } from "@/lib/db/actions";
 
@@ -65,22 +65,10 @@ export function StudyLog({ sessions, languages, date }: { sessions: StudySession
         {open && (
           <form onSubmit={submit} className="mb-4 grid gap-3 rounded-xl bg-surface-muted p-4 sm:grid-cols-2">
             <Field label={t.dashboard.language} htmlFor="log-lang">
-              <select id="log-lang" className={inputClass} value={languageId} onChange={(e) => setLanguageId(e.target.value)}>
-                {languages.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}
-                  </option>
-                ))}
-              </select>
+              <Select id="log-lang" value={languageId} onChange={(v: string) => setLanguageId(v)} options={languages.map((l) => ({ value: l.id, label: l.name }))} />
             </Field>
             <Field label={t.dashboard.method} htmlFor="log-method">
-              <select id="log-method" className={inputClass} value={method} onChange={(e) => setMethod(e.target.value as LearningMethod)}>
-                {LEARNING_METHODS.map((m) => (
-                  <option key={m} value={m}>
-                    {t.methods[m]}
-                  </option>
-                ))}
-              </select>
+              <Select id="log-method" value={method} onChange={(v: LearningMethod) => setMethod(v)} options={LEARNING_METHODS.map((m) => ({ value: m, label: t.methods[m] }))} />
             </Field>
             <Field label={t.dashboard.minutes} htmlFor="log-min">
               <input

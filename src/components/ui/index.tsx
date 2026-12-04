@@ -166,31 +166,7 @@ export function Tabs<K extends string>({
   );
 }
 
-export function Select<V extends string>({
-  id,
-  value,
-  onChange,
-  options,
-  className = "",
-  ariaLabel,
-}: {
-  id?: string;
-  value: V;
-  onChange: (v: V) => void;
-  options: { value: V; label: string }[];
-  className?: string;
-  ariaLabel?: string;
-}) {
-  return (
-    <select id={id} aria-label={ariaLabel} className={`${inputClass} ${className}`} value={value} onChange={(e) => onChange(e.target.value as V)}>
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
-  );
-}
+export { Select, DateInput } from "./pickers";
 
 /** Safe external link: http(s) only, opens in a new tab, marked as external. */
 export function ExternalLink({ href, children, className = "" }: { href: string; children: React.ReactNode; className?: string }) {

@@ -8,7 +8,7 @@ import { EffectsSetting } from "@/components/fx/EffectsSetting";
 import { useRef, useState } from "react";
 import { Download, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { useAppData } from "@/components/layout/AppProvider";
-import { Button, Card, Field, Notice, PageHeader, inputClass } from "@/components/ui";
+import { Button, Card, Field, Notice, PageHeader, Select, inputClass } from "@/components/ui";
 import { fmt, useI18n } from "@/i18n";
 import { ensureSeeded, SCHEMA_VERSION } from "@/lib/db";
 import { ensureDailyPlan, regenerateDailyPlan, requestReplan, updateSettings } from "@/lib/db/actions";
@@ -137,15 +137,16 @@ export default function SettingsPage() {
               <label htmlFor="ui-lang" className="text-sm font-medium">
                 {t.settings.interfaceLanguage}
               </label>
-              <select
+              <Select
                 id="ui-lang"
-                className={`${inputClass} w-40`}
+                className="w-40"
                 value={settings.interfaceLanguage}
-                onChange={(e) => updateSettings({ interfaceLanguage: e.target.value as "zh-Hant" | "en" })}
-              >
-                <option value="zh-Hant">繁體中文</option>
-                <option value="en">English</option>
-              </select>
+                onChange={(v) => updateSettings({ interfaceLanguage: v })}
+                options={[
+                  { value: "zh-Hant" as const, label: "繁體中文" },
+                  { value: "en" as const, label: "English" },
+                ]}
+              />
             </div>
 
             <EnglishVoice />
@@ -282,13 +283,7 @@ function EnglishVoice() {
         <label htmlFor="en-voice" className="text-sm font-medium">
           {t.settings.englishVoice}
         </label>
-        <select id="en-voice" className={`${inputClass} w-48`} value={voice.voice} onChange={(e) => setNaturalVoice(e.target.value as NaturalVoiceId)}>
-          {NATURAL_VOICES.map((v) => (
-            <option key={v} value={v}>
-              {t.settings.voices[v]}
-            </option>
-          ))}
-        </select>
+        <Select id="en-voice" className="w-48" value={voice.voice} onChange={(v: NaturalVoiceId) => setNaturalVoice(v)} options={NATURAL_VOICES.map((v) => ({ value: v, label: t.settings.voices[v] }))} />
       </div>
       <p className="mt-1 text-xs text-muted">{t.settings.englishVoiceHint}</p>
       <button type="button" onClick={() => void speak({ text: "Welcome to Polyglot Lab. Let's learn some new words today.", lang: "en" })} className="mt-1 inline-flex min-h-11 items-center text-sm text-[var(--primary)] underline-offset-2 hover:underline">
