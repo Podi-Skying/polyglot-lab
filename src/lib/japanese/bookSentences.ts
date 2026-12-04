@@ -1,5 +1,6 @@
 import type { LearningUnit } from "@/types";
 import { seededShuffle } from "@/lib/japanese/sentence";
+import { toHiragana } from "@/lib/japanese/romaji";
 
 /**
  * Book sentences (Dragon English 100 and similar): each unit pairs a Japanese sentence with its English.
@@ -16,7 +17,6 @@ const KANA = /[぀-ヿ]/;
 const KANJI = /[㐀-鿿豈-﫿々〆ヶ]/;
 export const hasKana = (s: string | undefined) => !!s && KANA.test(s);
 export const hasKanji = (s: string) => KANJI.test(s);
-export const toHiragana = (s: string) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 
 /** An English unit whose prompt is Japanese: its English practice must not show that Japanese. */
 export const isJapanesePromptUnit = (unit: Pick<LearningUnit, "prompt" | "content">, langCode: string | undefined) => langCode === "en" && hasKana(unit.prompt) && !!unit.content;

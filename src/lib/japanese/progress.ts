@@ -132,7 +132,7 @@ export function chapterRound(chapterId: ChapterDef["id"], attempts: CardAttempt[
 export function forgeRound(attempts: CardAttempt[], today: string, only?: string[]): RoundItem[] {
   const mastery = grammarMastery(attempts);
   const forms = learnedForms(attempts);
-  const open = FORGE_FORMS.filter((f, i) => i < 4 || FORGE_FORMS.slice(0, 4).every((p) => forms.has(p)));
+  const open = FORGE_FORMS.filter((_, i) => i < 4 || FORGE_FORMS.slice(0, 4).every((p) => forms.has(p)));
   const wanted = only ? open.filter((f) => only.includes(formPointId(f))) : open;
   const rank = (f: ForgeForm) => {
     const m = mastery.get(formPointId(f));

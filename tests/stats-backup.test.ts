@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeWeeklyStats, currentStreak } from "@/lib/analytics/stats";
+import { computeWeeklyStats } from "@/lib/analytics/stats";
 import { parseBackup } from "@/lib/validation/backup";
 import { weekOf } from "@/lib/dates";
 import { defaultLanguages, defaultSettings } from "@/data/seed/defaults";
@@ -48,15 +48,6 @@ describe("computeWeeklyStats", () => {
     expect(stats.days[0].total).toBe(40);
     // Future task (12-03) is not counted
     expect(stats.completionRate).toBe(0.5);
-  });
-});
-
-describe("currentStreak", () => {
-  it("counts back from today, or from yesterday if today is empty", () => {
-    const s = [session("2026-11-30", "a", 5), session("2026-12-01", "a", 5)];
-    expect(currentStreak(s, "2026-12-02")).toBe(2);
-    expect(currentStreak([...s, session("2026-12-02", "a", 5)], "2026-12-02")).toBe(3);
-    expect(currentStreak(s, "2026-12-03")).toBe(0);
   });
 });
 

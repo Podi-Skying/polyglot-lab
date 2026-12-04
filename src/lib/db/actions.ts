@@ -1,5 +1,5 @@
 import { allTables, getDB, type PolyglotDB } from "./index";
-import type { AppSettings, DailyTask, Language, LearningMethod, StudySession } from "@/types";
+import type { AppSettings, Language, LearningMethod, StudySession } from "@/types";
 import { generateDailyPlan } from "@/lib/scheduling/plan";
 import { normalizePriorities } from "@/lib/scheduling/priorities";
 import { newId } from "@/lib/id";
@@ -35,34 +35,6 @@ export async function regenerateDailyPlan(date: string, db: PolyglotDB = getDB()
     // Keep done tasks in their slots, then append the rest in plan order.
     const all = [...done.sort((a, b) => a.order - b.order), ...fresh];
     await db.dailyTasks.bulkPut(all.map((t, i) => ({ ...t, order: i })));
-  });
-}
-
-/** Self-report a task as done (records its planned minutes as a self-reported session) or undo it. */
-export async function setTaskStatus(
-  task: DailyTask,
-  status: DailyTask["status"],
-  db: PolyglotDB = getDB(),
-): Promise<void> {
-  await db.transaction("rw", db.dailyTasks, db.studySessions, async () => {
-    const now = new Date().toISOString();
-    await db.studySessions.where("taskId").equals(task.id).delete();
-    if (status === "done") {
-      await db.studySessions.add({
-        id: newId(),
-        date: task.date,
-        languageId: task.languageId,
-        method: task.method,
-        durationMinutes: task.plannedMinutes,
-        source: "task",
-        taskId: task.id,
-        completedAt: now,
-      });
-    }
-    await db.dailyTasks.update(task.id, {
-      status,
-      completedAt: status === "done" ? now : undefined,
-    });
   });
 }
 

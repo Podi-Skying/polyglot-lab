@@ -67,11 +67,6 @@ const GODAN: Record<string, { a: string; i: string; onbin: string; voiced: boole
 
 export const isTe = (s: FormSpec): s is { te: true } => s.te === true;
 
-/** Stable key for a form, e.g. "polite-past-positive" or "te". */
-export function formKey(s: FormSpec): string {
-  return isTe(s) ? "te" : `${s.politeness}-${s.tense}-${s.polarity}`;
-}
-
 export function specFromKey(key: string): FormSpec {
   if (key === "te") return { te: true };
   const [politeness, tense, polarity] = key.split("-") as [Politeness, Tense, Polarity];

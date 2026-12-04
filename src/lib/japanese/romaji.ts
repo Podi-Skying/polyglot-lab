@@ -25,7 +25,7 @@ const BASE: Record<string, string> = {
 const YOON: Record<string, string> = { ゃ: "a", ゅ: "u", ょ: "o" };
 
 /** Katakana → hiragana (ー stays). */
-const toHiragana = (s: string) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+export const toHiragana = (s: string) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 
 export function toRomaji(kana: string): string {
   const s = toHiragana(kana);

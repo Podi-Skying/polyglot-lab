@@ -33,11 +33,6 @@ export function nextStep(tasks: DailyTask[], evidence: Map<string, TaskEvidence>
   return null;
 }
 
-/** Where tapping a task row goes: review tasks start the review right away. */
-export function taskHref(hint: TaskHint): string {
-  return hint.kind === "cards" && (hint.n ?? 0) > 0 ? withStart(hint.href, "due") : hint.href;
-}
-
 /** Five-minute session (spec §6.2): a quick timed review if there are cards, else one course sentence. */
 export function quickHref(hasCards: boolean, hints: Map<string, TaskHint>): string {
   if (hasCards) return "/review/?start=quick";

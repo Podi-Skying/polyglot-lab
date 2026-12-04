@@ -197,12 +197,6 @@ export function naturalReady() {
   return snapshot.voice !== "device" && snapshot.state === "ready";
 }
 
-/** The natural voice's state right now (outside React). */
-export function naturalSnapshot(): NaturalState {
-  init();
-  return snapshot;
-}
-
 /** Whether the natural clip for this text is already made (a tap can play it at once). */
 export function naturalCached(text: string, voice = snapshot.voice) {
   return clips.has(`${voice}|${text.trim()}`);

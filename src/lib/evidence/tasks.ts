@@ -133,6 +133,3 @@ export function taskEvidence(task: DailyTask, sessions: StudySession[], counts: 
             : "planned";
   return { state, requirement, activeMinutes, attempts, correct, autoChecked, autoCorrect };
 }
-
-/** True for sessions the learner typed in or ticked, as opposed to timed practice. */
-export const isSelfReported = (s: StudySession) => s.source !== "timer";

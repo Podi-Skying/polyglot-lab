@@ -73,12 +73,6 @@ export function deviceVoice(lang: SpeechLang): SpeechSynthesisVoice | null {
   return pool.find((v) => norm(v.lang) === want && v.localService) ?? pool.find((v) => norm(v.lang) === want) ?? pool[0];
 }
 
-/** Every device voice of a language, for the check panel. */
-export function deviceVoices(lang: SpeechLang) {
-  watch();
-  return voices.filter((v) => norm(v.lang) === lang || norm(v.lang).startsWith(`${lang}-`));
-}
-
 export type DeviceFailure = "unsupported" | "no-voice" | "silent" | "error";
 
 let current: SpeechSynthesisUtterance | null = null;

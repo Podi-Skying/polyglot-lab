@@ -1,5 +1,4 @@
 import type { DailyTask, LearningMethod, StudySession } from "@/types";
-import { addDays } from "@/lib/dates";
 
 export interface DayStat {
   date: string;
@@ -57,19 +56,3 @@ export function computeWeeklyStats(
     completionRate: countedTasks.length ? done / countedTasks.length : null,
   };
 }
-
-/**
- * Gentle streak: consecutive study days ending today, or ending yesterday
- * if today has no study yet (so the morning never shows "0").
- */
-export function currentStreak(sessions: StudySession[], today: string): number {
-  const studied = new Set(sessions.filter((s) => s.durationMinutes > 0).map((s) => s.date));
-  let day = studied.has(today) ? today : addDays(today, -1);
-  let streak = 0;
-  while (studied.has(day)) {
-    streak += 1;
-    day = addDays(day, -1);
-  }
-  return streak;
-}
-

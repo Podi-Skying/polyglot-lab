@@ -1,6 +1,7 @@
 "use client";
 
-import { toHiragana, type JaToken } from "@/lib/japanese/bookSentences";
+import type { JaToken } from "@/lib/japanese/bookSentences";
+import { toHiragana } from "@/lib/japanese/romaji";
 
 /**
  * Japanese word splitting and readings, for furigana and chunks. kuromoji (a morphological analyser) and
