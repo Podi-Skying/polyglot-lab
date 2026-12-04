@@ -9,7 +9,7 @@ import { Card, Disclosure } from "@/components/ui";
 import { Menu } from "@/components/ui/Menu";
 import { TaskList } from "@/components/dashboard/TaskList";
 import { TodayProgress } from "@/components/dashboard/TodayProgress";
-import { type Quest } from "@/components/dashboard/Adventure";
+import type { Quest } from "@/components/dashboard/quest";
 import { Loading } from "@/components/ui/Loading";
 import { HomeHeader, RealmCard, WorldProgress, type LeitnerSummary, type RealmInfo, type SideQuest, type WorldRow } from "@/components/dashboard/Realms";
 import { StudyLog } from "@/components/dashboard/StudyLog";

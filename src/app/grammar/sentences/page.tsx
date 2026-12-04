@@ -5,12 +5,12 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Check, RotateCcw, Volume2, X } from "lucide-react";
+import { Check, RotateCcw, X } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
 import { RealmFrame, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { useAppData } from "@/components/layout/AppProvider";
 import { useJaVoice } from "@/components/grammar/useJaVoice";
-import { SayButton } from "@/components/game/SayButton";
+import { LangSay, SayButton } from "@/components/game/SayButton";
 import { fx } from "@/lib/fx";
 import { getDB } from "@/lib/db";
 import { recordSentenceStep, syncJapaneseBookSentences } from "@/lib/db/bookSentences";
@@ -68,13 +68,9 @@ function Ruby({ tokens, text }: { tokens?: JaToken[]; text: string }) {
   );
 }
 
+/** Reads Japanese aloud; the label names the text so each option's button is told apart. */
 function JaSay({ text, label }: { text: string; label: string }) {
-  const { speak } = useJaVoice();
-  return (
-    <button type="button" onClick={() => void speak(text)} aria-label={`${label}: ${text}`} title={label} className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-[var(--mist)] hover:bg-white/5">
-      <Volume2 className="size-5" aria-hidden />
-    </button>
-  );
+  return <LangSay text={text} lang="ja" label={`${label}: ${text}`} className="text-[var(--mist)]" />;
 }
 
 export default function SentencesPage() {

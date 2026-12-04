@@ -26,8 +26,10 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  // The cave painting sits at the top of most screens: fetch it with the HTML, before the app has read its data.
-  preload(`${BASE_PATH}/art/hero-bg.webp`, { as: "image", fetchPriority: "high" });
+  // Every page sits on a world backdrop (English or Japanese, chosen after hydration): both are small, so fetch
+  // them with the HTML. The cave painting is preloaded only by the game pages that show it.
+  preload(`${BASE_PATH}/art/world-en.webp`, { as: "image" });
+  preload(`${BASE_PATH}/art/world-ja.webp`, { as: "image" });
   return (
     // Browser extensions (e.g. writing assistants) add attributes to <html>/<body>
     // before React loads; ignore those attribute differences during hydration.

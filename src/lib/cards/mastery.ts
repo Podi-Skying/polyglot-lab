@@ -55,7 +55,6 @@ export interface CardMeta {
 
 /** Correct with no hint and no peeking: the only kind that counts. */
 export const isClean = (a: CardAttempt) => a.isCorrect && !a.hintUsed && !a.answerRevealed;
-export const atLeast = (level: MasteryLevel, min: number) => level >= min;
 const clamp = (n: number) => Math.max(1, Math.min(7, n)) as MasteryLevel;
 
 /** Ratio of clean answers, damped until there are three of them, so one lucky answer isn't 100. */

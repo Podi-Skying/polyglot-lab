@@ -1,4 +1,5 @@
 import { getDB, type PolyglotDB } from "./index";
+import { nowIso } from "@/lib/dates";
 import type {
   ActivityType,
   Chunk,
@@ -18,7 +19,6 @@ import { deriveUnitStatus, isUnitReady } from "@/lib/scheduling/units";
 import type { CourseFrame } from "@/data/courses";
 import { scoreRecall } from "@/lib/evidence/recall";
 
-const nowIso = () => new Date().toISOString();
 
 /* ------------------------------ review cards ------------------------------ */
 
@@ -359,14 +359,6 @@ export async function addUnit(material: Material, db: PolyglotDB = getDB()): Pro
     updatedAt: now,
   });
   return id;
-}
-
-export async function deleteUnit(id: string, db: PolyglotDB = getDB()) {
-  await db.transaction("rw", [db.learningUnits, db.learningActivities, db.reviewCards, db.reviewLogs], async () => {
-    await removeCard("unit", id, db);
-    await db.learningActivities.where("learningUnitId").equals(id).delete();
-    await db.learningUnits.delete(id);
-  });
 }
 
 /** Re-derive a unit's status, and the material's, from cards and activities. */

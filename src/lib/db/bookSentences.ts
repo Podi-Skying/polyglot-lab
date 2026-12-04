@@ -1,11 +1,11 @@
 import { getDB, type PolyglotDB } from "./index";
+import { nowIso } from "@/lib/dates";
 import type { LearningActivity, LearningUnit, Material, ReviewGrade } from "@/types";
 import type { SentenceQuizKind } from "@/lib/english/sentenceQuiz";
 import { newId } from "@/lib/id";
 import { ensureCard, recomputeUnitStatus, recordActivity, reviewCard } from "./learning";
 import { EN_BOOK_COURSE, JA_BOOK_COURSE, JA_BOOK_TITLE, hasKana } from "@/lib/japanese/bookSentences";
 
-const nowIso = () => new Date().toISOString();
 
 /**
  * Keep the Japanese course in step with the English one. The English course's prompts are Japanese and its

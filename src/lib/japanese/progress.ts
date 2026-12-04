@@ -24,7 +24,6 @@ import { FORGE_FORMS, type ForgeForm } from "./verbs";
  * "jf:" (forge).
  */
 
-export const missionQuestionId = (m: MissionDef) => `jm:${m.id}`;
 export const forgeQuestionId = (verb: string, form: ForgeForm | "class") => `jf:${verb}:${form}`;
 
 /** The grammar cards a task exercises (its model answer's evidence). */

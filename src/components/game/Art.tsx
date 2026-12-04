@@ -14,9 +14,6 @@ import { BASE_PATH } from "@/lib/basePath";
 
 export const art = (name: string) => `${BASE_PATH}/art/${name}.webp`;
 
-/** A 32×14 copy of hero-bg (~200 bytes), shown blurred until the painting arrives. */
-export const HERO_PREVIEW = "data:image/webp;base64,UklGRrAAAABXRUJQVlA4IKQAAACwBACdASogAA4APtFUo0uoJKMhsAgBABoJYgCdMoAlvko6Ndj6Dk2cnBLeEg2MAP7+i5dSfNaIJZfETISutbfJHWcN9Rqf3Z0oBdlbXxl976RepL4s53B/d1Np35T6BIoz4wZC+5Z7LBOx2SsTUaHKLIZ20Vwutz7DPnBao6+WpkEwDFNGmynEjkMEkTnktSUbLG6/UnXXCb/WDgIdJnVoKuB4AA==";
-
 /** Fades an image in once it has loaded (also when it was already cached before hydration). */
 function useFadeIn() {
   const [shown, setShown] = useState(false);
@@ -110,34 +107,6 @@ export function CatExplorer({ className = "", pose = "explorer", eager }: { clas
   return <Art name={`cat-${pose}`} className={className} eager={eager} />;
 }
 
-export function StoneGate({ className = "", eager }: { className?: string; eager?: boolean }) {
-  return <Art name="stone-gate" className={className} eager={eager} />;
-}
-
-const PORTRAITS = ["rain", "bloom", "stars", "moon", "book"] as const;
-
-/** Theme words whose meaning fits a portrait: rain for unease, bloom for relief, stars for resolve, moon for rest. */
-const MOOD: Record<string, (typeof PORTRAITS)[number]> = {
-  anxious: "rain", frustrated: "rain", overwhelmed: "rain", disappointed: "rain", embarrassed: "rain", hesitant: "rain",
-  relieved: "bloom", grateful: "bloom", reassured: "bloom", calm: "bloom",
-  confident: "stars", determined: "stars", resilient: "stars",
-  exhausted: "moon",
-};
-
-/** A card's portrait: by the word's mood when known, otherwise by a stable hash of its id. */
-export function portraitFor(id: string) {
-  const mood = MOOD[id.replace(/^theme-[a-z]+-/, "")];
-  if (mood) return `portrait-${mood}`;
-  let h = 0;
-  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return `portrait-${PORTRAITS[h % PORTRAITS.length]}`;
-}
-
-/** A floating island for the world map; locked islands are dimmed and grey. */
-export function IslandArt({ kind, locked, className = "" }: { kind: "cavern" | "hollow" | "archive"; locked?: boolean; className?: string }) {
-  return <Art name={`island-${kind}`} className={`${locked ? "brightness-[0.45] grayscale-[0.7]" : ""} ${className}`} />;
-}
-
 /** A rune sigil that gains detail with each pair of levels. */
 export function StageSigil({ level, className = "" }: { level: MasteryLevel; className?: string }) {
   const n = level >= 7 ? 4 : level >= 5 ? 3 : level >= 4 ? 2 : level >= 2 ? 1 : 0;
@@ -150,46 +119,5 @@ export function StageSigil({ level, className = "" }: { level: MasteryLevel; cla
       {n >= 3 && <path d="M12 28L20 24L28 28" stroke={color} strokeWidth="1.5" fill="none" />}
       {n >= 4 && <circle cx="20" cy="20" r="3" fill={color} />}
     </svg>
-  );
-}
-
-/** Frame tint per level: grey, silver, mist blue, teal, lavender, then the full gold with a glow. */
-const FRAME: Record<MasteryLevel, string> = {
-  1: "grayscale brightness-75",
-  2: "grayscale brightness-100",
-  3: "grayscale brightness-125",
-  4: "hue-rotate-[170deg] saturate-[0.8]",
-  5: "hue-rotate-[120deg] saturate-[0.7]",
-  6: "hue-rotate-[230deg] saturate-[0.6]",
-  7: "drop-shadow-[0_0_10px_rgba(235,201,143,0.7)]",
-};
-
-/**
- * The card's progress, drawn as part of the frame: a gilded rail with a gem at each end, in the frame's own
- * gold, tinted with the same filter as the frame so both change metal together as the card levels up.
- */
-export function FrameRail({ level, value, label }: { level: MasteryLevel; value: number; label: string }) {
-  const pct = Math.max(0, Math.min(100, value));
-  return (
-    <span className={`relative mx-auto flex w-[78%] items-center ${FRAME[level]}`} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
-      <span aria-hidden className="size-1.5 shrink-0 rotate-45 bg-[#e3c48c] shadow-[0_0_0_1px_#3a2c18]" />
-      <span aria-hidden className="relative mx-[3px] h-[5px] flex-1 overflow-hidden rounded-full bg-[#0b111c] shadow-[0_0_0_1px_#c9a66b,inset_0_1px_2px_rgba(0,0,0,0.8)]">
-        <span className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-[#a27a3e] via-[#e3c48c] to-[#fff1cf] transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${Math.max(pct, 3)}%` }} />
-      </span>
-      <span aria-hidden className="size-1.5 shrink-0 rotate-45 bg-[#e3c48c] shadow-[0_0_0_1px_#3a2c18]" />
-    </span>
-  );
-}
-
-/** A word card's face: the cat portrait inside the painted gold frame, with a dark foot for the text. */
-export function CardArt({ id, level, className = "" }: { id: string; level: MasteryLevel; className?: string }) {
-  return (
-    <span className={`absolute inset-0 block ${className}`} aria-hidden>
-      <span className="absolute inset-x-[7%] inset-y-[5.5%] overflow-hidden rounded-[1.4rem] bg-[#141d2b]">
-        <Art name={portraitFor(id)} className="size-full !object-cover" />
-        <span className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#0b111c] via-[#0b111c]/80 to-transparent" />
-      </span>
-      <Art name="card-frame" className={`absolute inset-0 size-full !object-fill ${FRAME[level]}`} />
-    </span>
   );
 }

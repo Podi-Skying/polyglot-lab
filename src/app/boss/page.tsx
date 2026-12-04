@@ -54,7 +54,6 @@ function BossGate() {
   const gate = gateStatus(boss, cards, data.mastery, deckIds.length);
   const wins = data.battleRuns.filter((r) => r.bossId === boss.id && r.status === "victory").length;
   const req = (k: GateRequirement["key"]) => gate.requirements.find((r) => r.key === k)!;
-  const missing = gate.requirements.filter((r) => !r.met);
   const languageId = english?.id ?? languages[0]?.id ?? "";
 
   const persist = async (ids: string[]) => {

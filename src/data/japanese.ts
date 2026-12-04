@@ -233,7 +233,5 @@ export const missionById = (id: string) => MISSIONS.find((m) => m.id === id);
 /** Verbs the forge draws from, in the order they appear. */
 export const FORGE_VERBS = ["taberu", "nomu", "iku", "kaeru", "miru", "kaku", "hanasu", "matsu", "kau", "benkyou", "kuru", "yomu"];
 export const FORGE_ROUND = 6;
-/** A chapter opens when every grammar card of the previous one has reached this level. */
-export const CHAPTER_UNLOCK_LEVEL = 2;
 /** A chapter counts as cleared for the next one when each card has at least one clean answer. */
 export const MISSION_ROUND = 4;

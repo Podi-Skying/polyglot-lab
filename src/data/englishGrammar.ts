@@ -322,11 +322,4 @@ export const EG_POINTS: EgPoint[] = [
 ];
 
 export const egPoint = (id: string) => EG_POINTS.find((p) => p.id === id || p.id === EG_PREFIX + id);
-export const egItem = (itemId: string) => {
-  for (const p of EG_POINTS) {
-    const it = p.items.find((x) => x.id === itemId);
-    if (it) return { point: p, item: it };
-  }
-  return undefined;
-};
 export const EG_ROUND = 6;

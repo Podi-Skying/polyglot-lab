@@ -37,3 +37,6 @@ export function isValidDateKey(key: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return false;
   return toDateKey(parseDateKey(key)) === key;
 }
+
+/** The current moment as an ISO timestamp (for createdAt, updatedAt, completedAt). */
+export const nowIso = () => new Date().toISOString();

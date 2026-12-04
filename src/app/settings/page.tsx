@@ -10,7 +10,6 @@ import { fmt, useI18n } from "@/i18n";
 import { ensureSeeded, SCHEMA_VERSION } from "@/lib/db";
 import { ensureDailyPlan, regenerateDailyPlan, requestReplan, updateSettings } from "@/lib/db/actions";
 import { clearAllData, downloadJson, exportBackup, restoreBackup } from "@/lib/storage/backup";
-import { parseBackup } from "@/lib/validation/backup";
 import { SectionSwitch } from "@/components/layout/SectionSwitch";
 import { ProficiencyCard } from "@/components/settings/ProficiencyCard";
 
@@ -36,6 +35,8 @@ export default function SettingsPage() {
 
   async function onImportFile(file: File) {
     setNotice(null);
+    // The validator (zod) loads only when a backup is restored, not with the settings page.
+    const { parseBackup } = await import("@/lib/validation/backup");
     const result = parseBackup(await file.text(), SCHEMA_VERSION);
     if (!result.ok) {
       const msg = result.error === "invalidJson" ? t.settings.invalidJson : result.error === "newerVersion" ? t.settings.newerVersion : result.error;

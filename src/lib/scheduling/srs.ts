@@ -63,9 +63,5 @@ export function previewIntervals(card: Pick<ReviewCard, "step">, ladder?: number
   };
 }
 
-export function isDue(card: Pick<ReviewCard, "dueDate">, today: string): boolean {
-  return card.dueDate <= today;
-}
-
 /** Cards at or past this step have survived a ~2-week gap. */
 export const STABLE_STEP = 5;

@@ -1,4 +1,4 @@
-import type { DailyTask, Language, LearningMethod, StudySession } from "@/types";
+import type { DailyTask, LearningMethod, StudySession } from "@/types";
 import { addDays } from "@/lib/dates";
 
 export interface DayStat {
@@ -73,6 +73,3 @@ export function currentStreak(sessions: StudySession[], today: string): number {
   return streak;
 }
 
-export function languageName(languages: Language[], id: string): string {
-  return languages.find((l) => l.id === id)?.name ?? "—";
-}

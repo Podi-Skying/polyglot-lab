@@ -14,7 +14,7 @@ import { art } from "@/components/game/Art";
 import { OrnateFrame } from "@/components/game/Ornament";
 import { SinMedallion } from "@/components/game/SinMedallion";
 import type { SinDef } from "@/data/realms";
-import type { Quest } from "./Adventure";
+import type { Quest } from "./quest";
 
 /** Character name, character level and EXP. Game progress only: no language level appears here. */
 export function HomeHeader({ player, name, menu }: { player: PlayerProgress; name: string; menu?: React.ReactNode }) {

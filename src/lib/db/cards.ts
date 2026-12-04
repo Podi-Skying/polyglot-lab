@@ -1,4 +1,5 @@
 import { getDB, type PolyglotDB } from "./index";
+import { nowIso } from "@/lib/dates";
 import { ensureCard, saveMistake, syncLeitnerDue } from "./learning";
 import type { BattleEvent, BattleRun, CardAttempt, Deck, Vocabulary } from "@/types";
 import { newId } from "@/lib/id";
@@ -6,7 +7,6 @@ import { bossById, DISCOVERY_BATCH, themeById, themeCardId, type BossDef } from 
 import { advanceRun, buildBattleQuestions, damageFor, judge, skillForQuestion } from "@/lib/cards/battle";
 import { fillBlank } from "@/lib/cards/answer";
 
-const nowIso = () => new Date().toISOString();
 
 /* -------------------------------- discovery -------------------------------- */
 
@@ -52,12 +52,6 @@ export async function discoverCards(themeId: string, languageId: string, today: 
     }
   });
   return added;
-}
-
-/** Cards of a theme in the collection, including hand-saved words tagged with it. */
-export async function themeCards(themeId: string, db: PolyglotDB = getDB()): Promise<Vocabulary[]> {
-  const all = await db.vocabulary.toArray();
-  return all.filter((v) => v.themeIds?.includes(themeId));
 }
 
 /* --------------------------------- evidence -------------------------------- */
