@@ -11,7 +11,7 @@ import { TaskList } from "@/components/dashboard/TaskList";
 import { TodayProgress } from "@/components/dashboard/TodayProgress";
 import { type Quest } from "@/components/dashboard/Adventure";
 import { Loading } from "@/components/ui/Loading";
-import { HomeHeader, MainQuest, RealmCard, WorldProgress, type LeitnerSummary, type RealmInfo, type WorldRow } from "@/components/dashboard/Realms";
+import { HomeHeader, RealmCard, WorldProgress, type LeitnerSummary, type RealmInfo, type WorldRow } from "@/components/dashboard/Realms";
 import { StudyLog } from "@/components/dashboard/StudyLog";
 import { hintText } from "@/components/dashboard/hintText";
 import { bossById, DISCOVERY_BATCH, PLACEMENT_ROUND, REGIONS, SIN_GATE, themeById, TRAINING_ROUND } from "@/data/realms";
@@ -155,15 +155,15 @@ export default function DashboardPage() {
   const egDue = english ? dueEnglishGrammar(egAttempts, today).length : 0;
   let quest: Quest | null = null;
   if (due > 0)
-    quest = { eyebrow, title: fmt(Q.questRest, { n: due }), body: Q.questRestBody, href: "/review/?start=due", minutes: Math.max(2, Math.min(15, Math.ceil(due / 3))), exp: due * 5, secondary: planNext };
+    quest = { eyebrow, kind: "review", count: due, title: fmt(Q.questRest, { n: due }), body: Q.questRestBody, href: "/review/?start=due", minutes: Math.max(2, Math.min(15, Math.ceil(due / 3))), exp: due * 5, secondary: planNext };
   // Due reviews on the Leitner schedule come before anything else, grammar cards included (spec §2D).
   else if (egDue > 0)
-    quest = { eyebrow, regionName: HG.title, title: fmt(HG.questReview, { n: egDue }), body: HG.questReviewBody, href: "/english-grammar/play/?review=1", minutes: 5, exp: egDue * 3, secondary: planNext };
+    quest = { eyebrow, kind: "review", count: egDue, regionName: HG.title, title: fmt(HG.questReview, { n: egDue }), body: HG.questReviewBody, href: "/english-grammar/play/?review=1", minutes: 5, exp: egDue * 3, secondary: planNext };
   else if (grammarNext?.kind === "review")
-    quest = { eyebrow, regionName: t.grammar.region, title: fmt(t.grammar.questReview, { n: grammarNext.due }), body: t.grammar.questReviewBody, href: "/grammar/play/?review=1", minutes: 5, exp: grammarNext.due * 3, secondary: planNext };
+    quest = { eyebrow, kind: "review", count: grammarNext.due, regionName: t.grammar.region, title: fmt(t.grammar.questReview, { n: grammarNext.due }), body: t.grammar.questReviewBody, href: "/grammar/play/?review=1", minutes: 5, exp: grammarNext.due * 3, secondary: planNext };
   else if (en && retest)
     quest = {
-      eyebrow,
+      eyebrow, kind: "review", count: Math.min(PLACEMENT_ROUND, retest.left),
       regionName: `${N.sin(retest.sin)} · ${retest.sin.character}`,
       title: fmt(Q.questRetest, { sin: N.sin(retest.sin), n: Math.min(PLACEMENT_ROUND, retest.left) }),
       body: fmt(Q.questRetestBody, { n: retest.pending }),
@@ -174,7 +174,7 @@ export default function DashboardPage() {
     };
   else if (en && rs.recommended === "training" && (rs.weak.length > 0 || rs.belowSkilled.length > 0))
     quest = {
-      eyebrow,
+      eyebrow, kind: "learn", count: Math.min(TRAINING_ROUND, rs.weak.length || rs.belowSkilled.length),
       regionName,
       title: fmt(Q.questTrain, { theme: N.theme(theme), n: Math.min(TRAINING_ROUND, (rs.weak.length || rs.belowSkilled.length)) }),
       body: fmt(Q.questTrainBody, { boss: N.boss(boss) }),
@@ -185,12 +185,12 @@ export default function DashboardPage() {
       secondary: planNext,
     };
   else if (en && rs.recommended === "discovery" && rs.undiscovered > 0)
-    quest = { eyebrow, regionName, title: fmt(Q.questDiscover, { theme: N.theme(theme), n: Math.min(DISCOVERY_BATCH, rs.undiscovered) }), body: Q.questDiscoverBody, href: "/world/", minutes: 3, exp: Math.min(DISCOVERY_BATCH, rs.undiscovered) * 5, secondary: planNext };
+    quest = { eyebrow, kind: "learn", count: Math.min(DISCOVERY_BATCH, rs.undiscovered), regionName, title: fmt(Q.questDiscover, { theme: N.theme(theme), n: Math.min(DISCOVERY_BATCH, rs.undiscovered) }), body: Q.questDiscoverBody, href: "/world/", minutes: 3, exp: Math.min(DISCOVERY_BATCH, rs.undiscovered) * 5, secondary: planNext };
   else if (en && rs.gate.open && !rs.cleared)
-    quest = { eyebrow, regionName, title: fmt(Q.questGate, { boss: N.boss(boss) }), body: Q.questGateBody, href: `/boss/?id=${boss.id}`, minutes: 8, exp: 20, secondary: planNext };
+    quest = { eyebrow, kind: "boss", count: undefined, regionName, title: fmt(Q.questGate, { boss: N.boss(boss) }), body: Q.questGateBody, href: `/boss/?id=${boss.id}`, minutes: 8, exp: 20, secondary: planNext };
   else if (grammarNext?.kind === "chapter")
-    quest = { eyebrow, regionName: t.grammar.region, title: fmt(t.grammar.questChapter, { chapter: N.en ? grammarNext.chapter.nameEn : grammarNext.chapter.name }), body: N.en ? grammarNext.chapter.loreEn : grammarNext.chapter.lore, href: `/grammar/play/?chapter=${grammarNext.chapter.id}`, minutes: 5, exp: 15, secondary: planNext };
-  else if (next) quest = { eyebrow, title: hintText(next.hint, t), body: Q.mainBody, href: next.href, minutes: 5, exp: 10 };
+    quest = { eyebrow, kind: "learn", count: undefined, regionName: t.grammar.region, title: fmt(t.grammar.questChapter, { chapter: N.en ? grammarNext.chapter.nameEn : grammarNext.chapter.name }), body: N.en ? grammarNext.chapter.loreEn : grammarNext.chapter.lore, href: `/grammar/play/?chapter=${grammarNext.chapter.id}`, minutes: 5, exp: 15, secondary: planNext };
+  else if (next) quest = { eyebrow, kind: "learn", title: hintText(next.hint, t), body: Q.mainBody, href: next.href, minutes: 5, exp: 10 };
 
   // Each language world: level by source, and its Leitner state from the same rows the quest uses.
   const H = t.learn.home;
@@ -233,7 +233,6 @@ export default function DashboardPage() {
       },
     },
   ];
-  const totalDue = due + grammarDue + egDue;
 
   // World progress: the tutorial region with its boss, then the seven sins (their bosses are still being made).
   const gateReq = (key: string) => rs.gate.requirements.find((r) => r.key === key);
@@ -316,11 +315,8 @@ export default function DashboardPage() {
       {/* The world of the portal chosen in the sidebar: its level by source and its review state. */}
       <div className="mt-5">
         {realms.filter((r) => r.lang === lang).map((r) => (
-          <RealmCard key={r.lang} realm={r} start={quest ? { href: quest.href, title: quest.title } : undefined} />
+          <RealmCard key={r.lang} realm={r} quest={quest} quickHref={quickHref(hasCards, hints)} />
         ))}
-      </div>
-      <div className="mt-5">
-        <MainQuest quest={quest} due={totalDue} quickHref={quickHref(hasCards, hints)} />
       </div>
       {en && (
         <div className="mt-5">

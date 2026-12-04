@@ -751,3 +751,37 @@ html[data-fx="reduced"] .sin-aura { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .realm-portal, .realm-portal:hover, .realm-portal:active { transform: none; }
 }
+
+/* Home: the hero portal. A still glow in the colour of today's step, and the step's count as a marker. */
+.realm-portal--hero { display: inline-grid; place-items: center; padding: 0.5rem 1rem; }
+.realm-portal__aura {
+  position: absolute;
+  inset: 8% 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--quest) 38%, transparent), transparent 75%);
+  transition: opacity 200ms ease-out;
+  opacity: 0.9;
+}
+@media (hover: hover) {
+  .realm-portal--hero:hover .realm-portal__aura { opacity: 1; }
+}
+.realm-portal__badge {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.4rem;
+  min-width: 2rem;
+  height: 2rem;
+  padding: 0 0.5rem;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--quest);
+  color: #10151f;
+  font-weight: 700;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 3px #121820, 0 4px 14px -4px var(--quest);
+}
+@media (prefers-contrast: more) {
+  .realm-portal__aura { display: none; }
+}

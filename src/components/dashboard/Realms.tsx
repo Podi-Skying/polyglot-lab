@@ -5,11 +5,11 @@ import { openPortal } from "@/components/fx/PortalTransition";
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { useHallText } from "@/components/english/text";
 import { LEVEL_UP_EVENT } from "@/components/fx/LevelUpWatcher";
-import { ChevronRight, Clock, Feather, Flame, Layers, Settings, Swords, Target, Zap } from "lucide-react";
+import { ChevronRight, Clock, Flame, Settings, Swords, Target, Zap } from "lucide-react";
 import type { ProficiencyRecord } from "@/types";
 import { fmt, useI18n } from "@/i18n";
 import type { PlayerProgress } from "@/lib/game/progress";
-import { PLACEMENT_MIN_WORDS, PLACEMENT_PASS, type PlacementEstimate } from "@/lib/game/proficiency";
+import type { PlacementEstimate } from "@/lib/game/proficiency";
 import { art } from "@/components/game/Art";
 import { OrnateFrame } from "@/components/game/Ornament";
 import { SinMedallion } from "@/components/game/SinMedallion";
@@ -103,7 +103,6 @@ export interface RealmInfo {
   workshop?: { grammarDone: number; grammarTotal: number; grammarHref: string; vocab?: number; vocabHref?: string; kana?: boolean };
 }
 
-const dateText = (iso: string | undefined, locale: string) => (iso ? new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" }) : "");
 
 function WorkshopLink({ href, children }: { href?: string; children: ReactNode }) {
   if (!href) return <>{children}</>;
@@ -114,102 +113,105 @@ function WorkshopLink({ href, children }: { href?: string; children: ReactNode }
   );
 }
 
-/** One language world: its level (by source), its review state and the way in. */
-export function RealmCard({ realm, start }: { realm: RealmInfo; start?: { href: string; title: string } }) {
-  const { t, locale } = useI18n();
+const QUEST_GLOW: Record<NonNullable<Quest["kind"]>, string> = { review: "#8fc3ff", learn: "#ebc98f", boss: "#b79cf0" };
+
+/**
+ * The portal hall: one language world, one way in. The portal glows in the colour of today's step (blue
+ * review, gold learning, violet boss), carries its count like a quest marker, and touching it draws you
+ * straight into that step. Under it, the step itself; below that, quiet progress. Levels live on the
+ * growth page; here only one line points there.
+ */
+export function RealmCard({ realm, quest, quickHref }: { realm: RealmInfo; quest: Quest | null; quickHref: string }) {
+  const { t } = useI18n();
   const portalRef = useRef<HTMLImageElement>(null);
-  // Touching the portal draws you in and drops you straight into the next thing to learn, not onto a map.
-  const href = start?.href ?? realm.href;
+  const H = t.learn.home;
+  const Q = t.learn.quest;
+  const HG = useHallText();
+  const en = realm.lang === "en";
+  const href = quest?.href ?? realm.href;
   const enter = (e: ReactMouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
     openPortal({ lang: realm.lang, from: portalRef.current, href });
   };
-  const H = t.learn.home;
-  const HG = useHallText();
-  const en = realm.lang === "en";
+  const glow = QUEST_GLOW[quest?.kind ?? "learn"];
   const titleId = `realm-${realm.lang}`;
   const { leitner } = realm;
   const maxBox = Math.max(1, ...leitner.boxes);
   const placed = leitner.boxes.reduce((a, b) => a + b, 0);
+  const level = realm.self ? `${realm.self.framework} ${realm.self.value}` : null;
   return (
-    <OrnateFrame tone="soft" className="flex h-full flex-col overflow-hidden p-0">
-      <article aria-labelledby={titleId} className="flex h-full flex-col">
-        <div className="relative flex flex-col items-center gap-2 border-b border-white/10 p-3 text-center sm:flex-row sm:gap-4 sm:p-5 sm:text-left" data-world={realm.lang}>
-          {/* The portal is the way in: touch it and you are drawn straight into the next thing to learn. */}
+    <OrnateFrame tone="soft" className="overflow-hidden p-0">
+      <article aria-labelledby={titleId} data-world={realm.lang}>
+        <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 pt-4 sm:px-6 sm:pt-5">
+          <h2 id={titleId} className="font-display text-lg leading-tight text-text sm:text-xl" lang="en">
+            {en ? H.enRealm : H.jaRealm}
+            <span className="ml-2 font-sans text-sm text-text/70" lang={en ? undefined : "ja"}>
+              {en ? H.enRealmSub : H.jaRealmSub}
+            </span>
+          </h2>
+          <Link href="/stats/" className="inline-flex min-h-11 items-center text-sm text-muted hover:text-text">
+            {level ? fmt(H.levelLine, { level }) : H.levelUnset} →
+          </Link>
+        </header>
+
+        {/* The way in. */}
+        <section aria-labelledby="main-quest" className="flex flex-col items-center px-4 pb-6 text-center sm:px-8" style={{ ["--quest" as string]: glow }}>
           <Link
             href={href}
             onClick={enter}
-            aria-label={start ? `${H.enterStart} · ${fmt(H.enterHint, { quest: start.title })}` : H.enterStart}
-            className="realm-portal shrink-0 rounded-3xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--gold)]"
+            aria-label={quest ? `${H.enterStart} · ${quest.title}` : H.enterStart}
+            className="realm-portal realm-portal--hero relative mt-1 rounded-[2rem] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--gold)]"
           >
+            <span aria-hidden className="realm-portal__aura" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img ref={portalRef} src={art(en ? "portal-en" : "portal-ja")} alt="" className="h-28 w-24 object-contain drop-shadow-[0_0_22px_rgba(235,201,143,0.4)] sm:h-36 sm:w-28" />
+            <img ref={portalRef} src={art(en ? "portal-en" : "portal-ja")} alt="" className="relative h-44 w-36 object-contain sm:h-56 sm:w-44" />
+            {quest && (
+              <span aria-hidden className="realm-portal__badge">
+                {quest.count ?? "!"}
+              </span>
+            )}
           </Link>
-          <div className="min-w-0">
-            <h2 id={titleId} className="font-display text-base leading-tight text-text sm:text-2xl" lang="en">
-              {en ? H.enRealm : H.jaRealm}
-            </h2>
-            <p className="mt-0.5 text-sm text-text/70" lang={en ? undefined : "ja"}>
-              {en ? H.enRealmSub : H.jaRealmSub}
-            </p>
-            <p className="mt-2 text-sm text-[var(--gold)]" aria-hidden>
-              {H.touchPortal}
-              {start && <span className="block text-xs text-text/70">{fmt(H.enterHint, { quest: start.title })}</span>}
-            </p>
-          </div>
-        </div>
+          <p className="mt-1 text-sm text-[var(--quest)]">{H.touchPortal}</p>
+          {quest ? (
+            <>
+              <h3 id="main-quest" className="mt-3 text-xs tracking-wide text-muted">
+                {H.questTitle}
+                {quest.regionName && <span className="text-text/70"> · {quest.regionName}</span>}
+              </h3>
+              <p className="font-display mt-1 text-2xl leading-snug text-text sm:text-3xl">{quest.title}</p>
+              <p className="mt-2 max-w-md text-sm text-text/80">{quest.body}</p>
+              <p className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm text-text/85">
+                <span className="inline-flex items-center gap-1.5">
+                  <Clock className="size-4 text-text/70" aria-hidden />
+                  {fmt(Q.aboutMinutes, { n: quest.minutes })}
+                </span>
+                <span className="inline-flex items-center gap-1.5 tabular-nums" title={Q.expAboutHint}>
+                  <Zap className="size-4 fill-[var(--gold)] text-[var(--gold)]" aria-hidden />
+                  {fmt(Q.expAbout, { n: quest.exp })}
+                </span>
+              </p>
+            </>
+          ) : (
+            <p id="main-quest" className="mt-3 text-sm text-text/80">{t.learn.today.nothingNext}</p>
+          )}
+          <p className="mt-3 flex flex-wrap items-center justify-center gap-x-2 text-sm">
+            <Link href={quickHref} className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[var(--mist)] hover:bg-white/5">
+              <Zap className="size-4" aria-hidden />
+              {H.fiveMin}
+            </Link>
+            {quest?.secondary && (
+              <Link href={quest.secondary.href} className="inline-flex min-h-11 items-center rounded-full px-3 text-[var(--mist)] hover:bg-white/5">
+                {quest.secondary.label}
+              </Link>
+            )}
+          </p>
+        </section>
 
-        <div className="flex flex-1 flex-col gap-4 p-3 sm:p-5">
-          {/* Phones: both worlds side by side on the first screen, each with its level, the source of it, and what's due. */}
-          <dl className="space-y-1.5 text-xs sm:hidden">
-            <div>
-              <dt className="text-muted">{H.self}</dt>
-              <dd className="font-semibold">{realm.self ? `${realm.self.framework} ${realm.self.value}` : H.notSet}</dd>
-            </div>
-            <div>
-              <dt className="text-muted">{H.official}</dt>
-              <dd>{realm.exams.length ? realm.exams.map((x) => `${x.framework} ${x.value}`).join(" · ") : H.noExam}</dd>
-              {realm.exams.length > 0 && <dd className="text-muted">{H.examPast}</dd>}
-            </div>
-            <div>
-              <dt className="text-muted">{H.leitnerTitle}</dt>
-              <dd className={`tabular-nums ${leitner.due ? "text-[var(--gold)]" : ""}`}>{leitner.due ? fmt(H.dueToday, { n: leitner.due }) : H.nothingDue}</dd>
-            </div>
-          </dl>
-          <section aria-label={H.levelTitle} className="hidden sm:block">
-            <h3 className="text-xs font-semibold tracking-wide text-muted">{H.levelTitle}</h3>
-            <dl className="mt-2 space-y-2 text-sm">
-              <LevelRow label={H.self} value={realm.self ? `${realm.self.framework} ${realm.self.value}` : H.notSet} basis={realm.self ? `${H.selfNote} · ${fmt(H.updated, { date: dateText(realm.self.assessedOn ?? realm.self.updatedAt, locale) })}` : undefined} />
-              {realm.exams.length ? (
-                realm.exams.map((x) => (
-                  <LevelRow
-                    key={x.id}
-                    label={H.official}
-                    value={`${x.framework} ${x.value}`}
-                    basis={[H.examPast, x.assessedOn ? fmt(H.examOn, { date: dateText(x.assessedOn, locale) }) : x.note].filter(Boolean).join(" · ")}
-                  />
-                ))
-              ) : (
-                <LevelRow label={H.official} value={H.noExam} muted />
-              )}
-              {realm.placement && (
-                <LevelRow
-                  label={H.placement}
-                  value={realm.placement.level ? `≈ CEFR ${realm.placement.level}` : H.noPlacement}
-                  muted={!realm.placement.level}
-                  basis={
-                    realm.placement.level
-                      ? fmt(H.placementBasis, { n: realm.placement.words, date: dateText(realm.placement.lastDate, locale) })
-                      : fmt(H.placementNeed, { min: PLACEMENT_MIN_WORDS, pct: Math.round(PLACEMENT_PASS * 100), n: realm.placement.words })
-                  }
-                />
-              )}
-            </dl>
-          </section>
-
+        {/* Quiet progress: the workshop or hall, and the seven boxes. */}
+        <div className="grid gap-4 border-t border-white/10 p-4 sm:grid-cols-2 sm:p-5">
           {realm.workshop && (
-            <section aria-label={H.workshopTitle} className="hidden sm:block">
+            <section aria-label={H.workshopTitle}>
               <h3 className="text-xs font-semibold tracking-wide text-muted">{en ? HG.title : H.workshopTitle}</h3>
               <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
                 {realm.workshop.kana && (
@@ -233,14 +235,13 @@ export function RealmCard({ realm, start }: { realm: RealmInfo; start?: { href: 
               </dl>
             </section>
           )}
-
-          <section aria-label={H.leitnerTitle} className="hidden sm:block">
+          <section aria-label={H.leitnerTitle}>
             <div className="flex items-baseline justify-between gap-2">
               <h3 className="text-xs font-semibold tracking-wide text-muted">{H.leitnerTitle}</h3>
               <p className={`text-sm font-medium tabular-nums ${leitner.due ? "text-[var(--gold)]" : "text-text/70"}`}>{leitner.due ? fmt(H.dueToday, { n: leitner.due }) : H.nothingDue}</p>
             </div>
             {placed > 0 ? (
-              <ol className="mt-2 flex h-14 items-end gap-1" aria-label={H.boxes}>
+              <ol className="mt-2 flex h-12 items-end gap-1" aria-label={H.boxes}>
                 {leitner.boxes.map((n, i) => (
                   <li key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-0.5" aria-label={fmt(H.boxLabel, { b: i + 1, n })}>
                     <span aria-hidden className="w-full rounded-t-sm bg-[var(--mist)]" style={{ height: `${(n / maxBox) * 70}%`, minHeight: n ? 3 : 1, opacity: 0.35 + (i / 6) * 0.65 }} />
@@ -253,90 +254,10 @@ export function RealmCard({ realm, start }: { realm: RealmInfo; start?: { href: 
             ) : (
               <p className="mt-1 text-sm text-muted">{H.noCards}</p>
             )}
-            {leitner.pending > 0 && <p className="mt-1.5 text-xs text-[var(--warning)] tabular-nums">{fmt(H.pending, { n: leitner.pending })}</p>}
+            {leitner.pending > 0 && <p className="mt-1.5 text-xs text-muted tabular-nums">{fmt(H.pending, { n: leitner.pending })}</p>}
           </section>
-
         </div>
       </article>
-    </OrnateFrame>
-  );
-}
-
-function LevelRow({ label, value, basis, muted }: { label: string; value: string; basis?: string; muted?: boolean }) {
-  return (
-    <div className="grid grid-cols-[6.5rem_1fr] gap-x-3">
-      <dt className="text-text/70">{label}</dt>
-      <dd>
-        <span className={muted ? "text-muted" : "font-semibold text-text"}>{value}</span>
-        {basis && <span className="block text-xs text-muted">{basis}</span>}
-      </dd>
-    </div>
-  );
-}
-
-/** Today's main quest with its purpose, the due count from the Leitner schedule, the time and the start. */
-export function MainQuest({ quest, due, quickHref }: { quest: Quest | null; due: number; quickHref: string }) {
-  const { t } = useI18n();
-  const H = t.learn.home;
-  const Q = t.learn.quest;
-  return (
-    <OrnateFrame className="p-5 sm:px-7 sm:py-6">
-      <section aria-labelledby="main-quest">
-        <h2 id="main-quest" className="flex flex-wrap items-center gap-x-3 text-sm">
-          <Feather className="size-5 text-[var(--gold)]" aria-hidden />
-          <span className="font-display text-lg text-[var(--gold)]">{H.questTitle}</span>
-          {quest?.regionName && <span className="text-text/80">{quest.regionName}</span>}
-        </h2>
-        {quest ? (
-          <>
-            <p className="font-display mt-2 text-2xl leading-snug text-text sm:text-3xl">{quest.title}</p>
-            <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_auto_auto] sm:justify-start">
-              <div className="flex gap-2 sm:col-span-3">
-                <dt className="shrink-0 text-muted">{H.questPurpose}</dt>
-                <dd className="text-text/85">{quest.body}</dd>
-              </div>
-              <div className="flex items-center gap-2">
-                <Layers className="size-4 text-text/70" aria-hidden />
-                <dt className="text-muted">{H.questDue}</dt>
-                <dd className="tabular-nums">{fmt(H.questDueN, { n: due })}</dd>
-              </div>
-              <div className="flex items-center gap-2">
-                <Clock className="size-4 text-text/70" aria-hidden />
-                <dt className="sr-only">{Q.aboutMinutes}</dt>
-                <dd>{fmt(Q.aboutMinutes, { n: quest.minutes })}</dd>
-              </div>
-              <div className="flex items-center gap-2" title={Q.expAboutHint}>
-                <Zap className="size-4 fill-[var(--gold)] text-[var(--gold)]" aria-hidden />
-                <dt className="sr-only">EXP</dt>
-                <dd className="tabular-nums">{fmt(Q.expAbout, { n: quest.exp })}</dd>
-              </div>
-            </dl>
-            <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center">
-              <Link href={quest.href} className="btn-parchment inline-flex h-12 items-center justify-center gap-1 rounded-full px-10 text-lg transition-transform duration-100 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gold)]">
-                {Q.startQuest}
-                <ChevronRight className="size-5" aria-hidden />
-              </Link>
-              <Link href={quickHref} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-4 text-sm text-[var(--mist)] hover:bg-white/5">
-                <Zap className="size-4" aria-hidden />
-                {H.fiveMin}
-              </Link>
-              {quest.secondary && (
-                <Link href={quest.secondary.href} className="inline-flex min-h-11 items-center justify-center text-sm text-[var(--mist)] hover:underline sm:ml-auto">
-                  {quest.secondary.label}
-                </Link>
-              )}
-            </div>
-          </>
-        ) : (
-          <>
-            <p className="mt-2 text-sm">{t.learn.today.nothingNext}</p>
-            <Link href={quickHref} className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-[var(--mist)]">
-              <Zap className="size-4" aria-hidden />
-              {H.fiveMin}
-            </Link>
-          </>
-        )}
-      </section>
     </OrnateFrame>
   );
 }

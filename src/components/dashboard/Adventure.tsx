@@ -97,6 +97,10 @@ export interface Quest {
   /** EXP if the quest is finished as planned. The real amount comes from the answers. */
   exp: number;
   secondary?: { href: string; label: string };
+  /** What kind of step it is: the portal glows blue for review, gold for learning, violet for a boss. */
+  kind?: "review" | "learn" | "boss";
+  /** The number on the portal's badge (cards or points in the step). */
+  count?: number;
 }
 
 /** The one primary action on the screen, in the gold frame, overlapping the scene. */

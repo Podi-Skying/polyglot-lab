@@ -15,6 +15,9 @@ import { computeWeeklyStats } from "@/lib/analytics/stats";
 import { masteryMap } from "@/lib/cards/mastery";
 import { grammarMastery } from "@/lib/japanese/progress";
 import { langIdOf, useActiveLang } from "@/lib/activeLang";
+import { LevelPanel } from "@/components/progress/LevelPanel";
+import { placementEstimate, recordsFor } from "@/lib/game/proficiency";
+import { useCefr } from "@/lib/cefr";
 
 const LEVELS = [1, 2, 3, 4, 5, 6, 7] as const;
 
@@ -29,6 +32,7 @@ export default function StatsPage() {
   const lang = useActiveLang();
   const langId = langIdOf(allLanguages, lang);
   const languages = allLanguages.filter((l) => l.id === langId);
+  const cefr = useCefr();
   const [anchor, setAnchor] = useState(today);
   const week = weekOf(anchor);
   const isCurrentWeek = week.includes(today);
@@ -47,7 +51,7 @@ export default function StatsPage() {
     for (const m of masteryMap(words, attempts, logs).values()) levels[m.level - 1]++;
     if (lang === "ja") for (const m of grammarMastery(attempts).values()) if (m.attempts > 0) levels[m.level - 1]++;
     const mine = <T extends { languageId: string }>(rows: T[]) => rows.filter((r) => r.languageId === langId);
-    return { tasks: mine(tasks), sessions: mine(sessions), levels };
+    return { tasks: mine(tasks), sessions: mine(sessions), levels, words, attempts };
   }, [week[0], langId, lang]);
 
   const fmtDay = (k: string) => parseDateKey(k).toLocaleDateString(locale, { month: "short", day: "numeric" });
@@ -81,6 +85,20 @@ export default function StatsPage() {
           </div>
         }
       />
+
+      {langId && (
+        <Card className="mb-5" aria-labelledby="level">
+          <h2 id="level" className="text-lg font-semibold">
+            {t.learn.home.levelSection}
+          </h2>
+          <p className="mt-1 mb-4 text-sm text-muted">{t.learn.home.levelSectionNote}</p>
+          <LevelPanel
+            self={recordsFor(settings, langId, "self").at(-1)}
+            exams={recordsFor(settings, langId, "official")}
+            placement={lang === "en" ? placementEstimate(data.words, data.attempts, cefr) : undefined}
+          />
+        </Card>
+      )}
 
       <div className="grid gap-5 lg:grid-cols-5">
         <Card className="lg:col-span-3" aria-labelledby="by-day">
