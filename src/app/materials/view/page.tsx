@@ -1,5 +1,6 @@
 "use client";
 
+import { LangSay } from "@/components/game/SayButton";
 import { JA_BOOK_COURSE, hasKana } from "@/lib/japanese/bookSentences";
 import { Loading } from "@/components/ui/Loading";
 import { Suspense, useEffect, useState } from "react";
@@ -241,7 +242,7 @@ function MaterialView() {
         ) : (
           <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
             {shown.map((u) => (
-              <UnitRow key={u.id} unit={u} card={unitCards.get(u.id)} today={today} />
+              <UnitRow key={u.id} unit={u} card={unitCards.get(u.id)} today={today} langCode={lang?.code} />
             ))}
           </ul>
         )}
@@ -250,13 +251,13 @@ function MaterialView() {
   );
 }
 
-function UnitRow({ unit, card, today }: { unit: LearningUnit; card?: ReviewCard; today: string }) {
+function UnitRow({ unit, card, today, langCode }: { unit: LearningUnit; card?: ReviewCard; today: string; langCode?: string }) {
   const { t } = useI18n();
   const L = t.learn;
   const due = card && card.dueDate <= today;
   return (
-    <li>
-      <Link href={`/materials/unit/?id=${unit.id}`} className="flex items-center gap-3 px-3 py-2.5 hover:bg-surface-muted sm:px-4">
+    <li className="flex items-center hover:bg-surface-muted">
+      <Link href={`/materials/unit/?id=${unit.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-3 sm:pl-4">
         <span className="w-12 shrink-0 text-sm font-semibold tabular-nums text-muted">{unit.title}</span>
         <span className="min-w-0 flex-1">
           {hasKana(unit.prompt) && unit.content ? (
@@ -272,6 +273,8 @@ function UnitRow({ unit, card, today }: { unit: LearningUnit; card?: ReviewCard;
         {due && <Badge tone="warning">{L.common.due}</Badge>}
         <Badge tone={STATUS_TONE[unit.status]}>{L.unitStatuses[unit.status]}</Badge>
       </Link>
+      {/* The sentence in the language being learned, read aloud from the list. */}
+      <span className="w-12 shrink-0 pr-1 sm:pr-2">{unit.content && <LangSay text={unit.content} lang={langCode} />}</span>
     </li>
   );
 }

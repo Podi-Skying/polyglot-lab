@@ -234,10 +234,13 @@ function Battle() {
               const cue = q.gloss ?? (card ? definitionOf(card) : undefined);
               if (!cue) return null;
               return (
-                <p lang="en" className="mt-2 rounded-xl border-l-2 border-[var(--primary)]/60 bg-white/5 px-3 py-2 text-sm text-text/85">
-                  <span className="mr-1 text-xs tracking-wide text-muted uppercase">{G.definitionCue}</span>
-                  {cue}
-                </p>
+                <div className="mt-2 flex items-start gap-1 rounded-xl border-l-2 border-[var(--primary)]/60 bg-white/5 py-1 pr-1 pl-3 text-sm text-text/85">
+                  <p lang="en" className="flex-1 py-1">
+                    <span className="mr-1 text-xs tracking-wide text-muted uppercase">{G.definitionCue}</span>
+                    {cue}
+                  </p>
+                  <SayButton text={cue} className="size-9" />
+                </div>
               );
             })()}
 

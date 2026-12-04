@@ -23,6 +23,7 @@ import { IDLE_AFTER_MS } from "@/lib/evidence/timer";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
 import { StudyTimerBar } from "@/components/learning/StudyTimerBar";
 import { RecallFeedback } from "@/components/learning/RecallFeedback";
+import { LangSay } from "@/components/game/SayButton";
 
 export default function UnitPage() {
   return (
@@ -139,8 +140,9 @@ function UnitView() {
                 {activities
                   .filter((a) => a.activityType === "apply" && a.text)
                   .map((a) => (
-                    <li key={a.id} lang={lang?.code} className="rounded-lg bg-surface-muted px-3 py-2">
-                      {a.text}
+                    <li key={a.id} className="flex items-center gap-1 rounded-lg bg-surface-muted py-1 pr-1 pl-3">
+                      <span lang={lang?.code} className="flex-1">{a.text}</span>
+                      <LangSay text={a.text} lang={lang?.code} />
                     </li>
                   ))}
               </ul>
@@ -172,15 +174,21 @@ function UnitView() {
             {(data.chunks.length > 0 || data.words.length > 0) && (
               <ul className="mt-2 space-y-1 text-sm">
                 {data.chunks.map((c) => (
-                  <li key={c.id}>
-                    <Badge className="mr-1.5">{L.itemTypes.chunk}</Badge>
-                    <span lang={lang?.code}>{c.expression}</span> <span className="text-muted">— {c.translation}</span>
+                  <li key={c.id} className="flex items-center gap-1">
+                    <span className="flex-1">
+                      <Badge className="mr-1.5">{L.itemTypes.chunk}</Badge>
+                      <span lang={lang?.code}>{c.expression}</span> <span className="text-muted">— {c.translation}</span>
+                    </span>
+                    <LangSay text={c.expression} lang={lang?.code} />
                   </li>
                 ))}
                 {data.words.map((w) => (
-                  <li key={w.id}>
-                    <Badge className="mr-1.5">{L.itemTypes.vocabulary}</Badge>
-                    <span lang={lang?.code}>{w.word}</span> {glossOf(w) && <span className="text-muted">— {glossOf(w)}</span>}
+                  <li key={w.id} className="flex items-center gap-1">
+                    <span className="flex-1">
+                      <Badge className="mr-1.5">{L.itemTypes.vocabulary}</Badge>
+                      <span lang={lang?.code}>{w.word}</span> {glossOf(w) && <span className="text-muted">— {glossOf(w)}</span>}
+                    </span>
+                    <LangSay text={w.word} lang={lang?.code} />
                   </li>
                 ))}
               </ul>
@@ -228,11 +236,15 @@ function UnitContent({ unit, langCode }: { unit: LearningUnit; langCode?: string
   const { t } = useI18n();
   const L = t.learn;
   const [show, setShow] = useState(false);
+  // Rows in the language being learned get a read-aloud button.
   const row = (label: string, value?: string, lang?: string) =>
     value ? (
       <div>
         <dt className="text-xs text-muted">{label}</dt>
-        <dd lang={lang} className="mt-0.5 break-words whitespace-pre-wrap">{value}</dd>
+        <dd className="mt-0.5 flex items-start gap-1">
+          <span lang={lang} className="flex-1 break-words whitespace-pre-wrap">{value}</span>
+          {lang && <LangSay text={value} lang={lang} className="-mt-2" />}
+        </dd>
       </div>
     ) : null;
   if (!unit.prompt && !unit.content) return <p className="text-sm text-muted italic">{t.learn.materials.emptyUnit}</p>;
@@ -371,7 +383,10 @@ function Recall({ unit, card, langCode, nextHref }: { unit: LearningUnit; card?:
         <>
           <div className="mt-3 rounded-xl border border-success/30 bg-success/5 px-3 py-2">
             <p className="text-xs text-muted">{L.review.reference}</p>
-            <p lang={langCode} className="font-medium">{unit.content}</p>
+            <div className="flex items-start gap-1">
+              <p lang={langCode} className="flex-1 font-medium">{unit.content}</p>
+              <LangSay text={unit.content} lang={langCode} className="-mt-1.5 -mr-1.5" />
+            </div>
           </div>
           {score && <RecallFeedback score={score} />}
           <p className="mt-3 text-xs font-medium">{L.evidence.selfRating}</p>

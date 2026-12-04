@@ -26,7 +26,7 @@ import { useSpeech } from "@/hooks/useSpeech";
 import { useWordAudio } from "@/hooks/useWordAudio";
 import { enrichCard, enrichCards, needsLookup } from "@/lib/dictionary/enrich";
 import { Pronounce } from "@/components/game/Pronounce";
-import { SayButton } from "@/components/game/SayButton";
+import { LangSay, SayButton } from "@/components/game/SayButton";
 import { CardEvolution } from "@/components/fx/CardEvolution";
 import { fx } from "@/lib/fx";
 import { RewardChest } from "@/components/fx/RewardChest";
@@ -298,6 +298,7 @@ function Training() {
   const meta = QUESTION_TYPES[q.type];
   const title = q.instruction ?? meta.instruction;
   const listening = !!q.speak;
+  const sayLang = card.languageId === "lang-ja" ? "ja" : "en";
 
   return (
     <RealmFrame backdrop={false} scene={scene}>
@@ -346,7 +347,13 @@ function Training() {
             )}
             {word.english && word.voice.state === "loading" && word.voice.progress < 100 && <p className="mt-2 text-xs text-muted">{fmt(G.voiceLoading, { n: word.voice.progress })}</p>}
             {word.silent && <p className="mt-2 text-xs text-[var(--warning)]">{G.noVoice}</p>}
-            {q.prompt && <p className="mt-3 text-xl leading-relaxed">{q.prompt}</p>}
+            {q.prompt && (
+              <div className="mt-3 flex items-start gap-2">
+                <p className="flex-1 text-xl leading-relaxed">{q.prompt}</p>
+                {/* The definition or clue read aloud; a listening question keeps its sound to the play button. */}
+                {!listening && <LangSay text={q.prompt} lang={sayLang} className="-mr-2" />}
+              </div>
+            )}
             {q.pattern && (
               <p className="mt-2 font-mono text-2xl tracking-[0.3em] text-[var(--gold)]" aria-label={q.pattern.replace(/_/g, " blank ")}>
                 {q.pattern}
@@ -362,7 +369,7 @@ function Training() {
                     <p className="flex-1 text-xl leading-relaxed">
                       <Marked text={shown} mark={q.highlight} />
                     </p>
-                    {sayable && <SayButton text={shown} className="-mr-2" />}
+                    {sayable && <LangSay text={shown} lang={sayLang} className="-mr-2" />}
                   </div>
                 );
               })()}
@@ -382,19 +389,22 @@ function Training() {
                       ? "border-[var(--error)] bg-[var(--error)]/15"
                       : "border-white/10 opacity-50"
                   : "border-white/10 hover:border-[var(--primary)]/60";
+                const sayOption = !listening || !!feedback;
                 return (
+                  <div key={o.key} className="flex items-center gap-1">
                   <button
-                    key={o.key}
                     type="button"
                     disabled={!!feedback}
                     data-fx-answer={feedback && ((feedback.verdict === "correct" && isAnswer) || wrongPick) ? "" : undefined}
                     onClick={() => void submit(o.key)}
-                    className={`flex min-h-12 items-center gap-2 rounded-xl border bg-white/5 px-4 py-2 text-left transition-[transform,opacity,background-color,border-color] duration-100 active:scale-[0.98] ${state}`}
+                    className={`flex min-h-12 flex-1 items-center gap-2 rounded-xl border bg-white/5 px-4 py-2 text-left transition-[transform,opacity,background-color,border-color] duration-100 active:scale-[0.98] ${state}`}
                   >
                     <span className="flex-1">{o.label}</span>
                     {feedback && isAnswer && <Check className="size-5 shrink-0 text-[var(--success)]" aria-label="✓" />}
                     {wrongPick && <X className="size-5 shrink-0 text-[var(--error)]" aria-label="✕" />}
                   </button>
+                  {sayOption && <LangSay text={o.label} lang={sayLang} />}
+                  </div>
                 );
               })}
             </div>
@@ -479,9 +489,12 @@ function Training() {
                 return after && feedback.levelBefore && after.level > feedback.levelBefore ? <CardEvolution card={card} mastery={after} from={feedback.levelBefore} /> : null;
               })()}
               {q.explain && (
-                <p className="mt-3 rounded-xl bg-white/5 px-4 py-3 text-sm" lang="en">
-                  {q.explain}
-                </p>
+                <div className="mt-3 flex items-start gap-1 rounded-xl bg-white/5 py-1 pr-1 pl-4 text-sm">
+                  <p className="flex-1 py-2" lang="en">
+                    {q.explain}
+                  </p>
+                  <LangSay text={q.explain} lang={sayLang} />
+                </div>
               )}
               {/* After every answer: the word in English — how it sounds, what it means, how it is used. */}
               {q.kind !== "passage" && (
@@ -490,7 +503,18 @@ function Training() {
                     {card.word} <span className="font-normal text-muted">{card.partOfSpeech}</span>
                   </p>
                   <Pronounce card={card} />
-                  {definitionOf(card) && <p className="mt-1 text-text/85">{definitionOf(card)}</p>}
+                  {definitionOf(card) && (
+                    <p className="mt-1 flex items-center gap-1 text-text/85">
+                      <span className="flex-1">{definitionOf(card)}</span>
+                      <LangSay text={definitionOf(card)} lang={sayLang} className="size-9" />
+                    </p>
+                  )}
+                  {card.exampleSentence && (
+                    <p className="mt-1 flex items-center gap-1 text-text/70 italic">
+                      <span className="flex-1">{card.exampleSentence}</span>
+                      <LangSay text={card.exampleSentence} lang={sayLang} className="size-9" />
+                    </p>
+                  )}
                   {!!card.collocations?.length && <p className="mt-1 text-muted">Collocations: {card.collocations.join(" · ")}</p>}
                   {!!card.dictionary?.synonyms?.length && <p className="mt-1 text-muted">Synonyms: {card.dictionary.synonyms.join(" · ")}</p>}
                   {!!card.dictionary?.antonyms?.length && <p className="mt-1 text-muted">Antonyms: {card.dictionary.antonyms.join(" · ")}</p>}

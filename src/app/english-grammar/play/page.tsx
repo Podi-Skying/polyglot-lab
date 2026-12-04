@@ -229,7 +229,10 @@ function Lesson({ chapter, onStart }: { chapter: EgChapterId; onStart: () => voi
         {EG_POINTS.filter((p) => p.chapter === chapter).map((p) => (
           <li key={p.id} className="rounded-2xl border border-white/10 bg-black/25 p-4">
             <p className="font-semibold">{p.titleEn}</p>
-            <p className="mt-2 text-sm">{p.ruleEn}</p>
+            <p className="mt-2 flex items-start gap-1 text-sm">
+              <span className="flex-1 pt-2">{p.ruleEn}</span>
+              <SayButton text={p.ruleEn} className="size-9" />
+            </p>
             <p className="mt-2 flex items-center gap-1 italic">
               {p.example}
               <SayButton text={p.example} />
@@ -322,7 +325,11 @@ function Question({
         {level ? <StageLabel level={level} /> : <span>{H.new}</span>}
       </div>
       <p className="mt-2 text-sm text-muted">{Q[item.kind]}</p>
-      <p className="mt-3 text-xl leading-relaxed font-medium">{sentence}</p>
+      <div className="mt-3 flex items-start gap-2">
+        <p className="flex-1 text-xl leading-relaxed font-medium">{sentence}</p>
+        {/* Read with the gap as a pause; a sentence with a deliberate mistake isn't voiced. */}
+        {item.kind !== "fix" && <SayButton text={item.prompt} className="-mr-2" />}
+      </div>
 
       {hint && !verdict && (
         <p className="mt-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm">
@@ -411,11 +418,17 @@ function Question({
               {filled}
               <SayButton text={filled} />
             </p>
-            <p className="mt-2">
-              <b>{Q.why}:</b> {item.explain}
+            <p className="mt-2 flex items-start gap-1">
+              <span className="flex-1 pt-2">
+                <b>{Q.why}:</b> {item.explain}
+              </span>
+              <SayButton text={item.explain} className="size-9" />
             </p>
-            <p className="mt-1 text-muted">
-              <b>{Q.rule}:</b> {point.ruleEn}
+            <p className="mt-1 flex items-start gap-1 text-muted">
+              <span className="flex-1 pt-2">
+                <b>{Q.rule}:</b> {point.ruleEn}
+              </span>
+              <SayButton text={point.ruleEn} className="size-9" />
             </p>
           </div>
           <button ref={nextBtn} type="button" onClick={onNext} className={`${realmPrimary} w-full`}>

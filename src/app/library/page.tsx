@@ -26,6 +26,7 @@ import { deleteChunk, deleteMistake, deleteVocabulary, setMistakeResolved } from
 import { reviewState, type ReviewState } from "@/lib/review/status";
 import { SectionSwitch } from "@/components/layout/SectionSwitch";
 import { ArchiveBack } from "@/components/game/ArchiveLandmark";
+import { LangSay } from "@/components/game/SayButton";
 
 type Tab = "chunks" | "vocabulary" | "mistakes";
 const FILTER_FROM = 10;
@@ -191,8 +192,10 @@ export default function LibraryPage() {
                       key={c.id}
                       lang={langById.get(c.languageId)}
                       title={c.expression}
+                      say={c.expression}
                       subtitle={c.translation}
                       detail={c.examples[0]}
+                      detailSay
                       badges={[L.chunkCategories[c.category]]}
                       card={cardOf.get(`chunk:${c.id}`)}
                       source={unitLabel(c.learningUnitId)}
@@ -206,8 +209,10 @@ export default function LibraryPage() {
                       key={v.id}
                       lang={langById.get(v.languageId)}
                       title={v.pronunciation ? `${v.word}（${v.pronunciation}）` : v.word}
+                      say={v.word}
                       subtitle={[v.partOfSpeech, glossOf(v)].filter(Boolean).join(" · ")}
                       detail={v.mnemonic ? `💡 ${v.mnemonic}` : v.exampleSentence}
+                      detailSay={!v.mnemonic}
                       badges={[L.vocabCategories[v.category]]}
                       card={cardOf.get(`vocabulary:${v.id}`)}
                       source={unitLabel(v.learningUnitId)}
@@ -222,6 +227,7 @@ export default function LibraryPage() {
                       lang={langById.get(m.languageId)}
                       title={<span className="text-error line-through decoration-error/50">{m.original}</span>}
                       subtitle={<span className="text-success">→ {m.correction}</span>}
+                      say={m.correction}
                       detail={m.explanation}
                       badges={[
                         m.category ? L.mistakeCategories[m.category] : undefined,
@@ -257,8 +263,10 @@ export default function LibraryPage() {
 function Row({
   lang,
   title,
+  say,
   subtitle,
   detail,
+  detailSay,
   badges,
   card,
   source,
@@ -269,8 +277,12 @@ function Row({
 }: {
   lang?: Language;
   title: React.ReactNode;
+  /** The text read aloud for this row (the word, the expression, the correct form). */
+  say?: string;
   subtitle?: React.ReactNode;
   detail?: string;
+  /** The detail is an example sentence in the language: give it a read-aloud button too. */
+  detailSay?: boolean;
   badges: (string | undefined)[];
   card?: ReviewCard;
   source: { href: string; label: string } | null;
@@ -292,7 +304,12 @@ function Row({
       <div className="min-w-0 flex-1">
         <p className="font-medium break-words">{title}</p>
         {subtitle && <p className="text-sm break-words text-muted">{subtitle}</p>}
-        {detail && <p className="mt-0.5 text-sm break-words text-muted/80 italic">{detail}</p>}
+        {detail && (
+          <p className="mt-0.5 flex items-center gap-1 text-sm break-words text-muted/80 italic">
+            <span lang={detailSay ? lang?.code : undefined} className="min-w-0">{detail}</span>
+            {detailSay && <LangSay text={detail} lang={lang?.code} className="size-9" />}
+          </p>
+        )}
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           {badges.filter(Boolean).map((b) => (
             <Badge key={b}>{b}</Badge>
@@ -312,6 +329,7 @@ function Row({
         </div>
       </div>
       <div className="flex shrink-0 items-center">
+        {say && <LangSay text={say} lang={lang?.code} className="size-10" />}
         {extraAction}
         <button type="button" onClick={onEdit} aria-label={L.common.edit} title={L.common.edit} className="flex size-10 items-center justify-center rounded-full text-muted hover:bg-surface-muted hover:text-text">
           <Pencil className="size-4" aria-hidden />

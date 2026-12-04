@@ -10,6 +10,7 @@ import { useAppData } from "@/components/layout/AppProvider";
 import { useHallText } from "@/components/english/text";
 import { getDB } from "@/lib/db";
 import { EG_POINTS, EG_PREFIX } from "@/data/englishGrammar";
+import { SayButton } from "@/components/game/SayButton";
 import { dueEnglishGrammar, egChapterStates, egLearned, nextChapter } from "@/lib/english/grammar";
 
 export default function EnglishGrammarPage() {
@@ -103,7 +104,10 @@ export default function EnglishGrammarPage() {
                     <details className="mt-1 text-xs text-muted">
                       <summary className="cursor-pointer select-none py-1">{H.rule}</summary>
                       <p className="mt-1">{en ? point.ruleEn : point.rule}</p>
-                      <p lang="en" className="mt-1 italic">{point.example}</p>
+                      <p className="mt-1 flex items-center gap-1">
+                        <span lang="en" className="flex-1 italic">{point.example}</span>
+                        <SayButton text={point.example} className="size-9" />
+                      </p>
                     </details>
                   </li>
                 ))}

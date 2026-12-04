@@ -15,7 +15,7 @@ import { CardTile, CefrBadge, Meter, RealmFrame, StageLabel, realmPrimary, realm
 import { StageSigil } from "@/components/game/Art";
 import { useGameData } from "@/components/game/useGameData";
 import { Pronounce } from "@/components/game/Pronounce";
-import { SayButton } from "@/components/game/SayButton";
+import { LangSay } from "@/components/game/SayButton";
 import { ImportSheet } from "@/components/game/ImportSheet";
 import { langIdOf, useActiveLang, WORLD_HOME } from "@/lib/activeLang";
 import { useAppData } from "@/components/layout/AppProvider";
@@ -248,6 +248,7 @@ function CardDetail({ card, mastery, nextReview, onClose }: { card: Vocabulary; 
   const s = mastery?.scores;
   const cefr = useCefr();
   const match = cefr?.(card.word, card.partOfSpeech) ?? null;
+  const cardLang = card.languageId === "lang-ja" ? "ja" : "en";
   return (
     <div className="realm-scrim fixed inset-0 z-40 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center" onClick={onClose}>
       <div
@@ -290,7 +291,10 @@ function CardDetail({ card, mastery, nextReview, onClose }: { card: Vocabulary; 
             <p className="text-xs text-muted">{G.collocations}</p>
             <ul className="mt-1 space-y-0.5">
               {card.collocations.map((c) => (
-                <li key={c}>{c}</li>
+                <li key={c} className="flex items-center gap-1">
+                  <span className="flex-1">{c}</span>
+                  <LangSay text={c} lang={cardLang} className="-my-1.5 size-9" />
+                </li>
               ))}
             </ul>
           </div>
@@ -300,8 +304,8 @@ function CardDetail({ card, mastery, nextReview, onClose }: { card: Vocabulary; 
           <div className="mt-4 rounded-xl bg-black/25 p-3 text-sm">
             <p className="text-xs text-muted">{G.example}</p>
             <div className="mt-1 flex items-start gap-1">
-              <p lang="en" className="flex-1">{card.exampleSentence}</p>
-              <SayButton text={card.exampleSentence} className="-my-2 -mr-2" />
+              <p lang={cardLang} className="flex-1">{card.exampleSentence}</p>
+              <LangSay text={card.exampleSentence} lang={cardLang} className="-my-2 -mr-2" />
             </div>
             {card.exampleTranslation && !isEnglishCard(card) && <p className="mt-0.5 text-muted">{card.exampleTranslation}</p>}
           </div>

@@ -288,9 +288,13 @@ export function ReviewSession({
           <div lang="en">
             <p className="text-sm text-muted">{WORD_QUIZ.prompt}</p>
             {test.cue && (
-              <p className="mt-2 text-xl font-medium break-words">
-                <span className="sr-only">{WORD_QUIZ.meaning}: </span>
-                {[current.item.partOfSpeech, test.cue].filter(Boolean).join(" · ")}
+              <p className="mt-2 flex items-start gap-2 text-xl font-medium break-words">
+                <span className="min-w-0 flex-1">
+                  <span className="sr-only">{WORD_QUIZ.meaning}: </span>
+                  {[current.item.partOfSpeech, test.cue].filter(Boolean).join(" · ")}
+                </span>
+                {/* The cue is in English (never a Chinese gloss), so it can be heard too. */}
+                {current.item.languageId === "lang-en" && <LangSay text={test.cue} lang="en" label={WORD_QUIZ.listen} />}
               </p>
             )}
             {test.sentence && (
@@ -526,10 +530,13 @@ function Back({ item, langCode }: { item: ReviewItem; langCode?: string }) {
       if (item.item.languageId === "lang-en")
         return (
           <dl lang="en">
-            <p className="text-lg font-medium">{[item.item.partOfSpeech, glossOf(item.item)].filter(Boolean).join(" · ") || item.item.word}</p>
+            <p className="flex items-start gap-2 text-lg font-medium">
+              <span className="min-w-0 flex-1">{[item.item.partOfSpeech, glossOf(item.item)].filter(Boolean).join(" · ") || item.item.word}</span>
+              {glossOf(item.item) && <LangSay text={glossOf(item.item)} lang="en" />}
+            </p>
             {row("Pronunciation", item.item.pronunciation)}
             {row("Example", item.item.exampleSentence ?? dictionaryExampleOf(item.item), true)}
-            {row("Collocations", item.item.collocations?.join(" · "))}
+            {row("Collocations", item.item.collocations?.join(" · "), true)}
             {row("Synonyms", item.item.dictionary?.synonyms?.join(" · "))}
           </dl>
         );
@@ -560,7 +567,7 @@ function Back({ item, langCode }: { item: ReviewItem; langCode?: string }) {
             <span className="min-w-0 flex-1 break-words">{item.item.content}</span>
             <LangSay text={item.item.content} lang={langCode} />
           </dd>
-          {row(L.unit.pattern, item.item.pattern)}
+          {row(L.unit.pattern, item.item.pattern, true)}
           {row(L.unit.grammarNotes, item.item.grammarNotes)}
         </dl>
       );
