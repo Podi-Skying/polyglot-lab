@@ -1,7 +1,7 @@
 "use client";
 
-import { clozeOf, isJapanesePromptUnit } from "@/lib/japanese/bookSentences";
-import { SayButton } from "@/components/game/SayButton";
+import { isJapanesePromptUnit } from "@/lib/japanese/bookSentences";
+import { SentenceQuiz } from "@/components/review/SentenceQuiz";
 import { glossOf } from "@/lib/cards/gloss";
 import { dictionaryExampleOf } from "@/lib/cards/training";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -24,9 +24,6 @@ import { masteryMap, type CardMastery } from "@/lib/cards/mastery";
 import { CardEvolution } from "@/components/fx/CardEvolution";
 import { recordCardAttempt } from "@/lib/db/cards";
 import { checkWord, wordTest, type WordTest } from "@/lib/review/wordTest";
-
-/** English book sentences practised without their Japanese prompt. */
-const SENTENCE_QUIZ = { complete: "Complete the sentence. Write the whole sentence." } as const;
 
 /** Inside a word test: English only (quiz rule). */
 const WORD_QUIZ = {
@@ -104,6 +101,8 @@ export function ReviewSession({
   const current = finished ? undefined : items[index];
   const lang = current ? languages.find((l) => l.id === current.card.languageId) : undefined;
   const test: WordTest | null = current?.kind === "vocabulary" ? wordTest(current.item) : null;
+  // An English book sentence (Japanese prompt): an understanding question, never the Japanese, never a self-rating.
+  const bookQuiz = current?.kind === "unit" && isJapanesePromptUnit(current.item, lang?.code);
   const timer = useStudyTimer(
     current
       ? {
@@ -189,7 +188,7 @@ export function ReviewSession({
     function onKey(e: KeyboardEvent) {
       const target = e.target as HTMLElement;
       if (target.tagName === "TEXTAREA" || target.tagName === "INPUT" || target.tagName === "SELECT") return;
-      if (!current) return;
+      if (!current || bookQuiz) return;
       if (test) {
         if (revealed && e.key === "Enter") {
           e.preventDefault();
@@ -206,7 +205,7 @@ export function ReviewSession({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [current, revealed, grade, test, nextAfterTest]);
+  }, [current, revealed, grade, test, nextAfterTest, bookQuiz]);
 
   if (finished || !current) {
     const minutes = Math.round(timer.activeMs / 6_000) / 10;
@@ -350,11 +349,13 @@ export function ReviewSession({
               )}
             </form>
           </div>
+        ) : bookQuiz && current.kind === "unit" ? (
+          <SentenceQuiz key={current.card.id} unit={current.item} today={today} ladder={ladder} onNext={nextAfterTest} />
         ) : (
-          <Front item={current} langName={lang?.name ?? ""} langCode={lang?.code} />
+          <Front item={current} langName={lang?.name ?? ""} />
         )}
 
-        {current.kind === "unit" && (
+        {current.kind === "unit" && !bookQuiz && (
           <div className="mt-4">
             <label htmlFor="recall" className="mb-1.5 block text-sm font-medium">
               {L.review.typeAnswer}
@@ -372,7 +373,7 @@ export function ReviewSession({
           </div>
         )}
 
-        {test ? null : !revealed ? (
+        {test || bookQuiz ? null : !revealed ? (
           <Button variant="primary" className="mt-5 w-full" onClick={() => setRevealed(true)}>
             <Eye className="size-4" aria-hidden />
             {L.review.showAnswer}
@@ -440,12 +441,12 @@ export function ReviewSession({
           </>
         )}
       </Card>
-      {!test && <p className="mt-3 hidden text-center text-xs text-muted sm:block">{L.review.keyboard}</p>}
+      {!test && !bookQuiz && <p className="mt-3 hidden text-center text-xs text-muted sm:block">{L.review.keyboard}</p>}
     </div>
   );
 }
 
-function Front({ item, langName, langCode }: { item: ReviewItem; langName: string; langCode?: string }) {
+function Front({ item, langName }: { item: ReviewItem; langName: string }) {
   const { t } = useI18n();
   const L = t.learn;
   switch (item.kind) {
@@ -454,17 +455,6 @@ function Front({ item, langName, langCode }: { item: ReviewItem; langName: strin
     case "vocabulary":
       return <p className="text-3xl font-semibold break-words">{item.item.word}</p>;
     case "unit":
-      // An English sentence whose book prompt is Japanese: practised in English only, as a gap-fill.
-      if (isJapanesePromptUnit(item.item, langCode))
-        return (
-          <div lang="en">
-            <p className="mb-2 text-xs text-muted">{SENTENCE_QUIZ.complete}</p>
-            <p className="flex items-start gap-2 text-xl leading-relaxed font-medium break-words">
-              <span className="min-w-0 flex-1">{clozeOf(item.item.content!)}</span>
-              <SayButton text={item.item.content!} label="Listen" />
-            </p>
-          </div>
-        );
       return (
         <>
           <p className="mb-2 text-xs text-muted">{fmt(L.review.recallPrompt, { lang: langName })}</p>

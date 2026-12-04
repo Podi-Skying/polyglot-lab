@@ -1,7 +1,8 @@
 import { getDB, type PolyglotDB } from "./index";
-import type { LearningActivity, LearningUnit, Material } from "@/types";
+import type { LearningActivity, LearningUnit, Material, ReviewGrade } from "@/types";
+import type { SentenceQuizKind } from "@/lib/english/sentenceQuiz";
 import { newId } from "@/lib/id";
-import { recomputeUnitStatus } from "./learning";
+import { ensureCard, recomputeUnitStatus, recordActivity, reviewCard } from "./learning";
 import { EN_BOOK_COURSE, JA_BOOK_COURSE, JA_BOOK_TITLE, hasKana } from "@/lib/japanese/bookSentences";
 
 const nowIso = () => new Date().toISOString();
@@ -80,4 +81,21 @@ export async function recordSentenceStep(unit: LearningUnit, step: "understand" 
   };
   await db.learningActivities.add(activity);
   await recomputeUnitStatus(unit.id, db);
+}
+
+/**
+ * Save an English book sentence's understanding question. The result, not a self-rating, schedules the
+ * sentence: right counts as "good", wrong as "again". The answer is kept with the kind of question.
+ */
+export async function recordSentenceQuiz(unit: LearningUnit, kind: SentenceQuizKind, ok: boolean, answer: string, today: string, ladder: number[], db: PolyglotDB = getDB()) {
+  const grade: ReviewGrade = ok ? "good" : "again";
+  await recordActivity(unit, "retrieve", today, { answer: answer.slice(0, 500), grade, autoScore: ok ? 1 : 0, notes: `quiz:${kind}` }, db);
+  const card = await ensureCard("unit", unit.id, unit.languageId, today, db);
+  return reviewCard(card.id, grade, today, ladder, db);
+}
+
+/** How many understanding questions a sentence has had: picks the next kind. */
+export async function sentenceQuizCount(unitId: string, db: PolyglotDB = getDB()): Promise<number> {
+  const acts = await db.learningActivities.where("learningUnitId").equals(unitId).toArray();
+  return acts.filter((a) => a.notes?.startsWith("quiz:")).length;
 }

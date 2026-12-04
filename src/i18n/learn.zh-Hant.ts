@@ -284,6 +284,8 @@ export const learnZh = {
     addWord: "存成單字",
     extracted: "從這句提取的項目",
     recallHint: "看著題目，不看答案寫出（或說出）完整句子，再對照參考答案。",
+    quizTitle: "句意理解",
+    quizHint: "回答一題關於句意的問題，答對才會升等。",
     needContent: "要先有題目和參考答案才能做回想練習。",
     applyHint: "用這句的句型，換主詞、動詞、時間或情境，寫一句自己的句子。",
     applyPlaceholder: "例如：用同樣的句型描述你在 Hobart 的生活…",

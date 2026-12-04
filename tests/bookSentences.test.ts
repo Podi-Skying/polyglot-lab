@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { LearningUnit } from "@/types";
 import {
   chunksOf,
-  clozeOf,
   isJapanesePromptUnit,
   rubyParts,
   sentenceOptions,
@@ -19,15 +18,6 @@ describe("isJapanesePromptUnit", () => {
     expect(isJapanesePromptUnit({ prompt: "窓を開けて", content: "Open the window." }, "ja")).toBe(false);
     expect(isJapanesePromptUnit({ prompt: "Say it in English", content: "Open the window." }, "en")).toBe(false);
     expect(isJapanesePromptUnit({ prompt: "窓を開けて", content: "" }, "en")).toBe(false);
-  });
-});
-
-describe("clozeOf", () => {
-  it("hides every other content word and keeps its first letter", () => {
-    expect(clozeOf("Could you open the window, please?")).toBe("Could you o___ the window, p_____?");
-  });
-  it("keeps short words and stop words", () => {
-    expect(clozeOf("It is on me.")).toBe("It is on me.");
   });
 });
 

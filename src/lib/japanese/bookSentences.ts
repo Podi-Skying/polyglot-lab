@@ -21,21 +21,6 @@ export const toHiragana = (s: string) => s.replace(/[ァ-ヶ]/g, (c) => String.f
 /** An English unit whose prompt is Japanese: its English practice must not show that Japanese. */
 export const isJapanesePromptUnit = (unit: Pick<LearningUnit, "prompt" | "content">, langCode: string | undefined) => langCode === "en" && hasKana(unit.prompt) && !!unit.content;
 
-const STOP = new Set("a an the of to in on at by for and or but if is are was were be been am it its this that these those i you he she we they me him her us them my your his our their with as from not no do does did so than too very can could will would shall should may might must have has had".split(" "));
-
-/**
- * The English practice for such a unit: the sentence with every other content word hidden (first letter
- * kept). Deterministic, so the same unit always shows the same gaps.
- */
-export function clozeOf(english: string): string {
-  let n = 0;
-  return english.replace(/[A-Za-z][A-Za-z'’-]*/g, (w) => {
-    if (w.length < 3 || STOP.has(w.toLowerCase())) return w;
-    n++;
-    return n % 2 === 1 ? w[0] + "_".repeat(w.length - 1) : w;
-  });
-}
-
 /* ------------------------------ tokens & chunks ----------------------------- */
 
 export interface JaToken {

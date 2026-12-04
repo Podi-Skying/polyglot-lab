@@ -281,6 +281,8 @@ export const learnEn: typeof learnZh = {
     addWord: "Save as word",
     extracted: "Extracted from this sentence",
     recallHint: "Look at the prompt, write (or say) the full sentence without the answer, then compare.",
+    quizTitle: "Understanding check",
+    quizHint: "Answer a question about what the sentence means. Only a right answer moves it up.",
     needContent: "Add a prompt and a reference answer first.",
     applyHint: "Use the pattern with a new subject, verb, time or situation to write your own sentence.",
     applyPlaceholder: "e.g. use the same pattern to describe your life in Hobart…",

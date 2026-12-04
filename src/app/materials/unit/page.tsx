@@ -1,7 +1,7 @@
 "use client";
 
-import { JA_BOOK_COURSE, clozeOf, isJapanesePromptUnit } from "@/lib/japanese/bookSentences";
-import { SayButton } from "@/components/game/SayButton";
+import { JA_BOOK_COURSE, isJapanesePromptUnit } from "@/lib/japanese/bookSentences";
+import { SentenceQuiz } from "@/components/review/SentenceQuiz";
 import { glossOf } from "@/lib/cards/gloss";
 import { Loading } from "@/components/ui/Loading";
 import { Suspense, useEffect, useState } from "react";
@@ -119,8 +119,8 @@ function UnitView() {
       {/* Recall first: it is the evidence that counts. Everything else is one level deeper. */}
       <div className="space-y-5">
         <Card aria-labelledby="s3">
-          <h2 id="s3" className="text-lg font-semibold">{L.unit.steps.recall}</h2>
-          <p className="mb-3 text-sm text-muted">{L.unit.recallHint}</p>
+          <h2 id="s3" className="text-lg font-semibold">{isJapanesePromptUnit(unit, lang?.code) ? L.unit.quizTitle : L.unit.steps.recall}</h2>
+          <p className="mb-3 text-sm text-muted">{isJapanesePromptUnit(unit, lang?.code) ? L.unit.quizHint : L.unit.recallHint}</p>
           {ready ? (
             <Recall key={unit.id} unit={unit} card={card} langCode={lang?.code} nextHref={next ? `/materials/unit/?id=${next.id}` : undefined} />
           ) : (
@@ -322,9 +322,26 @@ function Recall({ unit, card, langCode, nextHref }: { unit: LearningUnit; card?:
   const intervals = previewIntervals(card ?? { step: 0 }, settings.reviewIntervals);
   const score = revealed && answer.trim() && unit.content ? scoreRecall(answer, unit.content) : null;
 
+  const [round, setRound] = useState(0);
+  const [quizDone, setQuizDone] = useState(false);
   async function grade(g: ReviewGrade) {
     await recordRecall(unit, answer, g, today, settings.reviewIntervals);
     setGraded(g);
+  }
+  // An English book sentence: an understanding question, never its Japanese prompt, never a self-rating.
+  if (isJapanesePromptUnit(unit, langCode)) {
+    if (!quizDone) return <SentenceQuiz key={round} unit={unit} today={today} ladder={settings.reviewIntervals} onNext={() => setQuizDone(true)} />;
+    return (
+      <div className="flex flex-wrap items-center gap-3">
+        <Button size="sm" variant="ghost" onClick={() => { setRound((r) => r + 1); setQuizDone(false); }}>{L.review.again}</Button>
+        {nextHref && (
+          <Link href={nextHref} className="ml-auto inline-flex h-11 items-center gap-1 rounded-xl bg-primary px-4 text-sm font-medium text-on-primary transition-transform active:scale-[0.97]">
+            {L.unit.nextSentence}
+            <ChevronRight className="size-4" aria-hidden />
+          </Link>
+        )}
+      </div>
+    );
   }
   if (graded) {
     return (
@@ -342,17 +359,7 @@ function Recall({ unit, card, langCode, nextHref }: { unit: LearningUnit; card?:
   }
   return (
     <div>
-      {isJapanesePromptUnit(unit, langCode) ? (
-        <div lang="en" className="mb-2 rounded-xl bg-surface-muted px-3 py-2">
-          <p className="text-xs text-muted">Complete the sentence. Write the whole sentence.</p>
-          <p className="flex items-start gap-2 text-base">
-            <span className="min-w-0 flex-1">{clozeOf(unit.content!)}</span>
-            <SayButton text={unit.content!} label="Listen" />
-          </p>
-        </div>
-      ) : (
-        <p className="mb-2 rounded-xl bg-surface-muted px-3 py-2 text-base">{unit.prompt}</p>
-      )}
+      <p className="mb-2 rounded-xl bg-surface-muted px-3 py-2 text-base">{unit.prompt}</p>
       <label htmlFor="u-recall" className="sr-only">{L.review.typeAnswer}</label>
       <textarea id="u-recall" lang={langCode} placeholder={L.review.typeAnswer} className={textareaClass} value={answer} readOnly={revealed} onChange={(e) => setAnswer(e.target.value)} spellCheck={false} autoComplete="off" />
       {!revealed ? (
