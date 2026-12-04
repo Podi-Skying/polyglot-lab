@@ -5,7 +5,7 @@ import { dictionaryExampleOf } from "@/lib/cards/training";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Eye, Timer } from "lucide-react";
 import { REVIEW_GRADES, type Language, type ReviewGrade } from "@/types";
-import { Badge, Button, Card, LanguageDot, ProgressBar, Select, textareaClass } from "@/components/ui";
+import { Badge, Button, Card, LanguageDot, ProgressBar, Select, inputClass, textareaClass } from "@/components/ui";
 import { fmt, useI18n } from "@/i18n";
 import type { ReviewItem } from "@/lib/review/queue";
 import { previewIntervals } from "@/lib/scheduling/srs";
@@ -20,6 +20,22 @@ import { MISTAKE_CATEGORIES, type MasteryLevel, type MistakeCategory, type Vocab
 import { getDB } from "@/lib/db";
 import { masteryMap, type CardMastery } from "@/lib/cards/mastery";
 import { CardEvolution } from "@/components/fx/CardEvolution";
+import { recordCardAttempt } from "@/lib/db/cards";
+import { checkWord, wordTest, type WordTest } from "@/lib/review/wordTest";
+
+/** Inside a word test: English only (quiz rule). */
+const WORD_QUIZ = {
+  prompt: "Type the word.",
+  meaning: "Meaning",
+  sentence: "Sentence",
+  answerLabel: "Your answer",
+  check: "Check",
+  giveUp: "Show answer",
+  correct: "Correct",
+  wrong: "Not quite. The word is: {a}",
+  revealed: "The word is: {a}",
+  next: "Next",
+} as const;
 
 /** A vocabulary card's level replayed from its saved answers and reviews (the same rule as everywhere else). */
 async function savedMastery(vocabId: string): Promise<{ card: Vocabulary; mastery: CardMastery } | null> {
@@ -59,6 +75,8 @@ export function ReviewSession({
   const [busy, setBusy] = useState(false);
   const [mistakeCat, setMistakeCat] = useState<MistakeCategory>("grammar");
   const [mistakeSaved, setMistakeSaved] = useState(false);
+  /** A word card's review is a typed test; its result, once checked. */
+  const [verdict, setVerdict] = useState<"right" | "wrong" | "revealed" | null>(null);
   /** A card the saved review just moved up a Box: shown beside the next card, never blocking it. */
   const [evolution, setEvolution] = useState<{ card: Vocabulary; mastery: CardMastery; from: MasteryLevel; key: number } | null>(null);
   useEffect(() => {
@@ -80,6 +98,7 @@ export function ReviewSession({
   const finished = index >= items.length || (timeUp && !revealed);
   const current = finished ? undefined : items[index];
   const lang = current ? languages.find((l) => l.id === current.card.languageId) : undefined;
+  const test: WordTest | null = current?.kind === "vocabulary" ? wordTest(current.item) : null;
   const timer = useStudyTimer(
     current
       ? {
@@ -120,11 +139,59 @@ export function ReviewSession({
     [current, busy, answer, today, ladder],
   );
 
+  /** Check a typed word (or give up): recorded as a recall answer, the same evidence a training answer is. */
+  const checkTest = useCallback(
+    async (gaveUp: boolean) => {
+      if (!current || current.kind !== "vocabulary" || busy || verdict) return;
+      setBusy(true);
+      try {
+        const card = current.item;
+        const ok = !gaveUp && checkWord(card, answer);
+        const before = await savedMastery(card.id);
+        await recordCardAttempt({
+          cardId: card.id,
+          languageId: card.languageId,
+          date: today,
+          activityType: "delayed_review",
+          skill: "recall",
+          isCorrect: ok,
+          hintUsed: false,
+          answerRevealed: gaveUp,
+          questionId: `review:${card.id}`,
+          answer: answer.trim().slice(0, 200) || undefined,
+        });
+        const after = await savedMastery(card.id);
+        if (before && after && after.mastery.level > before.mastery.level) setEvolution({ card: after.card, mastery: after.mastery, from: before.mastery.level, key: Date.now() });
+        setVerdict(gaveUp ? "revealed" : ok ? "right" : "wrong");
+        setRevealed(true);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [current, busy, verdict, answer, today],
+  );
+
+  const nextAfterTest = useCallback(() => {
+    if (!current) return;
+    setReviewed((r) => [...r, current]);
+    setIndex((i) => i + 1);
+    setRevealed(false);
+    setAnswer("");
+    setVerdict(null);
+  }, [current]);
+
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const target = e.target as HTMLElement;
       if (target.tagName === "TEXTAREA" || target.tagName === "INPUT" || target.tagName === "SELECT") return;
       if (!current) return;
+      if (test) {
+        if (revealed && e.key === "Enter") {
+          e.preventDefault();
+          nextAfterTest();
+        }
+        return;
+      }
       if (!revealed && (e.key === " " || e.key === "Enter")) {
         e.preventDefault();
         setRevealed(true);
@@ -134,7 +201,7 @@ export function ReviewSession({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [current, revealed, grade]);
+  }, [current, revealed, grade, test, nextAfterTest]);
 
   if (finished || !current) {
     const minutes = Math.round(timer.activeMs / 6_000) / 10;
@@ -211,7 +278,76 @@ export function ReviewSession({
           )}
         </div>
 
-        <Front item={current} langName={lang?.name ?? ""} />
+        {test && current.kind === "vocabulary" ? (
+          <div lang="en">
+            <p className="text-sm text-muted">{WORD_QUIZ.prompt}</p>
+            {test.cue && (
+              <p className="mt-2 text-xl font-medium break-words">
+                <span className="sr-only">{WORD_QUIZ.meaning}: </span>
+                {[current.item.partOfSpeech, test.cue].filter(Boolean).join(" · ")}
+              </p>
+            )}
+            {test.sentence && (
+              <p className="mt-2 break-words text-text/85 italic" lang={lang?.code}>
+                <span className="sr-only">{WORD_QUIZ.sentence}: </span>
+                {test.sentence}
+              </p>
+            )}
+            <form
+              className="mt-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (revealed) nextAfterTest();
+                else if (answer.trim()) void checkTest(false);
+              }}
+            >
+              <label htmlFor="word-answer" className="mb-1.5 block text-sm font-medium">
+                {WORD_QUIZ.answerLabel}
+              </label>
+              <input
+                id="word-answer"
+                lang={lang?.code}
+                className={`${inputClass} ${verdict === "right" ? "border-success" : verdict ? "border-error" : ""}`}
+                value={answer}
+                onChange={(e) => setAnswer(e.target.value)}
+                readOnly={revealed}
+                autoFocus
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+              />
+              {!revealed ? (
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  <Button type="button" variant="secondary" disabled={busy} onClick={() => void checkTest(true)}>
+                    <Eye className="size-4" aria-hidden />
+                    {WORD_QUIZ.giveUp}
+                  </Button>
+                  <Button type="submit" variant="primary" disabled={busy || !answer.trim()}>
+                    {WORD_QUIZ.check}
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <p role="status" className={`mt-3 text-sm font-medium ${verdict === "right" ? "text-success" : "text-error"}`}>
+                    {verdict === "right" ? WORD_QUIZ.correct : fmt(verdict === "revealed" ? WORD_QUIZ.revealed : WORD_QUIZ.wrong, { a: current.item.word })}
+                  </p>
+                  <div className="mt-4 border-t border-border pt-4">
+                    <p className="text-2xl font-semibold break-words" lang={lang?.code}>
+                      {current.item.word}
+                      {current.item.pronunciation && current.item.pronunciation !== current.item.word && <span className="ml-2 text-base font-normal text-muted">{current.item.pronunciation}</span>}
+                    </p>
+                    {current.item.exampleSentence && <p className="mt-1 text-sm text-muted" lang={lang?.code}>{current.item.exampleSentence}</p>}
+                  </div>
+                  <Button type="submit" variant="primary" className="mt-5 w-full">
+                    {WORD_QUIZ.next}
+                  </Button>
+                </>
+              )}
+            </form>
+          </div>
+        ) : (
+          <Front item={current} langName={lang?.name ?? ""} />
+        )}
 
         {current.kind === "unit" && (
           <div className="mt-4">
@@ -231,7 +367,7 @@ export function ReviewSession({
           </div>
         )}
 
-        {!revealed ? (
+        {test ? null : !revealed ? (
           <Button variant="primary" className="mt-5 w-full" onClick={() => setRevealed(true)}>
             <Eye className="size-4" aria-hidden />
             {L.review.showAnswer}
@@ -269,6 +405,7 @@ export function ReviewSession({
               )}
             </div>
             <p className="mt-5 text-xs font-medium">{L.evidence.selfRating}</p>
+            {current.kind === "vocabulary" && <p className="mt-1 text-xs text-muted">{L.review.selfNoLevel}</p>}
             <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {REVIEW_GRADES.map((g, i) => (
                 <button
@@ -298,7 +435,7 @@ export function ReviewSession({
           </>
         )}
       </Card>
-      <p className="mt-3 hidden text-center text-xs text-muted sm:block">{L.review.keyboard}</p>
+      {!test && <p className="mt-3 hidden text-center text-xs text-muted sm:block">{L.review.keyboard}</p>}
     </div>
   );
 }

@@ -75,6 +75,8 @@ interface Evidence {
   context?: string;
   /** Picked from options: can't promote. */
   choice?: boolean;
+  /** A self-rated review ("I remembered it"): never moves a card up or places it; only "again" counts, as a miss. */
+  self?: boolean;
 }
 
 function evidenceOf(attempts: CardAttempt[], logs: ReviewLog[]): Evidence[] {
@@ -85,7 +87,7 @@ function evidenceOf(attempts: CardAttempt[], logs: ReviewLog[]): Evidence[] {
     context: a.skill === "application" && isClean(a) ? (a.questionId ?? a.id) : undefined,
     choice: a.skill === "recognition" || a.skill === "listening",
   }));
-  for (const l of logs) list.push({ at: l.reviewedAt || `${l.date}T12:00:00.000Z`, date: l.date, kind: l.grade === "again" ? "wrong" : "clean" });
+  for (const l of logs) list.push({ at: l.reviewedAt || `${l.date}T12:00:00.000Z`, date: l.date, kind: l.grade === "again" ? "wrong" : "clean", self: true });
   return list.sort((a, b) => a.at.localeCompare(b.at));
 }
 
@@ -108,6 +110,8 @@ export function masteryFor(attempts: CardAttempt[], logs: ReviewLog[] = [], meta
 
   for (const e of live) {
     if (e.kind === "assisted") continue;
+    // Only a passed test moves a card up: a self-rated "remembered" changes nothing.
+    if (e.self && e.kind === "clean") continue;
     if (needsPlacement) {
       needsPlacement = false;
       level = clamp(e.kind === "clean" ? Math.min(PLACEMENT_LEVEL, meta.legacy!.level) : 1);
@@ -144,7 +148,7 @@ export function masteryFor(attempts: CardAttempt[], logs: ReviewLog[] = [], meta
 
   const by = (skill: CardSkill) => sorted.filter((a) => a.skill === skill);
   const recallAttempts = by("recall");
-  const recalls = recallAttempts.filter(isClean).length + logs.filter((l) => l.grade !== "again").length;
+  const recalls = recallAttempts.filter(isClean).length;
   const last = events.at(-1);
   return {
     level,
@@ -153,7 +157,7 @@ export function masteryFor(attempts: CardAttempt[], logs: ReviewLog[] = [], meta
     legacyLevel: meta.legacy?.level,
     scores: {
       recognition: score(by("recognition")),
-      recall: logs.length && !recallAttempts.length ? Math.min(100, recalls * 25) : score(recallAttempts),
+      recall: score(recallAttempts),
       listening: score(by("listening")),
       application: score(by("application")),
       retention: Math.min(100, delayed * 34),

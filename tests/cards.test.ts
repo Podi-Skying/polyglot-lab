@@ -117,12 +117,16 @@ describe("mastery (Leitner levels)", () => {
     expect(masteryFor([at(0)], [], { legacy: { ...legacy, level: 2 } }).level).toBe(2);
   });
 
-  it("counts flashcard reviews as recall evidence", () => {
+  it("never moves a card up on a self-rated flashcard review; a self-rated miss still drops it", () => {
     const log = (date: string, grade: ReviewLog["grade"] = "good"): ReviewLog => ({ id: date, cardId: "rc", itemType: "vocabulary", itemId: "c1", languageId: "lang-en", grade, date, prevIntervalDays: 1, nextIntervalDays: 2, reviewedAt: `${date}T09:00:00.000Z` });
-    const m = masteryFor([], [log(D(0)), log(D(1))]);
-    expect(m.level).toBe(2);
-    expect(m.successfulRecallCount).toBe(2);
-    expect(masteryFor([], [log(D(0)), log(D(1)), log(D(3), "again")]).level).toBe(1);
+    const m = masteryFor([], [log(D(0)), log(D(1)), log(D(5), "easy")]);
+    expect(m.level).toBe(1);
+    expect(m.successfulRecallCount).toBe(0);
+    // Passed tests put it on Box 2; rating it "easy" afterwards adds nothing, "again" drops it.
+    const tested = [att({ date: D(0), attemptedAt: `${D(0)}T08:00:00.000Z` }), att({ date: D(1), attemptedAt: `${D(1)}T08:00:00.000Z` })];
+    expect(masteryFor(tested).level).toBe(2);
+    expect(masteryFor(tested, [log(D(4), "easy")]).level).toBe(2);
+    expect(masteryFor(tested, [log(D(4), "again")]).level).toBe(1);
   });
 });
 

@@ -102,6 +102,7 @@ export const learnEn: typeof learnZh = {
     save: "Save assessment",
   },
   review: {
+    selfNoLevel: "Self-ratings never move a word up a level. Only a passed test does: train this word to level it up.",
     manageCards: "Manage chunks, words and mistakes →",
     title: "Review",
     subtitle: "Chunks, words, course sentences and mistakes all share one spaced-repetition schedule.",

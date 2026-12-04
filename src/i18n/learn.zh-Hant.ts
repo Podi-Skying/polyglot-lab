@@ -102,6 +102,7 @@ export const learnZh = {
   },
 
   review: {
+    selfNoLevel: "自我評估不會讓單字升等，只有通過測驗才會。想升等請到訓練練這個字。",
     manageCards: "管理句塊、單字和錯誤 →",
     title: "複習",
     subtitle: "句塊、單字、教材句子和錯誤都用同一套間隔複習排程。",
