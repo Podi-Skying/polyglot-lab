@@ -125,10 +125,14 @@ function Choose({ quiz, result, onAnswer }: { quiz: Extract<Quiz, { kind: "choos
   return (
     <div>
       <p className="text-sm text-muted">{Q.choose}</p>
-      <p className="mt-2 text-xl leading-relaxed font-medium break-words">
-        {quiz.before}
-        <span className="mx-1 inline-block min-w-16 border-b-2 border-[var(--primary)] text-center text-[var(--primary)]">{result !== null ? quiz.answer : " "}</span>
-        {quiz.after}
+      <p className="mt-2 flex items-start gap-2 text-xl leading-relaxed font-medium">
+        <span className="min-w-0 flex-1 break-words">
+          {quiz.before}
+          <span className="mx-1 inline-block min-w-16 border-b-2 border-[var(--primary)] text-center text-[var(--primary)]">{result !== null ? quiz.answer : " "}</span>
+          {quiz.after}
+        </span>
+        {/* The gap is read as a pause. */}
+        <SayButton text={`${quiz.before}______${quiz.after}`} label={Q.listen} />
       </p>
       <div className="mt-4 grid grid-cols-2 gap-2">
         {quiz.options.map((o) => {

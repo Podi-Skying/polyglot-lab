@@ -2,6 +2,7 @@
 
 import { isJapanesePromptUnit } from "@/lib/japanese/bookSentences";
 import { SentenceQuiz } from "@/components/review/SentenceQuiz";
+import { LangSay } from "@/components/game/SayButton";
 import { glossOf } from "@/lib/cards/gloss";
 import { dictionaryExampleOf } from "@/lib/cards/training";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -37,6 +38,7 @@ const WORD_QUIZ = {
   wrong: "Not quite. The word is: {a}",
   revealed: "The word is: {a}",
   next: "Next",
+  listen: "Listen",
 } as const;
 
 /** A vocabulary card's level replayed from its saved answers and reviews (the same rule as everywhere else). */
@@ -292,9 +294,12 @@ export function ReviewSession({
               </p>
             )}
             {test.sentence && (
-              <p className="mt-2 break-words text-text/85 italic" lang={lang?.code}>
-                <span className="sr-only">{WORD_QUIZ.sentence}: </span>
-                {test.sentence}
+              <p className="mt-2 flex items-start gap-2 text-text/85 italic" lang={lang?.code}>
+                <span className="min-w-0 flex-1 break-words">
+                  <span className="sr-only">{WORD_QUIZ.sentence}: </span>
+                  {test.sentence}
+                </span>
+                <LangSay text={test.sentence} lang={lang?.code} label={WORD_QUIZ.listen} />
               </p>
             )}
             <form
@@ -336,11 +341,19 @@ export function ReviewSession({
                     {verdict === "right" ? WORD_QUIZ.correct : fmt(verdict === "revealed" ? WORD_QUIZ.revealed : WORD_QUIZ.wrong, { a: current.item.word })}
                   </p>
                   <div className="mt-4 border-t border-border pt-4">
-                    <p className="text-2xl font-semibold break-words" lang={lang?.code}>
-                      {current.item.word}
-                      {current.item.pronunciation && current.item.pronunciation !== current.item.word && <span className="ml-2 text-base font-normal text-muted">{current.item.pronunciation}</span>}
+                    <p className="flex items-center gap-1 text-2xl font-semibold" lang={lang?.code}>
+                      <span className="min-w-0 break-words">
+                        {current.item.word}
+                        {current.item.pronunciation && current.item.pronunciation !== current.item.word && <span className="ml-2 text-base font-normal text-muted">{current.item.pronunciation}</span>}
+                      </span>
+                      <LangSay text={current.item.word} lang={lang?.code} label={WORD_QUIZ.listen} />
                     </p>
-                    {current.item.exampleSentence && <p className="mt-1 text-sm text-muted" lang={lang?.code}>{current.item.exampleSentence}</p>}
+                    {current.item.exampleSentence && (
+                      <p className="mt-1 flex items-start gap-2 text-sm text-muted" lang={lang?.code}>
+                        <span className="min-w-0 flex-1">{current.item.exampleSentence}</span>
+                        <LangSay text={current.item.exampleSentence} lang={lang?.code} label={WORD_QUIZ.listen} />
+                      </p>
+                    )}
                   </div>
                   <Button type="submit" variant="primary" className="mt-5 w-full">
                     {WORD_QUIZ.next}
@@ -352,7 +365,7 @@ export function ReviewSession({
         ) : bookQuiz && current.kind === "unit" ? (
           <SentenceQuiz key={current.card.id} unit={current.item} today={today} ladder={ladder} onNext={nextAfterTest} />
         ) : (
-          <Front item={current} langName={lang?.name ?? ""} />
+          <Front item={current} langName={lang?.name ?? ""} langCode={lang?.code} />
         )}
 
         {current.kind === "unit" && !bookQuiz && (
@@ -381,7 +394,7 @@ export function ReviewSession({
         ) : (
           <>
             <div className="mt-5 border-t border-border pt-5">
-              <Back item={current} />
+              <Back item={current} langCode={lang?.code} />
               {current.kind === "unit" && (
                 <>
                   {score && <RecallFeedback score={score} />}
@@ -446,14 +459,24 @@ export function ReviewSession({
   );
 }
 
-function Front({ item, langName }: { item: ReviewItem; langName: string }) {
+function Front({ item, langName, langCode }: { item: ReviewItem; langName: string; langCode?: string }) {
   const { t } = useI18n();
   const L = t.learn;
   switch (item.kind) {
     case "chunk":
-      return <p className="text-2xl font-semibold break-words">{item.item.expression}</p>;
+      return (
+        <p className="flex items-center gap-2 text-2xl font-semibold" lang={langCode}>
+          <span className="min-w-0 break-words">{item.item.expression}</span>
+          <LangSay text={item.item.expression} lang={langCode} />
+        </p>
+      );
     case "vocabulary":
-      return <p className="text-3xl font-semibold break-words">{item.item.word}</p>;
+      return (
+        <p className="flex items-center gap-2 text-3xl font-semibold" lang={langCode}>
+          <span className="min-w-0 break-words">{item.item.word}</span>
+          <LangSay text={item.item.word} lang={langCode} />
+        </p>
+      );
     case "unit":
       return (
         <>
@@ -471,14 +494,17 @@ function Front({ item, langName }: { item: ReviewItem; langName: string }) {
   }
 }
 
-function Back({ item }: { item: ReviewItem }) {
+function Back({ item, langCode }: { item: ReviewItem; langCode?: string }) {
   const { t } = useI18n();
   const L = t.learn;
-  const row = (label: string, value?: string) =>
+  const row = (label: string, value?: string, say = false) =>
     value ? (
       <div className="mt-2">
         <dt className="text-xs text-muted">{label}</dt>
-        <dd className="break-words">{value}</dd>
+        <dd className="flex items-start gap-2">
+          <span className="min-w-0 flex-1 break-words">{value}</span>
+          {say && <LangSay text={value} lang={langCode} />}
+        </dd>
       </div>
     ) : null;
   switch (item.kind) {
@@ -487,8 +513,9 @@ function Back({ item }: { item: ReviewItem }) {
         <dl>
           <p className="text-lg font-medium">{item.item.translation}</p>
           {item.item.examples.slice(0, 3).map((ex) => (
-            <p key={ex} className="mt-1 text-sm italic text-muted">
-              {ex}
+            <p key={ex} className="mt-1 flex items-start gap-2 text-sm italic text-muted" lang={langCode}>
+              <span className="min-w-0 flex-1">{ex}</span>
+              <LangSay text={ex} lang={langCode} />
             </p>
           ))}
           {row(L.library.usageNotes, item.item.usageNotes)}
@@ -501,7 +528,7 @@ function Back({ item }: { item: ReviewItem }) {
           <dl lang="en">
             <p className="text-lg font-medium">{[item.item.partOfSpeech, glossOf(item.item)].filter(Boolean).join(" · ") || item.item.word}</p>
             {row("Pronunciation", item.item.pronunciation)}
-            {row("Example", item.item.exampleSentence ?? dictionaryExampleOf(item.item))}
+            {row("Example", item.item.exampleSentence ?? dictionaryExampleOf(item.item), true)}
             {row("Collocations", item.item.collocations?.join(" · "))}
             {row("Synonyms", item.item.dictionary?.synonyms?.join(" · "))}
           </dl>
@@ -510,7 +537,18 @@ function Back({ item }: { item: ReviewItem }) {
         <dl>
           <p className="text-lg font-medium">{[item.item.partOfSpeech, item.item.translation].filter(Boolean).join(" · ")}</p>
           {row(L.review.pronunciation, item.item.pronunciation)}
-          {row(L.review.example, [item.item.exampleSentence, item.item.exampleTranslation].filter(Boolean).join(" — ") || undefined)}
+          {item.item.exampleSentence && (
+            <div className="mt-2">
+              <dt className="text-xs text-muted">{L.review.example}</dt>
+              <dd className="flex items-start gap-2">
+                <span className="min-w-0 flex-1 break-words">
+                  <span lang={langCode}>{item.item.exampleSentence}</span>
+                  {item.item.exampleTranslation && <span className="text-muted"> — {item.item.exampleTranslation}</span>}
+                </span>
+                <LangSay text={item.item.exampleSentence} lang={langCode} />
+              </dd>
+            </div>
+          )}
           {row(L.review.mnemonic, item.item.mnemonic)}
         </dl>
       );
@@ -518,7 +556,10 @@ function Back({ item }: { item: ReviewItem }) {
       return (
         <dl>
           <dt className="text-xs text-muted">{L.review.reference}</dt>
-          <dd className="text-lg font-medium break-words">{item.item.content}</dd>
+          <dd className="flex items-start gap-2 text-lg font-medium" lang={langCode}>
+            <span className="min-w-0 flex-1 break-words">{item.item.content}</span>
+            <LangSay text={item.item.content} lang={langCode} />
+          </dd>
           {row(L.unit.pattern, item.item.pattern)}
           {row(L.unit.grammarNotes, item.item.grammarNotes)}
         </dl>
@@ -526,7 +567,10 @@ function Back({ item }: { item: ReviewItem }) {
     case "mistake":
       return (
         <dl>
-          <p className="text-lg font-medium text-success break-words">{item.item.correction}</p>
+          <p className="flex items-start gap-2 text-lg font-medium text-success" lang={langCode}>
+            <span className="min-w-0 flex-1 break-words">{item.item.correction}</span>
+            <LangSay text={item.item.correction} lang={langCode} />
+          </p>
           {row(L.review.explanation, item.item.explanation)}
         </dl>
       );
