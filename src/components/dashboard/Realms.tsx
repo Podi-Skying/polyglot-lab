@@ -5,7 +5,7 @@ import { openPortal } from "@/components/fx/PortalTransition";
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { useHallText } from "@/components/english/text";
 import { LEVEL_UP_EVENT } from "@/components/fx/LevelUpWatcher";
-import { ChevronRight, Clock, Flame, Settings, Swords, Target, Zap } from "lucide-react";
+import { Check, ChevronRight, Clock, Flame, Moon, ScrollText, Settings, Swords, Target, Zap } from "lucide-react";
 import type { ProficiencyRecord } from "@/types";
 import { fmt, useI18n } from "@/i18n";
 import type { PlayerProgress } from "@/lib/game/progress";
@@ -114,14 +114,75 @@ function WorkshopLink({ href, children }: { href?: string; children: ReactNode }
 }
 
 const QUEST_GLOW: Record<NonNullable<Quest["kind"]>, string> = { review: "#8fc3ff", learn: "#ebc98f", boss: "#b79cf0" };
+/** The rest state: quiet moonlight instead of a call to act. */
+const MOON = "#cdd6e6";
+
+export interface SideQuest {
+  kind: "grammar" | "sleep" | "boss";
+  title: string;
+  detail: string;
+  href: string;
+}
+
+const SIDE_ICON = { grammar: ScrollText, sleep: Moon, boss: Swords } as const;
+const SIDE_TONE = { grammar: "#ebc98f", sleep: "#9fb4d8", boss: "#b79cf0" } as const;
+
+/** Remembered when the portal is entered, so coming home can show what the trip earned. */
+const TRIP_KEY = "pl-portal-trip";
+interface Trip {
+  lang: string;
+  day: string;
+  exp: number;
+}
+
+/**
+ * Coming back from a quest: when today's EXP grew since the portal was entered, the portal shows a check
+ * and the EXP gained, once; the next quest's glow then comes up. Returns the EXP gained while it shows.
+ */
+function useTripReturn(lang: string, today: string, todayExp: number): number {
+  const [gain, setGain] = useState(0);
+  useEffect(() => {
+    let trip: Trip | null = null;
+    try {
+      trip = JSON.parse(sessionStorage.getItem(TRIP_KEY) ?? "null");
+    } catch {
+      trip = null;
+    }
+    if (!trip || trip.lang !== lang) return;
+    sessionStorage.removeItem(TRIP_KEY);
+    if (trip.day !== today || todayExp <= trip.exp) return;
+    setGain(todayExp - trip.exp);
+    const id = window.setTimeout(() => setGain(0), 2600);
+    return () => window.clearTimeout(id);
+    // Read once, when home opens with today's EXP known.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return gain;
+}
 
 /**
  * The portal hall: one language world, one way in. The portal glows in the colour of today's step (blue
  * review, gold learning, violet boss), carries its count like a quest marker, and touching it draws you
- * straight into that step. Under it, the step itself; below that, quiet progress. Levels live on the
- * growth page; here only one line points there.
+ * straight into that step. Under it, the step itself and up to three side quests; below that, the Memory
+ * Tower. With nothing left today the portal rests in moonlight. Levels live on the growth page.
  */
-export function RealmCard({ realm, quest, quickHref }: { realm: RealmInfo; quest: Quest | null; quickHref: string }) {
+export function RealmCard({
+  realm,
+  quest,
+  quickHref,
+  side = [],
+  todayExp = 0,
+  today = "",
+  tomorrowDue = 0,
+}: {
+  realm: RealmInfo;
+  quest: Quest | null;
+  quickHref: string;
+  side?: SideQuest[];
+  todayExp?: number;
+  today?: string;
+  tomorrowDue?: number;
+}) {
   const { t } = useI18n();
   const portalRef = useRef<HTMLImageElement>(null);
   const H = t.learn.home;
@@ -129,16 +190,20 @@ export function RealmCard({ realm, quest, quickHref }: { realm: RealmInfo; quest
   const HG = useHallText();
   const en = realm.lang === "en";
   const href = quest?.href ?? realm.href;
+  const gain = useTripReturn(realm.lang, today, todayExp);
+  const resting = !quest;
   const enter = (e: ReactMouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
+    try {
+      sessionStorage.setItem(TRIP_KEY, JSON.stringify({ lang: realm.lang, day: today, exp: todayExp } satisfies Trip));
+    } catch {
+      /* private mode: no return feedback */
+    }
     openPortal({ lang: realm.lang, from: portalRef.current, href });
   };
-  const glow = QUEST_GLOW[quest?.kind ?? "learn"];
+  const glow = resting ? MOON : QUEST_GLOW[quest?.kind ?? "learn"];
   const titleId = `realm-${realm.lang}`;
-  const { leitner } = realm;
-  const maxBox = Math.max(1, ...leitner.boxes);
-  const placed = leitner.boxes.reduce((a, b) => a + b, 0);
   const level = realm.self ? `${realm.self.framework} ${realm.self.value}` : null;
   return (
     <OrnateFrame tone="soft" className="overflow-hidden p-0">
@@ -161,20 +226,43 @@ export function RealmCard({ realm, quest, quickHref }: { realm: RealmInfo; quest
             href={href}
             onClick={enter}
             aria-label={quest ? `${H.enterStart} · ${quest.title}` : H.enterStart}
-            className="realm-portal realm-portal--hero relative mt-1 rounded-[2rem] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--gold)]"
+            className={`realm-portal realm-portal--hero relative mt-1 rounded-[2rem] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--gold)] ${gain ? "realm-portal--done" : ""} ${resting ? "realm-portal--rest" : ""}`}
           >
             <span aria-hidden className="realm-portal__aura" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img ref={portalRef} src={art(en ? "portal-en" : "portal-ja")} alt="" className="relative h-44 w-36 object-contain sm:h-56 sm:w-44" />
-            {quest && (
-              <span aria-hidden className="realm-portal__badge">
-                {quest.count ?? "!"}
+            <img ref={portalRef} src={art(en ? "portal-en" : "portal-ja")} alt="" className="realm-portal__img relative h-44 w-36 object-contain sm:h-56 sm:w-44" />
+            {gain > 0 ? (
+              <span aria-hidden className="realm-portal__badge realm-portal__badge--done">
+                <Check className="size-5" strokeWidth={3} />
+              </span>
+            ) : (
+              quest && (
+                <span aria-hidden className="realm-portal__badge">
+                  {quest.count ?? "!"}
+                </span>
+              )
+            )}
+            {gain > 0 && (
+              <span aria-hidden className="realm-portal__gain">
+                +{gain} EXP
               </span>
             )}
           </Link>
-          <p className="mt-1 text-sm text-[var(--quest)]">{H.touchPortal}</p>
-          {quest ? (
+          {gain > 0 && (
+            <p role="status" className="sr-only">
+              {H.questDone} · +{gain} EXP
+            </p>
+          )}
+          {resting ? (
             <>
+              <p id="main-quest" className="font-display mt-3 text-xl leading-snug text-text sm:text-2xl">
+                {H.restTitle}
+              </p>
+              <p className="mt-2 text-sm text-muted tabular-nums">{tomorrowDue ? fmt(H.restTomorrow, { n: tomorrowDue }) : H.restNone}</p>
+            </>
+          ) : (
+            <>
+              <p className="mt-1 text-sm text-[var(--quest)]">{gain ? H.questDone : H.touchPortal}</p>
               <h3 id="main-quest" className="mt-3 text-xs tracking-wide text-muted">
                 {H.questTitle}
                 {quest.regionName && <span className="text-text/70"> · {quest.regionName}</span>}
@@ -192,8 +280,6 @@ export function RealmCard({ realm, quest, quickHref }: { realm: RealmInfo; quest
                 </span>
               </p>
             </>
-          ) : (
-            <p id="main-quest" className="mt-3 text-sm text-text/80">{t.learn.today.nothingNext}</p>
           )}
           <p className="mt-3 flex flex-wrap items-center justify-center gap-x-2 text-sm">
             <Link href={quickHref} className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[var(--mist)] hover:bg-white/5">
@@ -208,7 +294,34 @@ export function RealmCard({ realm, quest, quickHref }: { realm: RealmInfo; quest
           </p>
         </section>
 
-        {/* Quiet progress: the workshop or hall, and the seven boxes. */}
+        {side.length > 0 && (
+          <section aria-label={H.sideTitle} className="border-t border-white/10 px-4 py-4 sm:px-5">
+            <h3 className="sr-only">{H.sideTitle}</h3>
+            <ul className={`grid gap-2 ${side.length === 1 ? "" : side.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
+              {side.map((x) => {
+                const Icon = SIDE_ICON[x.kind];
+                return (
+                  <li key={x.kind}>
+                    <Link
+                      href={x.href}
+                      className="side-quest flex min-h-14 items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--gold)]"
+                      style={{ ["--side" as string]: SIDE_TONE[x.kind] }}
+                    >
+                      <Icon className="size-5 shrink-0 text-[var(--side)]" aria-hidden />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm text-text">{x.title}</span>
+                        <span className="block truncate text-xs text-muted tabular-nums">{x.detail}</span>
+                      </span>
+                      <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+
+        {/* Quiet progress: the workshop or hall, and the Memory Tower. */}
         <div className="grid gap-4 border-t border-white/10 p-4 sm:grid-cols-2 sm:p-5">
           {realm.workshop && (
             <section aria-label={H.workshopTitle}>
@@ -235,30 +348,64 @@ export function RealmCard({ realm, quest, quickHref }: { realm: RealmInfo; quest
               </dl>
             </section>
           )}
-          <section aria-label={H.leitnerTitle}>
-            <div className="flex items-baseline justify-between gap-2">
-              <h3 className="text-xs font-semibold tracking-wide text-muted">{H.leitnerTitle}</h3>
-              <p className={`text-sm font-medium tabular-nums ${leitner.due ? "text-[var(--gold)]" : "text-text/70"}`}>{leitner.due ? fmt(H.dueToday, { n: leitner.due }) : H.nothingDue}</p>
-            </div>
-            {placed > 0 ? (
-              <ol className="mt-2 flex h-12 items-end gap-1" aria-label={H.boxes}>
-                {leitner.boxes.map((n, i) => (
-                  <li key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-0.5" aria-label={fmt(H.boxLabel, { b: i + 1, n })}>
-                    <span aria-hidden className="w-full rounded-t-sm bg-[var(--mist)]" style={{ height: `${(n / maxBox) * 70}%`, minHeight: n ? 3 : 1, opacity: 0.35 + (i / 6) * 0.65 }} />
-                    <span aria-hidden className="text-xs leading-none text-muted tabular-nums">
-                      {i + 1}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="mt-1 text-sm text-muted">{H.noCards}</p>
-            )}
-            {leitner.pending > 0 && <p className="mt-1.5 text-xs text-muted tabular-nums">{fmt(H.pending, { n: leitner.pending })}</p>}
-          </section>
+          <MemoryTower leitner={realm.leitner} href={en ? "/collection/" : (realm.workshop?.vocabHref ?? "/grammar/words/")} showPending={!en} />
         </div>
       </article>
     </OrnateFrame>
+  );
+}
+
+/**
+ * The seven Leitner boxes as a seven-floor tower: Box 1 at the base, Box 7 at the top. Each floor glows
+ * by how many cards live there. Touching it opens the card album.
+ */
+function MemoryTower({ leitner, href, showPending }: { leitner: LeitnerSummary; href: string; showPending: boolean }) {
+  const { t } = useI18n();
+  const H = t.learn.home;
+  const max = Math.max(1, ...leitner.boxes);
+  const placed = leitner.boxes.reduce((a, b) => a + b, 0);
+  const floors = leitner.boxes.map((n, i) => ({ n, b: i + 1 })).reverse();
+  return (
+    <section aria-label={H.towerTitle}>
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="text-xs font-semibold tracking-wide text-muted">{H.towerTitle}</h3>
+        <p className={`text-sm font-medium tabular-nums ${leitner.due ? "text-[var(--gold)]" : "text-text/70"}`}>{leitner.due ? fmt(H.dueToday, { n: leitner.due }) : H.nothingDue}</p>
+      </div>
+      {placed > 0 ? (
+        <Link href={href} aria-label={`${H.towerTitle} · ${H.towerOpen}`} className="memory-tower mt-2 flex items-end gap-3 rounded-xl px-1 py-1 focus-visible:outline-2 focus-visible:outline-[var(--gold)]">
+          <ol className="flex w-24 shrink-0 flex-col items-center gap-[3px]" aria-hidden>
+            <li className="memory-tower__spire" />
+            {floors.map(({ n, b }) => {
+              const lit = n / max;
+              return (
+                <li
+                  key={b}
+                  className="memory-tower__floor"
+                  title={fmt(H.towerFloor, { b, n })}
+                  style={{ width: `${56 + (7 - b) * 7}%`, ["--lit" as string]: n ? 0.22 + lit * 0.78 : 0.06 }}
+                />
+              );
+            })}
+          </ol>
+          <span className="min-w-0 flex-1">
+            <ul className="space-y-0.5 text-xs text-text/80 tabular-nums">
+              {floors
+                .filter(({ n }) => n > 0)
+                .map(({ n, b }) => (
+                  <li key={b}>{fmt(H.towerFloor, { b, n })}</li>
+                ))}
+            </ul>
+            <span className="mt-1.5 inline-flex items-center gap-0.5 text-xs text-[var(--mist)]">
+              {H.towerOpen}
+              <ChevronRight className="size-3.5" aria-hidden />
+            </span>
+          </span>
+        </Link>
+      ) : (
+        <p className="mt-1 text-sm text-muted">{H.noCards}</p>
+      )}
+      {showPending && leitner.pending > 0 && <p className="mt-1.5 text-xs text-muted tabular-nums">{fmt(H.pending, { n: leitner.pending })}</p>}
+    </section>
   );
 }
 

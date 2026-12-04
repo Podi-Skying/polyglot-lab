@@ -789,3 +789,57 @@ html[data-fx="reduced"] .sin-aura { display: none; }
 /* Furigana: small, quiet readings above kanji (book sentences). */
 .jp-ruby ruby { ruby-position: over; }
 .jp-ruby rt { font-size: 0.5em; color: var(--text-muted, #aab4c0); letter-spacing: 0; font-weight: 400; }
+
+/* Home: coming back from a quest. A check on the portal, the EXP earned rising once, then the next glow. */
+.realm-portal--done .realm-portal__aura { animation: portal-aura-in 700ms ease-out 900ms both; }
+.realm-portal__badge--done { background: var(--success, #7fc8a0); animation: portal-check 420ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.realm-portal__gain {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  translate: -50% 0;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  background: rgba(16, 21, 31, 0.82);
+  color: var(--gold);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  animation: portal-gain 2400ms ease-out both;
+}
+@keyframes portal-aura-in { from { opacity: 0; } to { opacity: 0.9; } }
+@keyframes portal-check { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes portal-gain {
+  0% { opacity: 0; transform: translateY(8px) scale(0.9); }
+  15% { opacity: 1; transform: translateY(0) scale(1.08); }
+  25% { transform: scale(1); }
+  75% { opacity: 1; transform: translateY(-6px); }
+  100% { opacity: 0; transform: translateY(-14px); }
+}
+/* Rest: the portal sleeps in moonlight. No badge, softer colour, no pull to act. */
+.realm-portal--rest .realm-portal__img { filter: saturate(0.5) brightness(0.85); }
+.realm-portal--rest .realm-portal__aura { opacity: 0.55; }
+@media (prefers-reduced-motion: reduce) {
+  .realm-portal--done .realm-portal__aura,
+  .realm-portal__badge--done { animation: none; }
+  .realm-portal__gain { animation: portal-gain-reduced 2400ms linear both; }
+  @keyframes portal-gain-reduced { 0%, 100% { opacity: 0; } 10%, 80% { opacity: 1; } }
+}
+
+/* Home: side quests. */
+.side-quest:active { background: rgba(255, 255, 255, 0.06); }
+@media (hover: hover) {
+  .side-quest:hover { border-color: color-mix(in srgb, var(--side) 45%, transparent); background: rgba(255, 255, 255, 0.05); }
+}
+
+/* Home: the Memory Tower. Seven floors, Box 1 at the base; each floor lit by how many cards it holds. */
+.memory-tower__spire { width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 10px solid color-mix(in srgb, var(--gold) 70%, transparent); }
+.memory-tower__floor {
+  height: 9px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--mist) calc(var(--lit) * 100%), #1a2230);
+  box-shadow: 0 0 calc(var(--lit) * 10px) -2px color-mix(in srgb, var(--mist) calc(var(--lit) * 80%), transparent);
+}
+@media (hover: hover) {
+  .memory-tower:hover .memory-tower__floor { filter: brightness(1.15); }
+}

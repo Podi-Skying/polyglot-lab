@@ -11,7 +11,7 @@ import { TaskList } from "@/components/dashboard/TaskList";
 import { TodayProgress } from "@/components/dashboard/TodayProgress";
 import { type Quest } from "@/components/dashboard/Adventure";
 import { Loading } from "@/components/ui/Loading";
-import { HomeHeader, RealmCard, WorldProgress, type LeitnerSummary, type RealmInfo, type WorldRow } from "@/components/dashboard/Realms";
+import { HomeHeader, RealmCard, WorldProgress, type LeitnerSummary, type RealmInfo, type SideQuest, type WorldRow } from "@/components/dashboard/Realms";
 import { StudyLog } from "@/components/dashboard/StudyLog";
 import { hintText } from "@/components/dashboard/hintText";
 import { bossById, DISCOVERY_BATCH, PLACEMENT_ROUND, REGIONS, SIN_GATE, themeById, TRAINING_ROUND } from "@/data/realms";
@@ -31,7 +31,7 @@ import { placementEstimate, recordsFor } from "@/lib/game/proficiency";
 import { getDB } from "@/lib/db";
 import { useActiveLang } from "@/lib/activeLang";
 import { regenerateDailyPlan } from "@/lib/db/actions";
-import { parseDateKey } from "@/lib/dates";
+import { addDays, parseDateKey } from "@/lib/dates";
 import { isRestDay } from "@/lib/scheduling/plan";
 import { buildTaskHints } from "@/lib/review/hints";
 import { countEvidence, taskEvidence } from "@/lib/evidence/tasks";
@@ -272,6 +272,42 @@ export default function DashboardPage() {
         : { label: fmt(H.nextTrain, { region: N.sin(sinNext.sin), have: sinNext.gate.atLevel, need: SIN_GATE.atLevel }), href: `/train/?theme=${sinNext.sin.id}` }
       : { label: H.nextDone, href: "/world/" };
   const collected = data.vocabulary.filter((v) => v.languageId === "lang-en").length;
+
+  // Side quests: up to three small ways in beside the main one (grammar, sleeping cards, the boss gate).
+  const side: SideQuest[] = [];
+  if (en) {
+    const done = egLearned(egAttempts).size;
+    if (egDue > 0) side.push({ kind: "grammar", title: HG.title, detail: fmt(H.sideGrammarDue, { n: egDue }), href: "/english-grammar/play/?review=1" });
+    else if (done < EG_POINTS.length) side.push({ kind: "grammar", title: HG.title, detail: fmt(H.sideGrammarNext, { done, total: EG_POINTS.length }), href: "/english-grammar/" });
+  } else if (japanese) {
+    const done = [...grammarStates.values()].filter((m) => m.attempts > 0).length;
+    if (grammarDue > 0) side.push({ kind: "grammar", title: H.sideGrammar, detail: fmt(H.sideGrammarDue, { n: grammarDue }), href: "/grammar/play/?review=1" });
+    else if (done < GRAMMAR_POINTS.length) side.push({ kind: "grammar", title: H.sideGrammar, detail: fmt(H.sideGrammarNext, { done, total: GRAMMAR_POINTS.length }), href: "/grammar/" });
+  }
+  const sleeping = sins.reduce((sum, x) => sum + x.pending, 0);
+  if (en && sleeping > 0)
+    side.push({
+      kind: "sleep",
+      title: fmt(H.sideSleeping, { n: sleeping }),
+      detail: retest ? fmt(H.sideWake, { n: Math.min(PLACEMENT_ROUND, retest.left) }) : H.sideWakeTomorrow,
+      href: retest ? `/train/?theme=${retest.sin.id}&retest=1` : "/collection/",
+    });
+  if (en && !rs.cleared)
+    side.push({
+      kind: "boss",
+      title: H.sideBoss,
+      detail: rs.gate.open
+        ? H.sideBossOpen
+        : collectReq && !collectReq.met
+          ? fmt(H.sideBossCollect, { n: collectReq.need - collectReq.have })
+          : fmt(H.sideBossTrain, { n: Math.max(0, (trainedReq?.need ?? 0) - (trainedReq?.have ?? 0)) }),
+      href: rs.gate.open ? `/boss/?id=${boss.id}` : nextGoal.href,
+    });
+  // The main quest is not repeated as a side quest.
+  const sideQuests = side.filter((x) => x.href !== quest?.href).slice(0, 3);
+  // For the rest state: what comes due tomorrow.
+  const tomorrow = addDays(today, 1);
+  const tomorrowDue = data.cards.filter((c) => activeIds.has(c.languageId) && c.dueDate > today && c.dueDate <= tomorrow && !(c.itemType === "vocabulary" && !data.mastery.get(c.itemId)?.attempts)).length;
   const menu = (
     <Menu
       label={t.learn.today.pageMenu}
@@ -315,7 +351,7 @@ export default function DashboardPage() {
       {/* The world of the portal chosen in the sidebar: its level by source and its review state. */}
       <div className="mt-5">
         {realms.filter((r) => r.lang === lang).map((r) => (
-          <RealmCard key={r.lang} realm={r} quest={quest} quickHref={quickHref(hasCards, hints)} />
+          <RealmCard key={r.lang} realm={r} quest={quest} quickHref={quickHref(hasCards, hints)} side={sideQuests} todayExp={player.today.total} today={today} tomorrowDue={tomorrowDue} />
         ))}
       </div>
       {en && (
