@@ -387,6 +387,7 @@ export const learnZh = {
     enterJa: "進入日語工房",
     enterStart: "走進傳送門，直接開始",
     enterHint: "接下來：{quest}",
+    touchPortal: "點傳送門開始冒險",
     levelTitle: "語言程度",
     self: "自評",
     official: "考試成績",

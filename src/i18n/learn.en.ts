@@ -383,6 +383,7 @@ export const learnEn: typeof learnZh = {
     enterJa: "Enter Japanese Realm",
     enterStart: "Step through the portal and start",
     enterHint: "Next: {quest}",
+    touchPortal: "Touch the portal to begin",
     levelTitle: "Language level",
     self: "Self-assessed",
     official: "Exam result",

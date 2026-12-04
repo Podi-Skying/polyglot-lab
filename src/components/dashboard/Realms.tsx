@@ -136,9 +136,15 @@ export function RealmCard({ realm, start }: { realm: RealmInfo; start?: { href: 
     <OrnateFrame tone="soft" className="flex h-full flex-col overflow-hidden p-0">
       <article aria-labelledby={titleId} className="flex h-full flex-col">
         <div className="relative flex flex-col items-center gap-2 border-b border-white/10 p-3 text-center sm:flex-row sm:gap-4 sm:p-5 sm:text-left" data-world={realm.lang}>
-          <Link href={href} onClick={enter} tabIndex={-1} aria-hidden className="realm-portal shrink-0 rounded-full">
+          {/* The portal is the way in: touch it and you are drawn straight into the next thing to learn. */}
+          <Link
+            href={href}
+            onClick={enter}
+            aria-label={start ? `${H.enterStart} · ${fmt(H.enterHint, { quest: start.title })}` : H.enterStart}
+            className="realm-portal shrink-0 rounded-3xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--gold)]"
+          >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img ref={portalRef} src={art(en ? "portal-en" : "portal-ja")} alt="" className="h-16 w-14 object-contain drop-shadow-[0_0_16px_rgba(235,201,143,0.35)] sm:h-24 sm:w-20" />
+            <img ref={portalRef} src={art(en ? "portal-en" : "portal-ja")} alt="" className="h-28 w-24 object-contain drop-shadow-[0_0_22px_rgba(235,201,143,0.4)] sm:h-36 sm:w-28" />
           </Link>
           <div className="min-w-0">
             <h2 id={titleId} className="font-display text-base leading-tight text-text sm:text-2xl" lang="en">
@@ -146,6 +152,10 @@ export function RealmCard({ realm, start }: { realm: RealmInfo; start?: { href: 
             </h2>
             <p className="mt-0.5 text-sm text-text/70" lang={en ? undefined : "ja"}>
               {en ? H.enRealmSub : H.jaRealmSub}
+            </p>
+            <p className="mt-2 text-sm text-[var(--gold)]" aria-hidden>
+              {H.touchPortal}
+              {start && <span className="block text-xs text-text/70">{fmt(H.enterHint, { quest: start.title })}</span>}
             </p>
           </div>
         </div>
@@ -246,15 +256,6 @@ export function RealmCard({ realm, start }: { realm: RealmInfo; start?: { href: 
             {leitner.pending > 0 && <p className="mt-1.5 text-xs text-[var(--warning)] tabular-nums">{fmt(H.pending, { n: leitner.pending })}</p>}
           </section>
 
-          {start && <p className="-mb-2 mt-auto truncate text-center text-xs text-muted">{fmt(H.enterHint, { quest: start.title })}</p>}
-          <Link
-            href={href}
-            onClick={enter}
-            className="btn-parchment mt-auto inline-flex h-11 w-full items-center justify-center gap-1 rounded-full px-3 text-sm sm:h-12 sm:px-6 sm:text-base transition-transform duration-100 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gold)]"
-          >
-            {H.enterStart}
-            <ChevronRight className="size-5" aria-hidden />
-          </Link>
         </div>
       </article>
     </OrnateFrame>
