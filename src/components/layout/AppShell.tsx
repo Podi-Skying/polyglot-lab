@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, BookOpen, Map as MapIcon, Settings, Sparkles, SquareLibrary } from "lucide-react";
+import { BarChart3, Map as MapIcon, Settings, Sparkles, SquareLibrary } from "lucide-react";
 import { useI18n } from "@/i18n";
 import { BASE_PATH } from "@/lib/basePath";
 import { Divider, PlantSilhouette } from "@/components/game/Ornament";
@@ -20,9 +20,8 @@ import { langOfPath, setActiveLang, useActiveLang, WORLD_HOME, type ActiveLang }
 // One list of places for the sidebar and the bottom bar, named as on the design board.
 const SIDE = [
   { href: "/", key: "explore", icon: Sparkles, match: ["/", "/review/"] },
-  { href: "/world/", key: "worldMap", icon: MapIcon, match: ["/world/", "/train/", "/boss/", "/battle/", "/grammar/", "/english-grammar/"] },
+  { href: "/world/", key: "worldMap", icon: MapIcon, match: ["/world/", "/train/", "/boss/", "/battle/", "/grammar/", "/english-grammar/", "/materials/", "/library/"] },
   { href: "/collection/", key: "cardBook", icon: SquareLibrary, match: ["/collection/"] },
-  { href: "/materials/", key: "learn", icon: BookOpen, match: ["/materials/", "/library/"] },
   { href: "/stats/", key: "growth", icon: BarChart3, match: ["/stats/"] },
 ] as const;
 const GEAR = { href: "/settings/", key: "settings", match: ["/settings/", "/languages/"] } as const;

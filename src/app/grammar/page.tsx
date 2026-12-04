@@ -1,5 +1,6 @@
 "use client";
 
+import { ArchiveLandmark } from "@/components/game/ArchiveLandmark";
 import { Loading } from "@/components/ui/Loading";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -89,6 +90,8 @@ export default function GrammarPage() {
           )}
         </div>
       </section>
+
+      <ArchiveLandmark />
 
       {japanese && (
         <section className="mt-5 rounded-3xl border border-white/10 bg-black/25 p-4 backdrop-blur-sm sm:p-5">

@@ -25,6 +25,7 @@ import { getDB } from "@/lib/db";
 import { deleteChunk, deleteMistake, deleteVocabulary, setMistakeResolved } from "@/lib/db/learning";
 import { reviewState, type ReviewState } from "@/lib/review/status";
 import { SectionSwitch } from "@/components/layout/SectionSwitch";
+import { ArchiveBack } from "@/components/game/ArchiveLandmark";
 
 type Tab = "chunks" | "vocabulary" | "mistakes";
 const FILTER_FROM = 10;
@@ -108,6 +109,7 @@ export default function LibraryPage() {
 
   return (
     <>
+      <ArchiveBack />
       <SectionSwitch section="learn" current="/library/" />
       <PageHeader
         title={L.library.title}

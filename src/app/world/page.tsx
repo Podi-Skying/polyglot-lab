@@ -21,6 +21,7 @@ import { useHallText } from "@/components/english/text";
 import { EG_POINTS, isEnglishGrammarId } from "@/data/englishGrammar";
 import { dueEnglishGrammar, egLearned } from "@/lib/english/grammar";
 import { BookMarked } from "lucide-react";
+import { ArchiveLandmark } from "@/components/game/ArchiveLandmark";
 
 
 export default function WorldPage() {
@@ -66,6 +67,8 @@ export default function WorldPage() {
           </Link>
         );
       })()}
+
+      <ArchiveLandmark />
 
       <div className="mt-6 space-y-4">
         {REGIONS.map((region) => {

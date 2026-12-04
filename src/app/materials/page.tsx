@@ -19,6 +19,7 @@ import { COURSE_FRAMES } from "@/data/courses";
 import { createCourseFromFrame } from "@/lib/db/learning";
 import { isUnitReady } from "@/lib/scheduling/units";
 import { SectionSwitch } from "@/components/layout/SectionSwitch";
+import { ArchiveBack } from "@/components/game/ArchiveLandmark";
 
 export default function MaterialsPage() {
   const { t, locale } = useI18n();
@@ -66,6 +67,7 @@ export default function MaterialsPage() {
 
   return (
     <>
+      <ArchiveBack />
       <SectionSwitch section="learn" current="/materials/" />
       <PageHeader
         title={L.materials.title}
