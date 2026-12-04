@@ -97,9 +97,9 @@ const CEFR_TONE: Record<CefrLevel, string> = {
 /** A word's CEFR level as a small tag, e.g. B2. `level` null = the word is in neither open list. */
 export function CefrBadge({ level, className = "" }: { level: CefrLevel | null; className?: string }) {
   const { t } = useI18n();
-  if (!level) return <span className={`text-[0.68rem] tracking-wide text-muted ${className}`} title={t.learn.game.cefrNotListedHint}>{t.learn.game.cefrNotListed}</span>;
+  if (!level) return <span className={`text-xs tracking-wide text-muted ${className}`} title={t.learn.game.cefrNotListedHint}>{t.learn.game.cefrNotListed}</span>;
   return (
-    <span className={`inline-flex h-5 items-center rounded-md border px-1.5 text-[0.7rem] font-semibold tabular-nums tracking-wide ${CEFR_TONE[level]} ${className}`} title={`CEFR ${level}`} aria-label={`CEFR ${level}`}>
+    <span className={`inline-flex h-5 items-center rounded-md border px-1.5 text-xs font-semibold tabular-nums tracking-wide ${CEFR_TONE[level]} ${className}`} title={`CEFR ${level}`} aria-label={`CEFR ${level}`}>
       {level}
     </span>
   );

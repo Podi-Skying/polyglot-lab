@@ -316,7 +316,7 @@ function CardDetail({ card, mastery, nextReview, onClose }: { card: Vocabulary; 
             {fmt(G.evidence, { n: mastery?.attempts ?? 0, r: mastery?.successfulRecallCount ?? 0, d: mastery?.successfulDelayedRecallCount ?? 0 })}
             {nextReview && <> · {fmt(G.nextReviewOn, { date: nextReview })}</>}
           </p>
-          {cefr && <p className="text-[0.7rem] leading-snug text-muted/80">{G.cefrSource}</p>}
+          {cefr && <p className="text-xs leading-snug text-muted/80">{G.cefrSource}</p>}
         </div>
 
         <Link href={`/train/?card=${encodeURIComponent(card.id)}`} className={`${realmSecondary} mt-5 w-full`}>

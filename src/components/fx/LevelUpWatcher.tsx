@@ -103,7 +103,7 @@ export function LevelUpWatcher() {
         <div className="levelup__bar" aria-hidden>
           <i style={{ width: `${Math.max(shown.pct, 3)}%` }} />
         </div>
-        <p className="mt-1 text-[0.68rem] text-muted">{X.levelUpNote}</p>
+        <p className="mt-1 text-xs text-muted">{X.levelUpNote}</p>
       </div>
       <button type="button" onClick={() => setShown(null)} aria-label={t.learn.common.close} className="-mt-1 -mr-1 flex size-9 shrink-0 items-center justify-center self-start rounded-full text-muted hover:bg-white/5 hover:text-text">
         <Close className="size-4" aria-hidden />

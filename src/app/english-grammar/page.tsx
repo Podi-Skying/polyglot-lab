@@ -101,7 +101,7 @@ export default function EnglishGrammarPage() {
                       {due.has(point.id) && <span className="text-[var(--warning)]">· {t.learn.game.due}</span>}
                     </p>
                     <details className="mt-1 text-xs text-muted">
-                      <summary className="cursor-pointer select-none">{H.rule}</summary>
+                      <summary className="cursor-pointer select-none py-1">{H.rule}</summary>
                       <p className="mt-1">{en ? point.ruleEn : point.rule}</p>
                       <p lang="en" className="mt-1 italic">{point.example}</p>
                     </details>

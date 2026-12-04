@@ -244,7 +244,7 @@ export function RealmCard({ realm, start }: { realm: RealmInfo; start?: { href: 
                 {leitner.boxes.map((n, i) => (
                   <li key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-0.5" aria-label={fmt(H.boxLabel, { b: i + 1, n })}>
                     <span aria-hidden className="w-full rounded-t-sm bg-[var(--mist)]" style={{ height: `${(n / maxBox) * 70}%`, minHeight: n ? 3 : 1, opacity: 0.35 + (i / 6) * 0.65 }} />
-                    <span aria-hidden className="text-[0.7rem] leading-none text-muted tabular-nums">
+                    <span aria-hidden className="text-xs leading-none text-muted tabular-nums">
                       {i + 1}
                     </span>
                   </li>

@@ -45,6 +45,38 @@
 html {
   -webkit-text-size-adjust: 100%;
   background-color: #0c1320;
+  /* Our own pressed states replace the grey tap flash. */
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* No double-tap-zoom wait on controls: a tap answers at once. */
+a, button, input, select, textarea, summary, label, [role="button"], [role="radio"], [role="tab"] {
+  touch-action: manipulation;
+}
+
+/* Every control answers on press, not on release: a slight dim the instant the pointer goes down. */
+:where(button, [role="button"], [role="radio"], [role="tab"], summary, a[class*="rounded"]):not(:disabled):active {
+  filter: brightness(0.88);
+  transition-duration: 0ms;
+}
+
+/* Fingers need 44 × 44: compact controls grow on touch screens, desktops keep the tighter layout. */
+@media (pointer: coarse) {
+  :where(button, a, input, select).h-9,
+  :where(button, a, input, select).min-h-9 {
+    height: auto;
+    min-height: 44px;
+  }
+  :where(button, a).size-9 {
+    width: 44px;
+    height: 44px;
+  }
+  summary {
+    padding-block: 12px;
+  }
+  [role="menuitem"] {
+    min-height: 44px;
+  }
 }
 
 body {
@@ -255,8 +287,10 @@ body {
   font-weight: 700;
   letter-spacing: 0.06em;
 }
-.btn-parchment:hover {
-  filter: brightness(1.05);
+@media (hover: hover) {
+  .btn-parchment:hover {
+    filter: brightness(1.05);
+  }
 }
 /* Floating light motes and a low mist; purely decorative, static when motion is reduced. */
 .realm-motes {
@@ -710,7 +744,9 @@ html[data-fx="reduced"] .sin-aura { display: none; }
 
 /* Home: the realm's portal picture is itself the way in. It answers the pointer at once. */
 .realm-portal { display: block; cursor: pointer; transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), filter 160ms ease-out; }
-.realm-portal:hover { transform: scale(1.06); filter: drop-shadow(0 0 10px rgba(235, 201, 143, 0.45)); }
+@media (hover: hover) {
+  .realm-portal:hover { transform: scale(1.06); filter: drop-shadow(0 0 10px rgba(235, 201, 143, 0.45)); }
+}
 .realm-portal:active { transform: scale(0.95); transition-duration: 80ms; }
 @media (prefers-reduced-motion: reduce) {
   .realm-portal, .realm-portal:hover, .realm-portal:active { transform: none; }

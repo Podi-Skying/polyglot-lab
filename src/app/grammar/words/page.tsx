@@ -115,7 +115,7 @@ function Words() {
               return (
                 <li key={w.key} className="flex items-center gap-3 rounded-xl border border-white/15 bg-gradient-to-b from-[#1a212b] to-[#121820] px-3 py-2">
                   <span lang="ja" className="flex min-w-12 shrink-0 flex-col items-center rounded-lg bg-white/5 px-2 py-1">
-                    <span className="text-[0.65rem] text-muted">{w.kana !== w.surface ? w.kana : " "}</span>
+                    <span className="text-xs text-muted">{w.kana !== w.surface ? w.kana : " "}</span>
                     <span className="font-semibold text-[var(--gold)]">{w.surface}</span>
                   </span>
                   <span className="min-w-0">

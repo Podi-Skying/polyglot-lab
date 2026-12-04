@@ -484,7 +484,7 @@ function SentenceRuby({ a, reading }: { a: Assembly; reading: Reading }) {
 function Dim<T extends string>({ label, value, options, names, onPick }: { label: string; value?: T; options: readonly T[]; names: Record<T, string>; onPick: (v: T) => void }) {
   return (
     <div role="group" aria-label={label}>
-      <span className="text-[0.7rem] text-muted">{label}</span>
+      <span className="text-xs text-muted">{label}</span>
       <div className="mt-0.5 grid grid-cols-2 gap-1 rounded-xl bg-black/30 p-1 ring-1 ring-white/5">
         {options.map((o) => (
           <button

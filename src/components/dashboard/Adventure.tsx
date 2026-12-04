@@ -296,7 +296,7 @@ export function WorldMini({ cleared, sins }: { cleared: Set<string>; sins: SinSt
               <li key={sin.id} className="relative flex flex-col items-center text-center" title={`${N.sin(sin)} · ${sin.character}`}>
                 <SinMedallion sin={sin} dim={!cards.length} className="size-10 text-base" />
                 <span className={`mt-0.5 text-xs ${cards.length ? "text-text" : "text-muted"}`}>{N.sin(sin)}</span>
-                {cards.length > 0 && <span className={`text-[0.65rem] tabular-nums ${pending ? "text-[var(--warning)]" : "text-muted"}`}>{pending ? `${pending}↻` : cards.length}</span>}
+                {cards.length > 0 && <span className={`text-xs tabular-nums ${pending ? "text-[var(--warning)]" : "text-muted"}`}>{pending ? `${pending}↻` : cards.length}</span>}
               </li>
             ))}
           </ol>

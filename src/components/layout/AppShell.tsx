@@ -228,7 +228,7 @@ function PortalSwitch({
             {!compact && (
               <span className="hidden text-center leading-tight lg:block">
                 <span className={`block text-xs font-semibold ${here ? "text-[#f7e6c4]" : "text-muted"}`}>{names[key]}</span>
-                <span className="block text-[0.65rem] text-muted">{subs[key]}</span>
+                <span className="block text-xs text-muted">{subs[key]}</span>
               </span>
             )}
           </button>
