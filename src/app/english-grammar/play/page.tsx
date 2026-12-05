@@ -12,6 +12,7 @@ import { useAppData } from "@/components/layout/AppProvider";
 import { SayButton } from "@/components/game/SayButton";
 import { EG_QUIZ, useHallText } from "@/components/english/text";
 import { StudyTimerBar } from "@/components/learning/StudyTimerBar";
+import { QuestHud, useQuestStreak } from "@/components/learning/QuestHud";
 import { RewardChest } from "@/components/fx/RewardChest";
 import { useFxText } from "@/components/fx/text";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
@@ -49,6 +50,10 @@ function Play() {
   const [round, setRound] = useState<{ items: EgRoundItem[]; before: Map<string, MasteryLevel>; lesson: EgChapterId | null; startedAt: string } | null>(null);
   const [lessonDone, setLessonDone] = useState(false);
   const [roundKey, setRoundKey] = useState(0);
+  // The cat, the streak and live EXP above each question (display only).
+  const quest = useQuestStreak();
+  const resetQuest = quest.reset;
+  useEffect(() => resetQuest(), [roundKey, resetQuest]);
   const built = useRef(-1);
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState(0);
@@ -131,7 +136,7 @@ function Play() {
   const chapterName = review ? t.nav.review : (EG_CHAPTERS.find((c) => c.id === cur.point.chapter)?.nameEn ?? "");
   const mastery = egMastery(attempts).get(cur.point.id);
 
-  const onAnswered = async (isCorrect: boolean, answer: string, hintUsed: boolean, revealed: boolean) => {
+  const onAnswered = async (isCorrect: boolean, answer: string, hintUsed: boolean, revealed: boolean): Promise<number> => {
     await recordCardAttempt({
       cardId: cur.point.id,
       languageId: english.id,
@@ -161,6 +166,7 @@ function Play() {
       );
     }
     if (isCorrect && !hintUsed && !revealed) setScore((s) => s + 1);
+    return quest.react(revealed ? "revealed" : isCorrect ? (hintUsed ? "assisted" : "correct") : "wrong");
   };
 
   return (
@@ -180,6 +186,7 @@ function Play() {
         <div className="mb-5 h-1 overflow-hidden rounded-full bg-white/10">
           <div className="h-full bg-[var(--primary)] transition-[width] duration-300" style={{ width: `${(index / round.items.length) * 100}%` }} />
         </div>
+        <QuestHud mood={quest.mood} streak={quest.streak} resetKey={roundKey} />
         <StudyTimerBar activeMs={timer.activeMs} status={timer.status} onPause={timer.pause} />
         <section key={`${roundKey}-${index}-${lessonDone}`} className="realm-rise mt-3 rune-panel rounded-3xl p-5 sm:p-6">
           {round.lesson && !lessonDone && index === 0 ? (
@@ -193,6 +200,7 @@ function Play() {
               last={index + 1 >= round.items.length}
               onNext={() => {
                 setIndex((i) => i + 1);
+                quest.settle();
                 startedAt.current = Date.now();
               }}
             />
@@ -260,7 +268,7 @@ function Question({
   point: EgPoint;
   item: EgItem;
   level: MasteryLevel | null;
-  onAnswered: (isCorrect: boolean, answer: string, hintUsed: boolean, revealed: boolean) => Promise<void>;
+  onAnswered: (isCorrect: boolean, answer: string, hintUsed: boolean, revealed: boolean) => Promise<number>;
   onNext: () => void;
   last: boolean;
 }) {
@@ -284,12 +292,12 @@ function Question({
   const settle = async (v: Verdict, answer: string) => {
     if (verdict) return;
     setVerdict(v);
-    await onAnswered(v === "correct" || v === "assisted", answer, hint, v === "revealed");
+    const combo = await onAnswered(v === "correct" || v === "assisted", answer, hint, v === "revealed");
     // The effect follows the saved answer; it decides nothing.
     requestAnimationFrame(() => {
       const el = document.querySelector("[data-fx-answer]");
       const mark = document.querySelector("[data-fx-mark]");
-      if (v === "correct") fx.success(el, mark);
+      if (v === "correct") fx.success(el, mark, combo);
       else if (v === "assisted") fx.success(el);
       else if (v === "wrong") fx.error(el, mark);
     });

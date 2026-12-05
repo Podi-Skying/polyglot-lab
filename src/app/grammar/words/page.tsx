@@ -14,6 +14,7 @@ import { useAppData } from "@/components/layout/AppProvider";
 import { useJaVoice } from "@/components/grammar/useJaVoice";
 import { JA_QUIZ, useShelfText } from "@/components/grammar/wordsText";
 import { StudyTimerBar } from "@/components/learning/StudyTimerBar";
+import { QuestHud, useQuestStreak } from "@/components/learning/QuestHud";
 import { RewardChest } from "@/components/fx/RewardChest";
 import { useFxText } from "@/components/fx/text";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
@@ -148,6 +149,10 @@ function Round() {
   // The round is fixed when it starts, so live updates don't reshuffle it mid-way.
   const [round, setRound] = useState<{ questions: JaQuestion[]; before: Map<string, MasteryLevel>; startedAt: string } | null>(null);
   const [roundKey, setRoundKey] = useState(0);
+  // The cat, the streak and live EXP above each question (display only).
+  const quest = useQuestStreak();
+  const resetQuest = quest.reset;
+  useEffect(() => resetQuest(), [roundKey, resetQuest]);
   const built = useRef(-1);
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState(0);
@@ -220,7 +225,7 @@ function Round() {
   }
 
   const q = round.questions[index];
-  const onAnswered = async (isCorrect: boolean, answer: string, hintUsed: boolean, revealed: boolean) => {
+  const onAnswered = async (isCorrect: boolean, answer: string, hintUsed: boolean, revealed: boolean): Promise<number> => {
     await recordCardAttempt({
       cardId: q.cardId,
       languageId: japanese.id,
@@ -235,6 +240,7 @@ function Round() {
       responseDurationMs: Date.now() - startedAt.current,
     });
     if (isCorrect && !hintUsed && !revealed) setScore((s) => s + 1);
+    return quest.react(revealed ? "revealed" : isCorrect ? (hintUsed ? "assisted" : "correct") : "wrong");
   };
 
   return (
@@ -254,8 +260,9 @@ function Round() {
         <div className="mb-5 h-1 overflow-hidden rounded-full bg-white/10">
           <div className="h-full bg-[var(--primary)] transition-[width] duration-300" style={{ width: `${(index / round.questions.length) * 100}%` }} />
         </div>
+        <QuestHud mood={quest.mood} streak={quest.streak} resetKey={roundKey} />
         <StudyTimerBar activeMs={timer.activeMs} status={timer.status} onPause={timer.pause} />
-        <section key={`${roundKey}-${index}`} className="realm-rise mt-3 rounded-3xl border border-white/10 bg-black/30 p-5 sm:p-6">
+        <section key={`${roundKey}-${index}`} className="realm-rise mt-3 rune-panel rounded-3xl p-5 sm:p-6">
           <Question
             q={q}
             level={data.mastery.get(q.cardId)?.level ?? 1}
@@ -264,6 +271,7 @@ function Round() {
             last={index + 1 >= round.questions.length}
             onNext={() => {
               setIndex((i) => i + 1);
+              quest.settle();
               startedAt.current = Date.now();
             }}
           />
@@ -286,7 +294,7 @@ function Question({
   q: JaQuestion;
   level: MasteryLevel;
   speak: (s: string) => void;
-  onAnswered: (isCorrect: boolean, answer: string, hintUsed: boolean, revealed: boolean) => Promise<void>;
+  onAnswered: (isCorrect: boolean, answer: string, hintUsed: boolean, revealed: boolean) => Promise<number>;
   onNext: () => void;
   last: boolean;
 }) {
@@ -314,12 +322,12 @@ function Question({
   const settle = async (v: Verdict, answer: string) => {
     if (verdict) return;
     setVerdict(v);
-    await onAnswered(v === "correct" || v === "assisted", answer, hint, v === "revealed");
+    const combo = await onAnswered(v === "correct" || v === "assisted", answer, hint, v === "revealed");
     // The effect follows the saved answer; it decides nothing.
     requestAnimationFrame(() => {
       const el = document.querySelector("[data-fx-answer]");
       const mark = document.querySelector("[data-fx-mark]");
-      if (v === "correct") fx.success(el, mark);
+      if (v === "correct") fx.success(el, mark, combo);
       else if (v === "assisted") fx.success(el);
       else if (v === "wrong") fx.error(el, mark);
     });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { fmt } from "@/i18n";
 import { art } from "@/components/game/Art";
@@ -11,6 +11,36 @@ import { useFxText } from "@/components/fx/text";
 
 /** The cat's reaction to the last graded answer. `key` restarts the animation for each answer. */
 export type Mood = { kind: "happy" | "oops"; key: number } | null;
+
+export type AnswerKind = "correct" | "assisted" | "wrong" | "revealed";
+
+/**
+ * The streak and the cat's mood for a run of questions. `react` takes one graded answer and returns the
+ * streak after it (at least 1), for the chime's pitch: a clean right answer adds one, a hinted one keeps
+ * the streak, anything else ends it. Display only: it changes no score, schedule or reward.
+ */
+export function useQuestStreak() {
+  const [streak, setStreak] = useState(0);
+  const [mood, setMood] = useState<Mood>(null);
+  const current = useRef(0);
+  const key = useRef(0);
+  const react = useCallback((kind: AnswerKind) => {
+    const after = kind === "correct" ? current.current + 1 : kind === "assisted" ? current.current : 0;
+    current.current = after;
+    setStreak(after);
+    setMood({ kind: kind === "correct" || kind === "assisted" ? "happy" : "oops", key: ++key.current });
+    return Math.max(1, after);
+  }, []);
+  /** Back to a calm cat before the next question; the streak carries on. */
+  const settle = useCallback(() => setMood(null), []);
+  /** A new round. */
+  const reset = useCallback(() => {
+    current.current = 0;
+    setStreak(0);
+    setMood(null);
+  }, []);
+  return { streak, mood, react, settle, reset };
+}
 
 /**
  * The strip above a training or review question: the cat explorer reacting to each answer, the explorer's

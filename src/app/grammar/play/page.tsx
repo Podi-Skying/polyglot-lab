@@ -13,6 +13,8 @@ import { MissionTask, type AnswerRecord } from "@/components/grammar/MissionTask
 import { ForgeTask } from "@/components/grammar/ForgeTask";
 import { ReadingToggles, useJaReading } from "@/components/grammar/useJaReading";
 import { StudyTimerBar } from "@/components/learning/StudyTimerBar";
+import { QuestHud, useQuestStreak } from "@/components/learning/QuestHud";
+import { sfx } from "@/lib/sfx";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
 import { useJaVoice } from "@/components/grammar/useJaVoice";
 import { IDLE_AFTER_MS } from "@/lib/evidence/timer";
@@ -43,6 +45,10 @@ function Play() {
   const [round, setRound] = useState<{ items: RoundItem[]; before: Map<string, number>; lesson: ChapterDef | null } | null>(null);
   const [lessonDone, setLessonDone] = useState(false);
   const [roundKey, setRoundKey] = useState(0);
+  // The cat, the streak and live EXP above each task (display only).
+  const quest = useQuestStreak();
+  const resetQuest = quest.reset;
+  useEffect(() => resetQuest(), [roundKey, resetQuest]);
   const built = useRef(-1);
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState(0);
@@ -90,11 +96,17 @@ function Play() {
     });
     const item = round.items[index];
     if (r.mistake) await saveGrammarMistake({ missionId: item.type === "mission" ? item.mission.id : `forge-${item.verb}-${item.form}`, languageId: japanese.id, ...r.mistake }, today);
+    // The tasks show their own feedback; the streak, the cat and the chime follow the saved answer.
+    const right = r.evidence.length > 0 && r.evidence.every((e) => e.isCorrect);
+    const combo = quest.react(right ? (r.hintUsed ? "assisted" : "correct") : "wrong");
+    if (right) sfx.correct(combo);
+    else sfx.wrong();
   };
 
   const onNext = (firstTry: boolean) => {
     if (firstTry) setScore((s) => s + 1);
     setIndex((i) => i + 1);
+    quest.settle();
     startedAt.current = Date.now();
   };
 
@@ -156,6 +168,7 @@ function Play() {
         <div className="mb-5 h-1 overflow-hidden rounded-full bg-white/10">
           <div className="h-full bg-[var(--primary)] transition-[width] duration-300" style={{ width: `${(index / round.items.length) * 100}%` }} />
         </div>
+        <QuestHud mood={quest.mood} streak={quest.streak} resetKey={roundKey} />
         <StudyTimerBar activeMs={timer.activeMs} status={timer.status} onPause={timer.pause} />
 
         <section key={`${roundKey}-${index}`} className="realm-rise mt-3 rune-panel rounded-3xl p-5 sm:p-6">
