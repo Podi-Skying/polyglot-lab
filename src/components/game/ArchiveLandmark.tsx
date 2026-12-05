@@ -38,6 +38,19 @@ export function useArchiveText() {
   return TEXT[locale === "en" ? "en" : "zh-Hant"];
 }
 
+/** How many materials of this portal's language are in progress, and the one touched last. */
+export function useArchiveInfo() {
+  const { languages } = useAppData();
+  const langId = langIdOf(languages, useActiveLang());
+  return useLiveQuery(async () => {
+    const all = await getDB().materials.toArray();
+    const mine = all.filter((m) => !langId || m.languageId === langId);
+    const active = mine.filter((m) => m.status === "in_progress");
+    const last = [...mine].filter((m) => m.status !== "archived").sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+    return { active: active.length, last: last?.title };
+  }, [langId]);
+}
+
 /**
  * The Archive on each world map: the place where the learning materials and the sentence library live,
  * so they are part of the world instead of a separate menu entry. Shows what is in progress in this
@@ -45,15 +58,7 @@ export function useArchiveText() {
  */
 export function ArchiveLandmark() {
   const T = useArchiveText();
-  const { languages } = useAppData();
-  const langId = langIdOf(languages, useActiveLang());
-  const info = useLiveQuery(async () => {
-    const all = await getDB().materials.toArray();
-    const mine = all.filter((m) => !langId || m.languageId === langId);
-    const active = mine.filter((m) => m.status === "in_progress");
-    const last = [...mine].filter((m) => m.status !== "archived").sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
-    return { active: active.length, last: last?.title };
-  }, [langId]);
+  const info = useArchiveInfo();
 
   return (
     <Link href="/materials/" className="group relative mt-6 flex min-h-32 items-center gap-4 overflow-hidden rounded-2xl border border-[var(--gold)]/30 p-4 transition-[border-color,transform] duration-150 hover:border-[var(--gold)]/60 active:scale-[0.99] motion-reduce:active:scale-100 sm:p-5">
