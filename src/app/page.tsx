@@ -7,7 +7,7 @@ import { useAppData } from "@/components/layout/AppProvider";
 import { Card } from "@/components/ui";
 import type { Quest } from "@/components/dashboard/quest";
 import { Loading } from "@/components/ui/Loading";
-import { HomeHeader, RealmCard, WorldProgress, type LeitnerSummary, type RealmInfo, type SideQuest, type WorldRow } from "@/components/dashboard/Realms";
+import { HomeHeader, NextGoal, RealmCard, type LeitnerSummary, type RealmInfo, type SideQuest } from "@/components/dashboard/Realms";
 import { hintText } from "@/components/dashboard/hintText";
 import { bossById, DISCOVERY_BATCH, PLACEMENT_ROUND, REGIONS, SIN_GATE, themeById, TRAINING_ROUND } from "@/data/realms";
 import { placedToday, placementQuest, sinStates } from "@/lib/cards/sins";
@@ -220,31 +220,10 @@ export default function DashboardPage() {
     },
   ];
 
-  // World progress: the tutorial region with its boss, then the seven sins (their bosses are still being made).
+  // The next goal on the way to a boss (the full region list lives on the world map).
   const gateReq = (key: string) => rs.gate.requirements.find((r) => r.key === key);
   const collectReq = gateReq("collect");
   const trainedReq = gateReq("trained");
-  const worldRows: WorldRow[] = [
-    {
-      key: region.id,
-      name: regionName,
-      cards: rs.cards.length,
-      explored: rs.cards.length > 0,
-      boss: rs.cleared ? "cleared" : rs.gate.open ? "open" : "locked",
-      progress: rs.cleared ? undefined : [collectReq, trainedReq].filter(Boolean).map((r) => `${r!.have}/${r!.need}`).join(" · "),
-      href: rs.gate.open ? `/boss/?id=${boss.id}` : "/world/",
-    },
-    ...sins.map((x) => ({
-      key: x.sin.id,
-      name: `${N.sin(x.sin)} · ${x.sin.character}`,
-      sin: x.sin,
-      cards: x.cards.length,
-      explored: x.cards.length > 0,
-      boss: "notBuilt" as const,
-      progress: x.cards.length ? `Lv.${SIN_GATE.level}+ ${x.gate.atLevel}/${SIN_GATE.atLevel}` : undefined,
-      href: x.cards.length ? `/train/?theme=${x.sin.id}` : "/world/",
-    })),
-  ];
   const sinNext = sins.find((x) => x.cards.length > 0 && !x.gate.open);
   const nextGoal = !rs.cleared
     ? rs.gate.open
@@ -257,9 +236,8 @@ export default function DashboardPage() {
         ? { label: fmt(H.nextCollect, { region: N.sin(sinNext.sin), have: sinNext.gate.collect, need: SIN_GATE.collect }), href: "/world/" }
         : { label: fmt(H.nextTrain, { region: N.sin(sinNext.sin), have: sinNext.gate.atLevel, need: SIN_GATE.atLevel }), href: `/train/?theme=${sinNext.sin.id}` }
       : { label: H.nextDone, href: "/world/" };
-  const collected = data.vocabulary.filter((v) => v.languageId === "lang-en").length;
 
-  // Side quests: up to three small ways in beside the main one (grammar, sleeping cards, the boss gate).
+  // Side quests: up to two small ways in beside the main one (grammar, sleeping cards, the boss gate).
   const side: SideQuest[] = [];
   if (en) {
     const done = egLearned(egAttempts).size;
@@ -290,7 +268,7 @@ export default function DashboardPage() {
       href: rs.gate.open ? `/boss/?id=${boss.id}` : nextGoal.href,
     });
   // The main quest is not repeated as a side quest.
-  const sideQuests = side.filter((x) => x.href !== quest?.href).slice(0, 3);
+  const sideQuests = side.filter((x) => x.href !== quest?.href).slice(0, 2);
   // For the rest state: what comes due tomorrow.
   const tomorrow = addDays(today, 1);
   const tomorrowDue = data.cards.filter((c) => activeIds.has(c.languageId) && c.dueDate > today && c.dueDate <= tomorrow && !(c.itemType === "vocabulary" && !data.mastery.get(c.itemId)?.attempts)).length;
@@ -328,9 +306,9 @@ export default function DashboardPage() {
           <RealmCard key={r.lang} realm={r} quest={quest} quickHref={quickHref(hasCards, hints)} side={sideQuests} todayExp={player.today.total} today={today} tomorrowDue={tomorrowDue} />
         ))}
       </div>
-      {en && (
-        <div className="mt-5">
-          <WorldProgress rows={worldRows} collected={collected} next={sideQuests.some((x) => x.kind === "boss") ? undefined : nextGoal} />
+      {en && !sideQuests.some((x) => x.kind === "boss") && (
+        <div className="mt-4">
+          <NextGoal label={nextGoal.label} href={nextGoal.href} />
         </div>
       )}
     </div>

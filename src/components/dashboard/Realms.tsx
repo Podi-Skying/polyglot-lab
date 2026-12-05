@@ -12,8 +12,6 @@ import type { PlayerProgress } from "@/lib/game/progress";
 import type { PlacementEstimate } from "@/lib/game/proficiency";
 import { art } from "@/components/game/Art";
 import { OrnateFrame } from "@/components/game/Ornament";
-import { SinMedallion } from "@/components/game/SinMedallion";
-import type { SinDef } from "@/data/realms";
 import type { Quest } from "./quest";
 
 /** Character name, character level and EXP. Game progress only: no language level appears here. */
@@ -324,8 +322,18 @@ export function RealmCard({
           </section>
         )}
 
-        {/* Quiet progress: the workshop or hall, and the Memory Tower. */}
-        <div className={`grid gap-4 border-t border-white/10 p-4 sm:p-5 ${workshop ? "sm:grid-cols-2" : ""}`}>
+        {/* Quiet progress, folded away so the quest stays the one thing to look at: the summary line says
+            what is due, and opening it shows the workshop or hall and the Memory Tower. */}
+        <details className="realm-more group border-t border-white/10">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 text-sm text-muted hover:text-text sm:px-5 [&::-webkit-details-marker]:hidden">
+            <span className="flex-1">
+              {H.towerTitle}
+              <span className={`ml-2 tabular-nums ${realm.leitner.due ? "text-[var(--gold)]" : ""}`}>· {realm.leitner.due ? fmt(H.dueToday, { n: realm.leitner.due }) : H.nothingDue}</span>
+            </span>
+            <span className="text-xs">{H.moreProgress}</span>
+            <ChevronRight className="size-4 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none" aria-hidden />
+          </summary>
+        <div className={`grid gap-4 px-4 pb-4 sm:px-5 sm:pb-5 ${workshop ? "sm:grid-cols-2" : ""}`}>
           {workshop && (
             <section aria-label={H.workshopTitle}>
               <h3 className="text-xs font-semibold tracking-wide text-muted">{en ? HG.title : H.workshopTitle}</h3>
@@ -357,6 +365,7 @@ export function RealmCard({
           )}
           <MemoryTower leitner={realm.leitner} href={en ? "/collection/" : (realm.workshop?.vocabHref ?? "/grammar/words/")} showPending={!en} />
         </div>
+        </details>
       </article>
     </OrnateFrame>
   );
@@ -416,67 +425,18 @@ function MemoryTower({ leitner, href, showPending }: { leitner: LeitnerSummary; 
   );
 }
 
-export interface WorldRow {
-  key: string;
-  name: string;
-  sin?: SinDef;
-  cards: number;
-  explored: boolean;
-  boss: "cleared" | "open" | "locked" | "notBuilt";
-  /** Gate progress shown as text, e.g. "10/10 · Lv.3+ 2/5". */
-  progress?: string;
-  href: string;
-}
-
-/** Regions explored and still locked, cards collected, each region's boss and the next goal. */
-export function WorldProgress({ rows, collected, next }: { rows: WorldRow[]; collected: number; next?: { label: string; href: string } }) {
+/** The one next goal on the way to the next boss, as a single link (the full region list is the world map). */
+export function NextGoal({ label, href }: { label: string; href: string }) {
   const { t } = useI18n();
   const H = t.learn.home;
-  const explored = rows.filter((r) => r.explored).length;
-  const bossText = { cleared: H.bossCleared, open: H.bossOpen, locked: H.bossLocked, notBuilt: H.bossNotBuilt };
   return (
-    <OrnateFrame tone="soft" className="p-5">
-      <section aria-labelledby="world-progress">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 id="world-progress" className="font-display text-xl text-text">
-            {H.worldTitle}
-          </h2>
-          <p className="flex flex-wrap gap-x-3 text-sm text-muted tabular-nums">
-            <span>{fmt(H.explored, { n: explored })}</span>
-            <span>{fmt(H.locked, { n: rows.length - explored })}</span>
-            <span>{fmt(H.collected, { n: collected })}</span>
-          </p>
-        </div>
-        {next && (
-          <Link href={next.href} className="mt-3 flex min-h-12 items-center gap-3 rounded-xl border border-[var(--gold)]/40 bg-[var(--gold)]/[0.06] px-4 py-2 transition-colors hover:bg-[var(--gold)]/[0.12] focus-visible:outline-2 focus-visible:outline-[var(--gold)]">
-            <Target className="size-5 shrink-0 text-[var(--gold)]" aria-hidden />
-            <span className="min-w-0 flex-1">
-              <span className="block text-xs text-muted">{H.nextGoal}</span>
-              <span className="block text-sm text-text">{next.label}</span>
-            </span>
-            <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />
-          </Link>
-        )}
-        <ul className="mt-3 grid gap-1 sm:grid-cols-2">
-          {rows.map((r) => (
-            <li key={r.key}>
-              <Link href={r.href} className={`flex min-h-12 items-center gap-3 rounded-xl px-2 py-1.5 transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[var(--gold)] ${r.explored ? "" : "opacity-60"}`}>
-                {r.sin ? <SinMedallion sin={r.sin} dim={!r.explored} className="size-9 shrink-0 text-sm" /> : <Swords className="size-9 shrink-0 rounded-full border border-[var(--gold)]/50 p-2 text-[var(--gold)]" aria-hidden />}
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm text-text">{r.name}</span>
-                  <span className="block truncate text-xs text-muted tabular-nums">
-                    {fmt(H.collected, { n: r.cards })}
-                    {r.progress ? ` · ${r.progress}` : ""}
-                  </span>
-                </span>
-                <span className={`shrink-0 rounded-full border px-2 py-0.5 text-xs ${r.boss === "cleared" ? "border-[var(--success)]/60 text-[var(--success)]" : r.boss === "open" ? "border-[var(--gold)]/60 text-[var(--gold)]" : "border-white/15 text-muted"}`}>
-                  {bossText[r.boss]}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </OrnateFrame>
+    <Link href={href} className="flex min-h-12 items-center gap-3 rounded-xl border border-[var(--gold)]/40 bg-[var(--gold)]/[0.06] px-4 py-2 transition-colors hover:bg-[var(--gold)]/[0.12] focus-visible:outline-2 focus-visible:outline-[var(--gold)]">
+      <Target className="size-5 shrink-0 text-[var(--gold)]" aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs text-muted">{H.nextGoal}</span>
+        <span className="block text-sm text-text">{label}</span>
+      </span>
+      <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />
+    </Link>
   );
 }
