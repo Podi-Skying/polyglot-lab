@@ -3,9 +3,9 @@
 import { Loading } from "@/components/ui/Loading";
 import { fx } from "@/lib/fx";
 import { SinAura, type SinElement } from "@/components/fx/SinAura";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
-import { BookMarked, Castle, Footprints, Home, Library, Lock, Sparkles, Swords, Tent } from "lucide-react";
+import { BookMarked, Castle, Footprints, Home, Library, Lock, Sparkles, Swords, Tent, X } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
 import { art } from "@/components/game/Art";
 import { BOSSES, DISCOVERY_BATCH, REGIONS, SIN_GATE, themeById, type SinDef } from "@/data/realms";
@@ -23,37 +23,37 @@ import { useArchiveInfo, useArchiveText } from "@/components/game/ArchiveLandmar
 
 /** The map's own words, in the interface language. */
 const TEXT = {
-  "zh-Hant": { hint: "點地圖上的地點看看", here: "你在這裡", mist: "迷霧森林", town: "出發的小鎮", townBody: "今天的主要任務從這裡開始。", townGo: "回到今日探索", sea: "七宗罪之海", hollow: "被濃霧蓋住的森林，還沒有人走進去過。" },
-  en: { hint: "Tap a place on the map", here: "You are here", mist: "The Misty Forest", town: "The starting town", townBody: "Today's main quest starts here.", townGo: "Back to today's quest", sea: "The Sea of Seven Sins", hollow: "A forest under thick fog. Nobody has gone in yet." },
+  "zh-Hant": { hint: "點地圖上的地點看看", close: "關閉", here: "你在這裡", mist: "迷霧森林", town: "出發的小鎮", townBody: "今天的主要任務從這裡開始。", townGo: "回到今日探索", sea: "七宗罪之海", hollow: "被濃霧蓋住的森林，還沒有人走進去過。" },
+  en: { hint: "Tap a place on the map", close: "Close", here: "You are here", mist: "The Misty Forest", town: "The starting town", townBody: "Today's main quest starts here.", townGo: "Back to today's quest", sea: "The Sea of Seven Sins", hollow: "A forest under thick fog. Nobody has gone in yet." },
 } as const;
 
 /**
- * Where each place sits on world-map-en.webp, in % of its width and height. The painting has the town at
- * the top, the Grammar Hall and the Archive either side, the Forgotten Cavern's mountain in the middle
- * (its guardian gate above the cave, the camp below), the fogged forest on the right, and the sealed
- * gate of the seven sins in the sea at the bottom.
+ * Where each place sits on world-map-en.webp, in % of its width and height. The painting is a night sky
+ * of floating islands: the town at the top, the Grammar Hall and the Archive either side, the Forgotten
+ * Cavern's mountain in the middle (its guardian gate at the top, the crystal cave and the camp below),
+ * the fogged forest on the right, and the sealed gate of the seven sins at the bottom.
  */
 const AT = {
-  town: [56, 10.5],
-  hall: [19, 20],
-  archive: [85, 19.5],
-  gate: [49, 29.5],
-  training: [50, 38.5],
-  discovery: [39.5, 45.5],
-  rest: [24, 54],
-  hollow: [80, 42],
-  seven: [50, 79],
+  town: [53, 11],
+  hall: [18, 18],
+  archive: [82, 19],
+  gate: [49, 31],
+  training: [56, 40],
+  discovery: [22, 43],
+  rest: [37, 50],
+  hollow: [82, 46],
+  seven: [50, 73],
 } as const;
 
-/** The seven sin islands around the sealed gate, in the open sea. */
+/** The seven sin islands float in the open sky around the sealed gate. */
 const ISLES: Record<SinDef["id"], [number, number]> = {
-  pride: [13, 68],
-  lust: [69, 68.5],
-  envy: [89, 72],
-  wrath: [10, 81],
-  sloth: [90, 84],
-  greed: [17, 92],
-  gluttony: [80, 93],
+  pride: [9, 59],
+  lust: [91, 59],
+  wrath: [9, 74],
+  envy: [91, 74],
+  greed: [10, 89],
+  sloth: [90, 89],
+  gluttony: [69, 92],
 };
 
 type Spot = {
@@ -84,16 +84,26 @@ export default function WorldPage() {
   const [found, setFound] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  // Picking a place shows its details; bring them on screen when they sit below the fold.
-  const pick = (id: string) => setPicked(id);
+  const popRef = useRef<HTMLDivElement>(null);
+  // Picking a place opens its card beside it (a sheet on phones); picking it again closes it.
+  const pick = (id: string) => setPicked((p) => (p === id ? null : id));
   useEffect(() => {
     if (!picked) return;
-    const id = window.setTimeout(() => {
-      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      panelRef.current?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "nearest" });
-    }, 60);
-    return () => window.clearTimeout(id);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPicked(null);
+    };
+    // A tap anywhere outside the card closes it; a tap on another place is that place's own click.
+    const onDown = (e: PointerEvent) => {
+      const el = e.target as Element | null;
+      if (!el || popRef.current?.contains(el) || el.closest(".wm__spot")) return;
+      setPicked(null);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
+    };
   }, [picked]);
   // New cards are dealt where you can see them.
   const revealRef = useCallback((el: HTMLDivElement | null) => {
@@ -188,6 +198,7 @@ export default function WorldPage() {
       try {
         const ids = await discoverCards(theme.id, english.id, today);
         setFound(ids);
+        setPicked(null);
         // Violet is for rare finds: each newly dealt card gets a short glyph and star motes as it lands.
         ids.forEach((id, i) => window.setTimeout(() => fx.discover(document.querySelector(`[data-fx-card="${CSS.escape(id)}"]`)), 260 + i * 90));
       } finally {
@@ -363,7 +374,7 @@ export default function WorldPage() {
     });
   }
 
-  const current = spots.find((s) => s.id === (picked ?? here)) ?? spots[0];
+  const current = picked ? spots.find((s) => s.id === picked) : undefined;
   const herePos = spots.find((s) => s.id === here) ?? spots[0];
   const theme = themeById(REGIONS.find((r) => r.available && r.themeId)?.themeId ?? "");
 
@@ -374,19 +385,20 @@ export default function WorldPage() {
         <p className="text-xs text-muted">{M.hint}</p>
       </div>
 
-      {/* The painted map: every place is a marker; its details open below, one at a time. */}
-      <div className="wm mt-3">
+      {/* The painted map: every place is a marker; its card opens beside it, one at a time. */}
+      <div className="wm-stage mt-3">
+      <div className="wm">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={art("world-map-en")} alt="" aria-hidden draggable={false} className="wm__art" />
         <span className="wm__fog" style={{ left: `${AT.hollow[0]}%`, top: `${AT.hollow[1]}%` }} aria-hidden />
         {spots.map((s) => {
-          const on = s.id === current.id;
+          const on = s.id === current?.id;
           return (
             <button
               key={s.id}
               type="button"
               onClick={() => pick(s.id)}
-              aria-pressed={on}
+              aria-expanded={on}
               aria-label={s.label}
               className={`wm__spot ${s.isle ? "wm__spot--isle" : ""} ${on ? "is-on" : ""} ${s.locked ? "is-locked" : ""} ${s.dim ? "is-dim" : ""} ${s.call ? "is-call" : ""}`}
               style={{ left: `${s.x}%`, top: `${s.y}%` }}
@@ -397,7 +409,8 @@ export default function WorldPage() {
               ) : (
                 <span className="wm__pin">{s.icon}</span>
               )}
-              {!!s.badge && <span className="wm__badge tabular-nums">{s.badge > 99 ? "99+" : s.badge}</span>}
+              {/* An island only says that something waits there; its card has the numbers. */}
+              {!!s.badge && (s.isle ? <span className="wm__dot" aria-hidden /> : <span className="wm__badge tabular-nums">{s.badge > 99 ? "99+" : s.badge}</span>)}
               <span className="wm__label">{s.label}</span>
             </button>
           );
@@ -409,8 +422,21 @@ export default function WorldPage() {
         </span>
       </div>
 
-      <div key={current.id} ref={panelRef} className="realm-rise mt-4 scroll-mb-24 sm:scroll-mb-6" aria-live="polite">
-        {current.panel}
+      {current && (
+        <div
+          key={current.id}
+          ref={popRef}
+          role="dialog"
+          aria-label={current.label}
+          className={`wm-pop ${current.y < 52 ? "is-below" : "is-above"} ${current.isle ? "is-isle" : ""}`}
+          style={{ "--x": `${current.x}%`, "--y": `${current.y}%` } as CSSProperties}
+        >
+          {current.panel}
+          <button type="button" onClick={() => setPicked(null)} className="wm-pop__close" aria-label={M.close}>
+            <X className="size-4" aria-hidden />
+          </button>
+        </div>
+      )}
       </div>
 
       {found.length > 0 && theme && (

@@ -872,6 +872,39 @@ html[data-fx="reduced"] .sin-aura { display: none; }
   font-size: 0.65rem; font-weight: 700; line-height: 1.15rem; color: #1b1405; background: var(--gold); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
 }
 .wm__spot--isle .wm__badge { top: 0; right: 0; }
+/* An island with cards waiting: a small ember, not a number. */
+.wm__dot {
+  position: absolute; top: 14%; right: 18%; width: 0.7rem; height: 0.7rem; border-radius: 9999px; pointer-events: none;
+  background: radial-gradient(circle at 35% 30%, #fff1c9, var(--gold) 65%); box-shadow: 0 0 0 2px rgba(10, 14, 24, 0.7), 0 0 10px 2px color-mix(in srgb, var(--gold) 60%, transparent);
+}
+/* The map and its open card share one box, so the card can sit beside its place without being clipped. */
+.wm-stage { position: relative; margin-inline: auto; max-width: 44rem; }
+.wm-pop {
+  position: absolute; z-index: 5; left: var(--x); width: min(21rem, 92%); max-height: 70%; overflow-y: auto; overscroll-behavior: contain;
+  translate: calc(var(--x) * -1) 0; border-radius: 1rem; box-shadow: 0 18px 40px -10px rgba(0, 0, 0, 0.85);
+  animation: wm-pop-in 180ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.wm-pop.is-below { top: calc(var(--y) + 2rem); transform-origin: var(--x) 0; }
+.wm-pop.is-above { bottom: calc(100% - var(--y) + 2rem); transform-origin: var(--x) 100%; }
+.wm-pop.is-isle.is-below { top: calc(var(--y) + 3.4rem); }
+.wm-pop.is-isle.is-above { bottom: calc(100% - var(--y) + 3.4rem); }
+.wm-pop > section { background: rgba(10, 14, 24, 0.9); }
+.wm-pop h2 { padding-right: 2rem; }
+.wm-pop__close {
+  position: absolute; top: 0.4rem; right: 0.4rem; display: flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem;
+  border-radius: 9999px; color: var(--muted); background: rgba(255, 255, 255, 0.06); transition: color 120ms ease, transform 100ms ease;
+}
+.wm-pop__close:hover { color: var(--text); }
+.wm-pop__close:active { transform: scale(0.94); }
+@keyframes wm-pop-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+/* Phones: the card is a sheet just above the bottom bar, so it never hides the place you tapped behind your thumb. */
+@media (max-width: 767px) {
+  .wm-pop, .wm-pop.is-below, .wm-pop.is-above, .wm-pop.is-isle.is-below, .wm-pop.is-isle.is-above {
+    position: fixed; left: 0.75rem; right: 0.75rem; top: auto; bottom: calc(4.1rem + env(safe-area-inset-bottom)); width: auto; max-height: 58vh;
+    translate: none; transform-origin: 50% 100%; z-index: 30; animation-name: wm-sheet-in;
+  }
+  @keyframes wm-sheet-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+}
 @media (hover: hover) {
   .wm__spot:hover .wm__pin, .wm__spot:hover .wm__isle { transform: translateY(-2px) scale(1.06); }
 }
@@ -896,7 +929,7 @@ html[data-fx="reduced"] .sin-aura { display: none; }
 .wm__cat img { width: 100%; height: 100%; object-fit: cover; }
 @keyframes wm-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) {
-  .wm__fog, .wm__cat, .wm__spot.is-call .wm__pin::after, .wm__spot.is-call.wm__spot--isle::before { animation: none; }
+  .wm__fog, .wm__cat, .wm__spot.is-call .wm__pin::after, .wm__spot.is-call.wm__spot--isle::before, .wm-pop { animation: none; }
 }
 html[data-fx="reduced"] .wm__fog, html[data-fx="reduced"] .wm__cat { animation: none; }
 @media (max-width: 480px) {
