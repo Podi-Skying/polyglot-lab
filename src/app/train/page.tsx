@@ -339,7 +339,7 @@ function Training() {
         <QuestHud mood={mood} streak={streak} resetKey={roundKey} />
         <StudyTimerBar activeMs={timer.activeMs} status={timer.status} onPause={timer.pause} />
 
-        <section key={q.id} className="realm-rise mt-3 rounded-3xl border border-white/10 bg-black/30 p-5 sm:p-6">
+        <section key={q.id} className="realm-rise mt-3 rune-panel rounded-3xl p-5 sm:p-6">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold tracking-wide text-[var(--gold)]" lang="en">
               {meta.name}

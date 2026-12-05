@@ -1029,3 +1029,52 @@ html[data-fx="reduced"] .qh__cat--oops { animation: none !important; }
   background: rgba(0, 0, 0, 0.35);
 }
 @media (prefers-reduced-motion: reduce) { .cb-skill { transition: none; } }
+
+/* ---------- Game UI language: metal-and-gold buttons and rune-cornered panels ----------
+ * realmPrimary / realmSecondary (game/ui.tsx) carry rb-primary / rb-secondary; question panels carry rune-panel.
+ * Colours come from --primary, so the English realm is gold and the Japanese realm sakura. */
+.rb-primary {
+  border: 1px solid color-mix(in srgb, var(--primary) 70%, white);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 72%, white) 0%, var(--primary) 46%, color-mix(in srgb, var(--primary) 72%, black) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -2px 0 rgba(60, 40, 12, 0.35),
+    0 0 0 1px rgba(10, 8, 4, 0.55),
+    0 8px 18px -10px color-mix(in srgb, var(--primary) 80%, transparent);
+  text-shadow: 0 1px 0 rgba(255, 245, 225, 0.45);
+}
+.rb-primary:disabled {
+  border-color: var(--border);
+  background: var(--surface-muted);
+  box-shadow: none;
+  text-shadow: none;
+}
+.rb-secondary {
+  border-color: color-mix(in srgb, var(--primary) 32%, transparent);
+  background: linear-gradient(180deg, rgba(42, 52, 74, 0.92), rgba(20, 27, 42, 0.92));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 1px rgba(5, 8, 14, 0.5);
+}
+.rb-secondary:hover { border-color: color-mix(in srgb, var(--primary) 65%, transparent); }
+.rune-panel {
+  position: relative;
+  border: 1px solid color-mix(in srgb, var(--primary) 24%, transparent);
+  background: linear-gradient(180deg, rgba(25, 35, 52, 0.84), rgba(12, 18, 30, 0.88));
+  box-shadow: inset 0 0 0 3px rgba(12, 18, 30, 0.8), inset 0 0 0 4px color-mix(in srgb, var(--primary) 9%, transparent), 0 16px 36px -24px rgba(0, 0, 0, 0.9);
+}
+/* Four small gold corner brackets, drawn inside the border. */
+.rune-panel::before {
+  --c: color-mix(in srgb, var(--primary) 60%, transparent);
+  content: "";
+  position: absolute;
+  inset: 10px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--c), var(--c)) top left / 16px 1px no-repeat,
+    linear-gradient(var(--c), var(--c)) top left / 1px 16px no-repeat,
+    linear-gradient(var(--c), var(--c)) top right / 16px 1px no-repeat,
+    linear-gradient(var(--c), var(--c)) top right / 1px 16px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom left / 16px 1px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom left / 1px 16px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom right / 16px 1px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom right / 1px 16px no-repeat;
+}

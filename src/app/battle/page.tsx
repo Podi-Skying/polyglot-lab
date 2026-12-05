@@ -244,7 +244,7 @@ function Battle() {
 
         {/* Question */}
         {q && (
-          <section key={q.id} className="realm-rise mt-3 rounded-3xl border border-white/10 bg-black/40 p-5">
+          <section key={q.id} className="realm-rise mt-3 rune-panel rounded-3xl p-5">
             <div className="flex items-baseline justify-between gap-2">
               <p className="text-xs font-semibold tracking-wide text-[var(--gold)]">{G.phaseNames[phaseIdx]}</p>
               <p className="text-xs tabular-nums text-muted">

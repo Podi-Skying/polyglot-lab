@@ -9,8 +9,9 @@ export function SinMedallion({ sin, dim, className = "" }: { sin: SinDef; dim?: 
     <span
       className={`relative inline-flex overflow-hidden rounded-full bg-[#0e1522] ${className}`}
       style={{
-        boxShadow: dim ? "inset 0 0 0 1px rgba(255,255,255,0.12)" : `0 0 0 1.5px ${sin.color}, 0 0 16px -4px ${sin.color}`,
-        filter: dim ? "grayscale(0.8) brightness(0.7)" : undefined,
+        // A sealed sin keeps its own colour ring (fainter), so the seven stay told apart before they open.
+        boxShadow: dim ? `0 0 0 1px ${sin.color}99` : `0 0 0 1.5px ${sin.color}, 0 0 16px -4px ${sin.color}`,
+        filter: dim ? "grayscale(0.35) brightness(0.8)" : undefined,
       }}
       aria-hidden
     >

@@ -181,7 +181,7 @@ function Play() {
           <div className="h-full bg-[var(--primary)] transition-[width] duration-300" style={{ width: `${(index / round.items.length) * 100}%` }} />
         </div>
         <StudyTimerBar activeMs={timer.activeMs} status={timer.status} onPause={timer.pause} />
-        <section key={`${roundKey}-${index}-${lessonDone}`} className="realm-rise mt-3 rounded-3xl border border-white/10 bg-black/30 p-5 sm:p-6">
+        <section key={`${roundKey}-${index}-${lessonDone}`} className="realm-rise mt-3 rune-panel rounded-3xl p-5 sm:p-6">
           {round.lesson && !lessonDone && index === 0 ? (
             <Lesson chapter={round.lesson} onStart={() => setLessonDone(true)} />
           ) : (

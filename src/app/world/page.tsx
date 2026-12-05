@@ -307,7 +307,7 @@ export default function WorldPage() {
                   <ul className="flex flex-1 flex-wrap gap-x-4 gap-y-3">
                     {empty.map(({ sin }) => (
                       <li key={sin.id} className="flex items-center gap-2" title={`${sin.character} · ${N.topics(sin)}`}>
-                        <SinMedallion sin={sin} dim className="size-9 shrink-0" />
+                        <SinMedallion sin={sin} dim className="size-11 shrink-0" />
                         <span className="text-sm text-muted">{N.sin(sin)}</span>
                       </li>
                     ))}

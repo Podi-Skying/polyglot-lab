@@ -119,7 +119,7 @@ function BossGate() {
         </div>
       </section>
 
-      <section className="mt-6 rounded-2xl border border-white/10 bg-black/30 p-5">
+      <section className="mt-6 rune-panel rounded-2xl p-5">
         <ul className="divide-y divide-white/5">
           {(
             [
