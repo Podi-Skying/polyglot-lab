@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Reac
 import Link from "next/link";
 import { BookMarked, Castle, Footprints, Home, Library, Lock, Sparkles, Swords, Tent, X } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
-import { art } from "@/components/game/Art";
+import { art, CatExplorer } from "@/components/game/Art";
 import { BOSSES, DISCOVERY_BATCH, REGIONS, SIN_GATE, themeById, type SinDef } from "@/data/realms";
 import { discoverCards } from "@/lib/db/cards";
 import { regionState, type RegionNode } from "@/lib/cards/region";
@@ -477,7 +477,10 @@ export default function WorldPage() {
 
       {found.length > 0 && theme && (
         <div key={found[0]} ref={revealRef} className="realm-rise mt-5 scroll-mt-24 rounded-2xl border border-white/10 bg-black/30 p-4">
-          <p className="mb-3 text-sm font-medium text-[var(--gold)]">{fmt(G.discovered, { n: found.length })}</p>
+          <div className="mb-3 flex items-center gap-3">
+            <CatExplorer pose="discover" className="-my-3 h-20 w-16 shrink-0" />
+            <p className="text-sm font-medium text-[var(--gold)]">{fmt(G.discovered, { n: found.length })}</p>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {found.map((id, i) => {
               const card = data.vocabulary.find((v) => v.id === id);

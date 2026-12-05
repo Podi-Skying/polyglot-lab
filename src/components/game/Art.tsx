@@ -102,8 +102,15 @@ export function GuardianArt({ hp = 1, className = "" }: { hp?: number; className
 
 export const BossPortrait = ({ className = "" }: { className?: string }) => <GuardianArt hp={1} className={className} />;
 
-/** The white cat explorer. `pose` switches to the level-up jump or the campfire rest. */
-export function CatExplorer({ className = "", pose = "explorer", eager }: { className?: string; pose?: "explorer" | "levelup" | "rest"; lantern?: boolean; eager?: boolean }) {
+/**
+ * The hero's poses for each moment of the game: exploring, the level-up jump, the campfire rest, and in
+ * battle the attack, the hit taken, the victory and the defeat; in practice the cheer for a right answer,
+ * the "oops" for a wrong one, and the surprise of discovering new cards.
+ */
+export type CatPose = "explorer" | "levelup" | "rest" | "attack" | "hurt" | "victory" | "defeat" | "cheer" | "oops" | "discover";
+
+/** The white cat explorer in one of its poses. */
+export function CatExplorer({ className = "", pose = "explorer", eager }: { className?: string; pose?: CatPose; lantern?: boolean; eager?: boolean }) {
   return <Art name={`cat-${pose}`} className={className} eager={eager} />;
 }
 

@@ -5,6 +5,7 @@ import { Heart, HeartPlus, Lamp, Sparkles, Sword, Swords, Wind, Zap } from "luci
 import { fmt, useI18n } from "@/i18n";
 import { SKILL_IDS, type EnemyIntent, type IntentKind, type SkillId } from "@/lib/cards/combat";
 import { art, CatExplorer, GuardianArt } from "@/components/game/Art";
+import { preload } from "react-dom";
 
 /**
  * The battle's display: the explorer and the boss on the stage, both HP readouts, the boss's announced
@@ -141,6 +142,9 @@ export function CombatStage({ beat, bossHp, overlay }: { beat: Beat; bossHp: num
   const T = useCombatText();
   const attacking = beat?.kind === "attack";
   const enemy = beat?.kind === "enemy";
+  // The attack and hurt poses swap in mid-beat, so fetch them before the first answer.
+  preload(art("cat-attack"), { as: "image" });
+  preload(art("cat-hurt"), { as: "image" });
   return (
     <div className="relative mt-2 flex h-44 items-end justify-between px-2 pb-1 sm:h-52 sm:px-4">
       {/* The battleground: the moonlit ruined archive with its rune circle, dimmed behind the fighters. */}
@@ -149,7 +153,7 @@ export function CombatStage({ beat, bossHp, overlay }: { beat: Beat; bossHp: num
         <img src={art("arena-archive")} alt="" decoding="async" draggable={false} />
       </div>
       <div key={`p${beat?.key ?? 0}`} className={`relative ${attacking ? "cb-lunge" : enemy ? "cb-hurt" : ""}`}>
-        <CatExplorer className="h-32 w-28 sm:h-40 sm:w-32" />
+        <CatExplorer pose={attacking ? "attack" : enemy ? "hurt" : "explorer"} className="h-32 w-28 sm:h-40 sm:w-32" />
       </div>
       {overlay}
       <div key={`b${beat?.key ?? 0}`} data-fx-boss className={`relative ${attacking ? "cb-struck" : enemy ? "cb-strike" : ""}`}>

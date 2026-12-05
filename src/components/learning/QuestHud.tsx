@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { preload } from "react-dom";
 import { Sparkles } from "lucide-react";
 import { fmt } from "@/i18n";
 import { art } from "@/components/game/Art";
@@ -76,6 +77,10 @@ export function QuestHud({ mood, streak, resetKey = 0 }: { mood: Mood; streak: n
     return () => window.clearTimeout(id);
   }, [total]);
 
+  // The reaction poses swap in on the first answer, so fetch them now.
+  preload(art("cat-cheer"), { as: "image" });
+  preload(art("cat-oops"), { as: "image" });
+
   if (!hero) return <div className="qh" aria-hidden />;
   const { level, into, need } = hero.level;
   const round = base.current ? Math.max(0, hero.exp.total - base.current.total) : 0;
@@ -90,8 +95,9 @@ export function QuestHud({ mood, streak, resetKey = 0 }: { mood: Mood; streak: n
         className={`qh__cat ${!still && mood ? (mood.kind === "happy" ? "qh__cat--happy" : "qh__cat--oops") : ""} ${mood?.kind === "oops" ? "qh__cat--sad" : ""}`}
         aria-hidden
       >
+        {/* The cat's face for the last answer: its cheer or its "oops" pose, framed to the face. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={art("avatar-cat")} alt="" draggable={false} />
+        <img src={art(mood ? (mood.kind === "happy" ? "cat-cheer" : "cat-oops") : "avatar-cat")} alt="" draggable={false} className={mood ? "qh__pose" : undefined} />
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2 text-xs">

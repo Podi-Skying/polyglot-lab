@@ -18,7 +18,7 @@ import { comboMultiplier, intentFor, playerHpOf, playerMaxHpOf } from "@/lib/car
 import { BossHpBar, CombatStage, ComboBadge, Hearts, IntentChip, SkillChip, useCombatText, type Beat } from "@/components/battle/CombatHud";
 import { useAppData } from "@/components/layout/AppProvider";
 import { CardTile, Meter, RealmFrame, realmGhost, realmPrimary, realmSecondary } from "@/components/game/ui";
-import { GuardianArt, CatExplorer } from "@/components/game/Art";
+import { CatExplorer } from "@/components/game/Art";
 import { SayButton } from "@/components/game/SayButton";
 import { useGameData } from "@/components/game/useGameData";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
@@ -434,7 +434,7 @@ function Battle() {
     return (
       <RealmFrame>
         <div className="realm-rise mx-auto max-w-lg text-center">
-          {won ? <CatExplorer pose="levelup" className="mx-auto h-48 w-40" /> : <GuardianArt hp={run!.currentBossHp / run!.maxHp} className="mx-auto size-44" />}
+          <CatExplorer pose={won ? "victory" : "defeat"} className="mx-auto h-48 w-40" />
           <h1 className={`mt-2 text-3xl font-semibold ${won ? "text-[var(--gold)]" : ""}`}>{won ? G.victory : G.defeat}</h1>
           <p className="mt-2 text-sm text-muted">{won ? G.victoryBody : G.defeatBody}</p>
           {/* The boss's story: a memory after a victory, its parting line after a defeat. */}
