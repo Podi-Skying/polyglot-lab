@@ -17,6 +17,7 @@ import { RewardChest } from "@/components/fx/RewardChest";
 import { useFxText } from "@/components/fx/text";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
 import { IDLE_AFTER_MS } from "@/lib/evidence/timer";
+import { CatTeacher } from "@/components/game/Art";
 import { fx } from "@/lib/fx";
 import { computeExp } from "@/lib/game/progress";
 import { getDB } from "@/lib/db";
@@ -228,11 +229,16 @@ function Lesson({ chapter, onStart }: { chapter: EgChapterId; onStart: () => voi
   const c = EG_CHAPTERS.find((x) => x.id === chapter)!;
   return (
     <div>
-      <p className="flex items-center gap-1.5 text-xs tracking-wide text-muted">
-        <BookOpen className="size-4" aria-hidden /> {Q.lesson}
-      </p>
-      <h1 className="mt-1 text-2xl font-semibold">{c.nameEn}</h1>
-      <p className="mt-1 text-sm text-muted">{c.loreEn}</p>
+      <div className="flex items-end gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-1.5 text-xs tracking-wide text-muted">
+            <BookOpen className="size-4" aria-hidden /> {Q.lesson}
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold">{c.nameEn}</h1>
+          <p className="mt-1 text-sm text-muted">{c.loreEn}</p>
+        </div>
+        <CatTeacher className="h-28 w-[5.6rem] shrink-0 sm:h-32 sm:w-[6.4rem]" />
+      </div>
       <ul className="mt-5 space-y-3">
         {EG_POINTS.filter((p) => p.chapter === chapter).map((p) => (
           <li key={p.id} className="rounded-2xl border border-white/10 bg-black/25 p-4">

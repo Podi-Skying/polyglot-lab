@@ -7,6 +7,7 @@ import { Check, ChevronLeft, ChevronRight, RotateCcw, X } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
 import { RealmFrame, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { LangSay } from "@/components/game/SayButton";
+import { CatTeacher } from "@/components/game/Art";
 import { Jp, type Reading } from "@/components/grammar/Jp";
 import { ReadingToggles, useJaReading } from "@/components/grammar/useJaReading";
 import { useVerbGuideText } from "@/components/grammar/verbGuideText";
@@ -183,8 +184,13 @@ function VerbGuide() {
         ← {T.back}
       </Link>
       <section id="guide-top" className="mt-2 scroll-mt-4 rounded-3xl border border-[var(--primary)]/30 bg-black/30 p-5 sm:p-7">
-        <h1 className="font-display text-2xl sm:text-3xl">{T.title}</h1>
-        <p className="mt-2 max-w-2xl text-sm text-text/85">{T.lore}</p>
+        <div className="flex items-end gap-4">
+          <div className="min-w-0 flex-1">
+            <h1 className="font-display text-2xl sm:text-3xl">{T.title}</h1>
+            <p className="mt-2 max-w-2xl text-sm text-text/85">{T.lore}</p>
+          </div>
+          <CatTeacher className="h-28 w-[5.6rem] shrink-0 sm:h-36 sm:w-[7.2rem]" />
+        </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 text-sm text-muted">
           <span className="tabular-nums">{fmt(T.progress, { done: done.size, total: GUIDE_SECTIONS.length })}</span>
           <span className="flex items-center gap-3">

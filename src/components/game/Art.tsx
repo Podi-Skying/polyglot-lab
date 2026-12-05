@@ -107,6 +107,11 @@ export function CatExplorer({ className = "", pose = "explorer", eager }: { clas
   return <Art name={`cat-${pose}`} className={className} eager={eager} />;
 }
 
+/** The cat explorer as a teacher (glasses, pointer, open book), standing beside a lesson. */
+export function CatTeacher({ className = "" }: { className?: string }) {
+  return <Art name="cat-teacher" className={className} />;
+}
+
 /** A rune sigil that gains detail with each pair of levels. */
 export function StageSigil({ level, className = "" }: { level: MasteryLevel; className?: string }) {
   const n = level >= 7 ? 4 : level >= 5 ? 3 : level >= 4 ? 2 : level >= 2 ? 1 : 0;

@@ -5,7 +5,7 @@ import { openPortal } from "@/components/fx/PortalTransition";
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { useHallText } from "@/components/english/text";
 import { LEVEL_UP_EVENT } from "@/components/fx/LevelUpWatcher";
-import { Check, ChevronRight, Clock, Flame, Moon, ScrollText, Settings, Swords, Target, Zap } from "lucide-react";
+import { Check, ChevronRight, Clock, Flame, Settings, Target, Zap } from "lucide-react";
 import type { ProficiencyRecord } from "@/types";
 import { fmt, useI18n } from "@/i18n";
 import type { PlayerProgress } from "@/lib/game/progress";
@@ -122,7 +122,8 @@ export interface SideQuest {
   href: string;
 }
 
-const SIDE_ICON = { grammar: ScrollText, sleep: Moon, boss: Swords } as const;
+/** Painted icons for the side quests (public/art/side-*.webp). */
+const SIDE_ART = { grammar: "side-grammar", sleep: "side-sleep", boss: "side-boss" } as const;
 const SIDE_TONE = { grammar: "#ebc98f", sleep: "#9fb4d8", boss: "#b79cf0" } as const;
 
 /** Remembered when the portal is entered, so coming home can show what the trip earned. */
@@ -300,7 +301,6 @@ export function RealmCard({
             <h3 className="sr-only">{H.sideTitle}</h3>
             <ul className={`grid gap-2 ${side.length === 1 ? "" : side.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
               {side.map((x) => {
-                const Icon = SIDE_ICON[x.kind];
                 return (
                   <li key={x.kind}>
                     <Link
@@ -308,7 +308,8 @@ export function RealmCard({
                       className="side-quest flex min-h-14 items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--gold)]"
                       style={{ ["--side" as string]: SIDE_TONE[x.kind] }}
                     >
-                      <Icon className="size-5 shrink-0 text-[var(--side)]" aria-hidden />
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={art(SIDE_ART[x.kind])} alt="" aria-hidden draggable={false} className="size-10 shrink-0 object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.5)]" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm text-text">{x.title}</span>
                         <span className="block truncate text-xs text-muted tabular-nums">{x.detail}</span>
