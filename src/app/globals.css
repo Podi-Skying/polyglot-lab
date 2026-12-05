@@ -838,16 +838,24 @@ html[data-fx="reduced"] .sin-aura { display: none; }
   .side-quest:hover { border-color: color-mix(in srgb, var(--side) 45%, transparent); background: rgba(255, 255, 255, 0.05); }
 }
 
-/* Home: the Memory Tower. Seven floors, Box 1 at the base; each floor lit by how many cards it holds. */
-.memory-tower__spire { width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 10px solid color-mix(in srgb, var(--gold) 70%, transparent); }
-.memory-tower__floor {
-  height: 9px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--mist) calc(var(--lit) * 100%), #1a2230);
-  box-shadow: 0 0 calc(var(--lit) * 10px) -2px color-mix(in srgb, var(--mist) calc(var(--lit) * 80%), transparent);
+/* Home: the Memory Tower. The tower picture with seven floors, Box 1 at the base; each floor's windows
+   glow gold by how many cards it holds (--lit 0..1). */
+.memory-tower__art { position: relative; width: 4rem; flex-shrink: 0; }
+.memory-tower__art img { display: block; width: 100%; height: auto; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45)); }
+.memory-tower__glow {
+  position: absolute;
+  left: 22%;
+  width: 56%;
+  height: 7%;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 214, 120, 0.95), rgba(255, 190, 80, 0.45) 55%, transparent);
+  opacity: var(--lit);
+  mix-blend-mode: screen;
+  transition: opacity 0.4s ease;
 }
 @media (hover: hover) {
-  .memory-tower:hover .memory-tower__floor { filter: brightness(1.15); }
+  .memory-tower:hover .memory-tower__art img { filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45)) brightness(1.12); }
 }
 
 /* Read-aloud check (components/speech/SpeechCheck): each read-aloud button shows whether it made a sound. */

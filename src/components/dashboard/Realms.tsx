@@ -371,9 +371,13 @@ export function RealmCard({
   );
 }
 
+/** Where each floor's row of windows sits in memory-tower.webp, as % from the top: Box 1 (the base) first. */
+const TOWER_FLOOR_TOP = [81.3, 71.6, 62.2, 52.7, 44, 34.8, 26.3];
+
 /**
  * The seven Leitner boxes as a seven-floor tower: Box 1 at the base, Box 7 at the top. Each floor glows
- * by how many cards live there. Touching it opens the card album.
+ * by how many cards live there: its windows light up gold over the tower picture. Touching it opens the card
+ * album.
  */
 function MemoryTower({ leitner, href, showPending }: { leitner: LeitnerSummary; href: string; showPending: boolean }) {
   const { t } = useI18n();
@@ -389,20 +393,18 @@ function MemoryTower({ leitner, href, showPending }: { leitner: LeitnerSummary; 
       </div>
       {placed > 0 ? (
         <Link href={href} aria-label={`${H.towerTitle} · ${H.towerOpen}`} className="memory-tower mt-2 flex items-end gap-3 rounded-xl px-1 py-1 focus-visible:outline-2 focus-visible:outline-[var(--gold)]">
-          <ol className="flex w-24 shrink-0 flex-col items-center gap-[3px]" aria-hidden>
-            <li className="memory-tower__spire" />
-            {floors.map(({ n, b }) => {
-              const lit = n / max;
-              return (
-                <li
-                  key={b}
-                  className="memory-tower__floor"
-                  title={fmt(H.towerFloor, { b, n })}
-                  style={{ width: `${56 + (7 - b) * 7}%`, ["--lit" as string]: n ? 0.22 + lit * 0.78 : 0.06 }}
-                />
-              );
-            })}
-          </ol>
+          <span className="memory-tower__art" aria-hidden>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={art("memory-tower")} alt="" draggable={false} />
+            {floors.map(({ n, b }) => (
+              <i
+                key={b}
+                className="memory-tower__glow"
+                title={fmt(H.towerFloor, { b, n })}
+                style={{ top: `${TOWER_FLOOR_TOP[b - 1]}%`, ["--lit" as string]: n ? 0.3 + (n / max) * 0.7 : 0 }}
+              />
+            ))}
+          </span>
           <span className="min-w-0 flex-1">
             <ul className="space-y-0.5 text-xs text-text/80 tabular-nums">
               {floors
