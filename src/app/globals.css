@@ -838,57 +838,91 @@ html[data-fx="reduced"] .sin-aura { display: none; }
   .side-quest:hover { border-color: color-mix(in srgb, var(--side) 45%, transparent); background: rgba(255, 255, 255, 0.05); }
 }
 
-/* World map (app/world): the painted map with a marker on every place. Markers sit at % positions on
-   the painting; the picked one glows, a soft gold pulse marks where something waits, and the cat
-   explorer stands at the next step. */
-.wm { position: relative; margin-inline: auto; max-width: 44rem; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 1.25rem; border: 1px solid color-mix(in srgb, var(--gold) 28%, transparent); box-shadow: 0 18px 50px -20px rgba(0, 0, 0, 0.8), inset 0 0 60px rgba(0, 0, 0, 0.45); }
-.wm__art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; user-select: none; }
+/* World map (app/world): separate painted islands floating over the page's own backdrop, with no frame,
+   joined by glowing trails. Every island is a button placed by % of the stage; its card opens beside it. */
+.wm-stage { position: relative; margin-inline: auto; max-width: 42rem; }
+.wm { position: relative; width: 100%; margin-bottom: 2.5rem; }
+/* A faint night haze behind the islands, fading out to nothing so there is no edge. */
+.wm::before {
+  content: ""; position: absolute; inset: -4% -8%; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(40% 18% at 50% 12%, rgba(150, 120, 220, 0.16), transparent 70%),
+    radial-gradient(45% 20% at 50% 42%, rgba(110, 140, 230, 0.14), transparent 70%),
+    radial-gradient(48% 18% at 50% 78%, rgba(230, 180, 90, 0.12), transparent 70%);
+}
+.wm__trails { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; overflow: visible; pointer-events: none; }
+.wm__trail-glow { fill: none; stroke: rgba(255, 205, 120, 0.22); stroke-width: 1.6; stroke-linecap: round; filter: blur(0.6px); }
+.wm__trail-dots { fill: none; stroke: #ffd98a; stroke-width: 0.75; stroke-linecap: round; stroke-dasharray: 0 2.2; animation: wm-trail 2.8s linear infinite; }
+.wm__trails .is-faint { opacity: 0.4; }
+@keyframes wm-trail { to { stroke-dashoffset: -4.4; } }
 .wm__fog {
-  position: absolute; width: 34%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; pointer-events: none;
-  background: radial-gradient(closest-side, rgba(210, 220, 240, 0.55), rgba(190, 205, 230, 0.25) 55%, transparent);
+  position: absolute; z-index: 2; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(210, 220, 240, 0.5), rgba(190, 205, 230, 0.22) 55%, transparent);
   filter: blur(6px); animation: wm-fog 9s ease-in-out infinite alternate;
 }
 @keyframes wm-fog { from { transform: translateX(-4%) scale(1); opacity: 0.85; } to { transform: translateX(4%) scale(1.08); opacity: 1; } }
 .wm__spot {
-  position: absolute; translate: -50% -50%; display: flex; flex-direction: column; align-items: center; gap: 0.2rem;
-  min-width: 2.75rem; min-height: 2.75rem; padding: 0; background: none; border: 0; cursor: pointer; color: var(--text);
+  position: absolute; z-index: 1; translate: -50% -50%; display: block; padding: 0; background: none; border: 0; cursor: pointer; color: var(--text);
   -webkit-tap-highlight-color: transparent;
 }
-.wm__spot:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 0.75rem; }
-.wm__pin {
-  position: relative; display: flex; align-items: center; justify-content: center; width: 2.6rem; height: 2.6rem; border-radius: 9999px;
-  color: var(--gold); background: radial-gradient(circle at 35% 30%, #2a3552, #111827 70%);
-  border: 2px solid color-mix(in srgb, var(--gold) 70%, transparent);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6), 0 0 0 3px rgba(10, 14, 24, 0.55);
-  transition: transform 160ms ease, box-shadow 160ms ease;
+.wm__spot:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 1rem; }
+/* Each island drifts a little, out of step with its neighbours. */
+.wm__land {
+  display: block; width: 100%; height: auto; user-select: none; pointer-events: none;
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.5));
+  animation: wm-float 6s ease-in-out infinite; animation-delay: var(--d, 0s);
+  transition: filter 180ms ease, scale 180ms ease;
 }
-.wm__isle { width: clamp(3.4rem, 15vw, 5.6rem); height: auto; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55)); transition: transform 160ms ease, filter 160ms ease; }
+@keyframes wm-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.5%); } }
+@media (hover: hover) {
+  .wm__spot:hover .wm__land { scale: 1.04; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 10px rgba(255, 214, 140, 0.35)); }
+}
+.wm__spot:active .wm__land { scale: 0.97; transition-duration: 90ms; }
+.wm__spot.is-on .wm__land { scale: 1.05; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 16px color-mix(in srgb, var(--gold) 70%, transparent)); }
+/* The name plate hangs at the island's foot. */
 .wm__label {
-  max-width: 9rem; padding: 0.1rem 0.5rem; border-radius: 9999px; font-size: 0.7rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  background: rgba(8, 12, 22, 0.78); border: 1px solid rgba(255, 255, 255, 0.12); text-shadow: 0 1px 2px #000;
+  position: absolute; left: 50%; top: 80%; translate: -50% 0; display: inline-flex; align-items: center; gap: 0.3rem; max-width: 11rem;
+  padding: 0.18rem 0.6rem; border-radius: 9999px; font-size: 0.74rem; line-height: 1.2; white-space: nowrap; color: #f6ecd6;
+  background: linear-gradient(180deg, rgba(28, 24, 44, 0.92), rgba(12, 12, 24, 0.92));
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55); text-shadow: 0 1px 2px #000;
 }
+.wm__label svg { color: var(--gold); }
+.wm__spot--isle .wm__label { top: 84%; font-size: 0.68rem; padding: 0.1rem 0.5rem; }
 .wm__badge {
-  position: absolute; top: -0.25rem; right: -0.35rem; min-width: 1.15rem; height: 1.15rem; padding: 0 0.3rem; border-radius: 9999px;
-  font-size: 0.65rem; font-weight: 700; line-height: 1.15rem; color: #1b1405; background: var(--gold); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+  margin-left: 0.1rem; min-width: 1.1rem; height: 1.1rem; padding: 0 0.3rem; border-radius: 9999px;
+  font-size: 0.64rem; font-weight: 700; line-height: 1.1rem; text-align: center; color: #1b1405; background: var(--gold);
 }
-.wm__spot--isle .wm__badge { top: 0; right: 0; }
-/* An island with cards waiting: a small ember, not a number. */
+/* A sin island with cards waiting: a small ember, not a number. */
 .wm__dot {
-  position: absolute; top: 14%; right: 18%; width: 0.7rem; height: 0.7rem; border-radius: 9999px; pointer-events: none;
-  background: radial-gradient(circle at 35% 30%, #fff1c9, var(--gold) 65%); box-shadow: 0 0 0 2px rgba(10, 14, 24, 0.7), 0 0 10px 2px color-mix(in srgb, var(--gold) 60%, transparent);
+  flex: none; width: 0.5rem; height: 0.5rem; border-radius: 9999px;
+  background: radial-gradient(circle at 35% 30%, #fff1c9, var(--gold) 65%); box-shadow: 0 0 8px 2px color-mix(in srgb, var(--gold) 60%, transparent);
 }
-/* The map and its open card share one box, so the card can sit beside its place without being clipped. */
-.wm-stage { position: relative; margin-inline: auto; max-width: 44rem; }
+.wm__spot.is-on .wm__label { border-color: var(--gold); color: var(--gold); }
+/* Something waits here: the name plate breathes. */
+.wm__spot.is-call .wm__label { animation: wm-call 2.2s ease-in-out infinite; }
+@keyframes wm-call { 0%, 100% { box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55), 0 0 0 0 color-mix(in srgb, var(--gold) 0%, transparent); } 50% { box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55), 0 0 12px 2px color-mix(in srgb, var(--gold) 55%, transparent); } }
+.wm__spot.is-locked .wm__land { filter: grayscale(0.5) brightness(0.6) drop-shadow(0 10px 14px rgba(0, 0, 0, 0.5)); }
+.wm__spot.is-locked .wm__label, .wm__spot.is-dim .wm__label { color: var(--muted); border-color: rgba(255, 255, 255, 0.18); }
+.wm__spot.is-locked .wm__label svg { color: var(--muted); }
+.wm__spot.is-dim .wm__land { filter: grayscale(0.85) brightness(0.55) drop-shadow(0 8px 12px rgba(0, 0, 0, 0.5)); }
+.wm__spot.is-dim.is-on .wm__land { filter: grayscale(0.5) brightness(0.8) drop-shadow(0 0 12px color-mix(in srgb, var(--gold) 50%, transparent)); }
+/* The cat explorer stands on the island where the next step is. */
+.wm__cat {
+  position: absolute; left: 8%; top: 4%; z-index: 2; width: clamp(1.9rem, 22%, 2.6rem); aspect-ratio: 1; pointer-events: none;
+  border-radius: 9999px; overflow: hidden; border: 2px solid #fff4d6; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6);
+  animation: wm-bob 1.6s ease-in-out infinite;
+}
+.wm__cat img { width: 100%; height: 100%; object-fit: cover; }
+@keyframes wm-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+/* The open card sits just past the island's edge: below it in the upper half of the map, above it lower down. */
 .wm-pop {
-  position: absolute; z-index: 5; left: var(--x); width: min(21rem, 92%); max-height: 70%; overflow-y: auto; overscroll-behavior: contain;
+  position: absolute; z-index: 5; left: var(--x); width: min(21rem, 92%); max-height: 60vh; overflow-y: auto; overscroll-behavior: contain;
   translate: calc(var(--x) * -1) 0; border-radius: 1rem; box-shadow: 0 18px 40px -10px rgba(0, 0, 0, 0.85);
   animation: wm-pop-in 180ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
 }
-.wm-pop.is-below { top: calc(var(--y) + 2rem); transform-origin: var(--x) 0; }
-.wm-pop.is-above { bottom: calc(100% - var(--y) + 2rem); transform-origin: var(--x) 100%; }
-.wm-pop.is-isle.is-below { top: calc(var(--y) + 3.4rem); }
-.wm-pop.is-isle.is-above { bottom: calc(100% - var(--y) + 3.4rem); }
-.wm-pop > section { background: rgba(10, 14, 24, 0.9); }
+.wm-pop.is-below { top: calc(var(--y) + var(--off)); transform-origin: var(--x) 0; }
+.wm-pop.is-above { bottom: calc(100% - var(--y) + var(--off)); transform-origin: var(--x) 100%; }
+.wm-pop > section { background: rgba(10, 14, 24, 0.92); }
 .wm-pop h2 { padding-right: 2rem; }
 .wm-pop__close {
   position: absolute; top: 0.4rem; right: 0.4rem; display: flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem;
@@ -897,47 +931,23 @@ html[data-fx="reduced"] .sin-aura { display: none; }
 .wm-pop__close:hover { color: var(--text); }
 .wm-pop__close:active { transform: scale(0.94); }
 @keyframes wm-pop-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
-/* Phones: the card is a sheet just above the bottom bar, so it never hides the place you tapped behind your thumb. */
+/* Phones: the card is a sheet just above the bottom bar, so it never hides the place you tapped. */
 @media (max-width: 767px) {
-  .wm-pop, .wm-pop.is-below, .wm-pop.is-above, .wm-pop.is-isle.is-below, .wm-pop.is-isle.is-above {
+  .wm-pop, .wm-pop.is-below, .wm-pop.is-above {
     position: fixed; left: 0.75rem; right: 0.75rem; top: auto; bottom: calc(4.1rem + env(safe-area-inset-bottom)); width: auto; max-height: 58vh;
     translate: none; transform-origin: 50% 100%; z-index: 30; animation-name: wm-sheet-in;
   }
   @keyframes wm-sheet-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 }
-@media (hover: hover) {
-  .wm__spot:hover .wm__pin, .wm__spot:hover .wm__isle { transform: translateY(-2px) scale(1.06); }
-}
-.wm__spot:active .wm__pin, .wm__spot:active .wm__isle { transform: scale(0.95); }
-.wm__spot.is-on .wm__pin { color: #1b1405; background: radial-gradient(circle at 35% 30%, #fff1c9, var(--gold) 70%); box-shadow: 0 0 0 3px rgba(10, 14, 24, 0.6), 0 0 22px 4px color-mix(in srgb, var(--gold) 55%, transparent); }
-.wm__spot.is-on .wm__isle { filter: drop-shadow(0 0 14px color-mix(in srgb, var(--gold) 70%, transparent)); transform: scale(1.08); }
-.wm__spot.is-on .wm__label { border-color: color-mix(in srgb, var(--gold) 60%, transparent); color: var(--gold); }
-.wm__spot.is-call .wm__pin::after, .wm__spot.is-call.wm__spot--isle::before {
-  content: ""; position: absolute; inset: -6px; border-radius: 9999px; border: 2px solid var(--gold); opacity: 0; animation: wm-call 2.2s ease-out infinite; pointer-events: none;
-}
-.wm__spot.is-call.wm__spot--isle::before { inset: 10% 15% 30%; }
-@keyframes wm-call { 0% { opacity: 0.8; transform: scale(0.85); } 100% { opacity: 0; transform: scale(1.5); } }
-.wm__spot.is-locked .wm__pin { color: var(--muted); border-color: rgba(255, 255, 255, 0.25); }
-.wm__spot.is-locked .wm__label, .wm__spot.is-dim .wm__label { color: var(--muted); }
-.wm__spot.is-dim .wm__isle { filter: grayscale(0.85) brightness(0.55) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55)); }
-.wm__spot.is-dim.is-on .wm__isle { filter: grayscale(0.5) brightness(0.8) drop-shadow(0 0 12px color-mix(in srgb, var(--gold) 50%, transparent)); }
-.wm__cat {
-  position: absolute; z-index: 2; width: 2.4rem; height: 2.4rem; translate: -125% -70%; pointer-events: none;
-  border-radius: 9999px; overflow: hidden; border: 2px solid #fff4d6; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6);
-  animation: wm-bob 1.6s ease-in-out infinite;
-}
-.wm__cat img { width: 100%; height: 100%; object-fit: cover; }
-@keyframes wm-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-@media (prefers-reduced-motion: reduce) {
-  .wm__fog, .wm__cat, .wm__spot.is-call .wm__pin::after, .wm__spot.is-call.wm__spot--isle::before, .wm-pop { animation: none; }
-}
-html[data-fx="reduced"] .wm__fog, html[data-fx="reduced"] .wm__cat { animation: none; }
 @media (max-width: 480px) {
-  .wm__pin { width: 2.15rem; height: 2.15rem; }
-  .wm__pin svg { width: 1rem; height: 1rem; }
-  .wm__label { font-size: 0.62rem; padding: 0.05rem 0.4rem; }
-  .wm__cat { width: 2rem; height: 2rem; }
+  .wm__label { font-size: 0.62rem; padding: 0.1rem 0.45rem; gap: 0.2rem; }
+  .wm__label svg { display: none; }
+  .wm__spot--isle .wm__label { font-size: 0.58rem; padding: 0.05rem 0.35rem; }
 }
+@media (prefers-reduced-motion: reduce) {
+  .wm__fog, .wm__cat, .wm__land, .wm__trail-dots, .wm__spot.is-call .wm__label, .wm-pop { animation: none; }
+}
+html[data-fx="reduced"] .wm__fog, html[data-fx="reduced"] .wm__cat, html[data-fx="reduced"] .wm__land, html[data-fx="reduced"] .wm__trail-dots { animation: none; }
 
 /* Battle: the arena painted behind the explorer and the boss. Dimmed and faded at the edges so the
    fighters, damage numbers and banners stay readable on top. */
