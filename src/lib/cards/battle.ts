@@ -1,4 +1,4 @@
-import type { BattleRun, CardSkill, Vocabulary } from "@/types";
+import type { CardSkill, Vocabulary } from "@/types";
 import type { BossDef, BossQuestion, QuestionType, ThemeDef } from "@/data/realms";
 import { themeCardId } from "@/data/realms";
 import type { CardMastery } from "./mastery";
@@ -109,12 +109,6 @@ export function buildBattleQuestions(boss: BossDef, deckCardIds: string[], rand:
 
 export const phaseIndexOf = (boss: BossDef, q: BossQuestion) => Math.max(0, boss.phases.findIndex((p) => p.type === q.type));
 
-export function damageFor(boss: BossDef, q: BossQuestion, correct: boolean, hintUsed: boolean): number {
-  if (!correct) return 0;
-  const base = boss.phases[phaseIndexOf(boss, q)]?.damage ?? 0;
-  return Math.round(base * (hintUsed ? boss.hintFactor : 1));
-}
-
 export function acceptedFor(theme: ThemeDef, q: BossQuestion): string[] {
   const w = theme.words.find((x) => x.key === q.answer);
   return [w?.word ?? q.answer, ...(w?.forms ?? []), ...(q.accepted ?? [])];
@@ -128,19 +122,4 @@ export function judge(theme: ThemeDef, q: BossQuestion, answer: string): AnswerV
 /** Options for a selection question: the answer and its listed distractors, shuffled. */
 export function optionsFor(q: BossQuestion, rand: () => number = Math.random): string[] {
   return shuffle([q.answer, ...(q.distractors ?? []).slice(0, 3)], rand);
-}
-
-/** Apply one answer to the run. Returns the new run state; finishing is decided here. */
-export function advanceRun(run: BattleRun, boss: BossDef, damage: number): BattleRun {
-  const hp = Math.max(0, run.currentBossHp - damage);
-  const cursor = run.cursor + 1;
-  const next = boss.questions.find((x) => x.id === run.questionIds[cursor]);
-  const status = hp <= 0 ? "victory" : cursor >= run.questionIds.length ? "defeat" : "in_progress";
-  return {
-    ...run,
-    currentBossHp: hp,
-    cursor,
-    currentPhase: next ? phaseIndexOf(boss, next) : run.currentPhase,
-    status,
-  };
 }

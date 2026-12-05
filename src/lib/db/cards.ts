@@ -4,7 +4,8 @@ import { ensureCard, saveMistake, syncLeitnerDue } from "./learning";
 import type { BattleEvent, BattleRun, CardAttempt, Deck, Vocabulary } from "@/types";
 import { newId } from "@/lib/id";
 import { bossById, DISCOVERY_BATCH, themeById, themeCardId, type BossDef } from "@/data/realms";
-import { advanceRun, buildBattleQuestions, damageFor, judge, skillForQuestion } from "@/lib/cards/battle";
+import { buildBattleQuestions, judge, skillForQuestion } from "@/lib/cards/battle";
+import { applyTurn, PLAYER_MAX_HP, resolveTurn } from "@/lib/cards/combat";
 import { fillBlank } from "@/lib/cards/answer";
 
 
@@ -92,6 +93,10 @@ export async function startBattle(boss: BossDef, deck: Deck, today: string, db: 
     maxHp: boss.maxHp,
     startedAt: nowIso(),
     earnedExp: 0,
+    playerHp: PLAYER_MAX_HP,
+    playerMaxHp: PLAYER_MAX_HP,
+    combo: 0,
+    bestCombo: 0,
   };
   await db.transaction("rw", db.battleRuns, async () => {
     // Only one battle at a time: leave any unfinished one behind.
@@ -105,6 +110,11 @@ export interface BattleAnswerResult {
   correct: boolean;
   typo: boolean;
   damage: number;
+  /** Hearts the explorer lost (wrong answers only). */
+  playerDamage: number;
+  /** Right answers in a row after this one, and the damage multiplier it gave. */
+  combo: number;
+  multiplier: number;
   run: BattleRun;
 }
 
@@ -131,7 +141,8 @@ export async function answerBattle(
 
     const verdict = judge(theme, q, answer);
     const correct = verdict === "correct";
-    const damage = damageFor(boss, q, correct, hintUsed);
+    const turn = resolveTurn(run, boss, q, correct, hintUsed);
+    const damage = turn.damage;
     const cardId = themeCardId(boss.themeId, q.answer);
     const phase = boss.phases.findIndex((p) => p.type === q.type);
     const event: BattleEvent = {
@@ -145,6 +156,8 @@ export async function answerBattle(
       answerCorrect: correct,
       hintUsed,
       damageDealt: damage,
+      playerDamage: turn.playerDamage,
+      comboAfter: turn.combo,
       createdAt: nowIso(),
     };
     await db.battleEvents.add(event);
@@ -165,10 +178,11 @@ export async function answerBattle(
     });
     await syncLeitnerDue(cardId, today, db);
 
-    let next = advanceRun(run, boss, damage);
+    let next = applyTurn(run, boss, turn);
+    // Rewards are settled here, once: the run is no longer in progress, so no later answer reaches this.
     if (next.status !== "in_progress") next = await finishBattle(next, boss, today, db);
     await db.battleRuns.put(next);
-    return { correct, typo: verdict === "typo", damage, run: next };
+    return { correct, typo: verdict === "typo", damage, playerDamage: turn.playerDamage, combo: turn.combo, multiplier: turn.multiplier, run: next };
   });
 }
 
@@ -199,6 +213,15 @@ async function finishBattle(run: BattleRun, boss: BossDef, today: string, db: Po
     // syncLeitnerDue already brought the missed card forward to today.
   }
   return { ...run, earnedExp: exp, completedAt: nowIso() };
+}
+
+/** Starts a new battle against the same boss with the same deck (the retry after a defeat). */
+export async function retryBattle(runId: string, today: string, db: PolyglotDB = getDB()): Promise<string | null> {
+  const old = await db.battleRuns.get(runId);
+  const boss = old && bossById(old.bossId);
+  const deck = old?.deckId ? await db.decks.get(old.deckId) : undefined;
+  if (!old || !boss || !deck) return null;
+  return startBattle(boss, deck, today, db);
 }
 
 export async function abandonBattle(runId: string, db: PolyglotDB = getDB()) {

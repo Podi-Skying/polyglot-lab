@@ -2,7 +2,8 @@ import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { CardAttempt, ReviewLog } from "@/types";
 import { PolyglotDB, SCHEMA_VERSION, ensureSeeded } from "@/lib/db";
-import { answerBattle, discoverCards, recordCardAttempt, saveDeck, startBattle } from "@/lib/db/cards";
+import { answerBattle, discoverCards, recordCardAttempt, retryBattle, saveDeck, startBattle } from "@/lib/db/cards";
+import { comboMultiplier, intentFor, PLAYER_MAX_HP } from "@/lib/cards/combat";
 import { masteryFor, masteryMap } from "@/lib/cards/mastery";
 import { autoDeck, buildBattleQuestions, gateStatus, judge } from "@/lib/cards/battle";
 import { blankOut, checkAnswer } from "@/lib/cards/answer";
@@ -236,6 +237,60 @@ describe("collection, gate and battle", () => {
     const missed = new Set((await db.battleEvents.toArray()).map((e) => e.cardId));
     expect(await db.mistakes.filter((m) => m.context === "boss").count()).toBe(missed.size);
     for (const id of missed) expect((await db.reviewCards.where("[itemType+itemId]").equals(["vocabulary", id]).first())?.dueDate).toBe(TODAY);
+  });
+
+  it("combat: hearts fall by the announced intent, a combo raises damage, rewards settle once", async () => {
+    const { boss, deck } = await readyDeck();
+    const theme = themeById(boss.themeId)!;
+    let run = (await db.battleRuns.get(await startBattle(boss, deck, TODAY, db)))!;
+    expect(run.playerHp).toBe(PLAYER_MAX_HP);
+    const right = (cursor: number) => {
+      const q = boss.questions.find((x) => x.id === run.questionIds[cursor])!;
+      return q.type === "context_selection" ? q.answer : theme.words.find((w) => w.key === q.answer)!.word;
+    };
+    // Wrong first: no damage to the boss, hearts drop by the intent shown for that question.
+    const q0 = boss.questions.find((x) => x.id === run.questionIds[0])!;
+    let r = (await answerBattle(run.id, 0, "nope", false, TODAY, db))!;
+    expect(r.damage).toBe(0);
+    expect(r.playerDamage).toBe(intentFor(boss, q0).damage);
+    expect(r.run.playerHp).toBe(PLAYER_MAX_HP - intentFor(boss, q0).damage);
+    expect(r.combo).toBe(0);
+    run = r.run;
+    // Three right in a row: the third hits harder.
+    const hits: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      r = (await answerBattle(run.id, run.cursor, right(run.cursor), false, TODAY, db))!;
+      hits.push(r.damage);
+      run = r.run;
+    }
+    expect(r.combo).toBe(3);
+    expect(hits[2]).toBe(Math.round(boss.phases[0].damage * comboMultiplier(3)));
+    expect(run.currentBossHp).toBe(boss.maxHp - hits.reduce((a, b) => a + b, 0));
+    // Finish the fight; afterwards nothing more can be scored or settled.
+    while (run.status === "in_progress") run = (await answerBattle(run.id, run.cursor, right(run.cursor), false, TODAY, db))!.run;
+    expect(run.status).toBe("victory");
+    const exp = run.earnedExp;
+    expect(await answerBattle(run.id, run.cursor, "x", false, TODAY, db)).toBeNull();
+    expect(await answerBattle(run.id, run.cursor - 1, "x", false, TODAY, db)).toBeNull();
+    expect((await db.battleRuns.get(run.id))!.earnedExp).toBe(exp);
+    expect(run.bestCombo).toBeGreaterThanOrEqual(3);
+  });
+
+  it("losing every heart ends the battle in defeat, and a retry starts a fresh run with the same deck", async () => {
+    const { boss, deck } = await readyDeck();
+    let run = (await db.battleRuns.get(await startBattle(boss, deck, TODAY, db)))!;
+    const cards = await db.vocabulary.count();
+    while (run.status === "in_progress") run = (await answerBattle(run.id, run.cursor, "nope", false, TODAY, db))!.run;
+    expect(run.status).toBe("defeat");
+    expect(run.playerHp).toBe(0);
+    expect(run.cursor).toBeLessThan(run.questionIds.length);
+    expect(await db.vocabulary.count()).toBe(cards);
+    const again = (await db.battleRuns.get((await retryBattle(run.id, TODAY, db))!))!;
+    expect(again.id).not.toBe(run.id);
+    expect(again.deckId).toBe(deck.id);
+    expect(again.playerHp).toBe(PLAYER_MAX_HP);
+    expect(again.currentBossHp).toBe(boss.maxHp);
+    expect(again.status).toBe("in_progress");
   });
 
   it("battle questions only use deck words, in phase order", () => {

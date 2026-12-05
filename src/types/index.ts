@@ -476,6 +476,12 @@ export interface BattleRun {
   startedAt: string;
   completedAt?: string;
   earnedExp: number;
+  /** The explorer's hearts (combat.ts); missing on runs saved before hearts existed. */
+  playerHp?: number;
+  playerMaxHp?: number;
+  /** Right answers in a row now, and the longest streak in this run. */
+  combo?: number;
+  bestCombo?: number;
 }
 
 export interface BattleEvent {
@@ -489,5 +495,8 @@ export interface BattleEvent {
   answerCorrect: boolean;
   hintUsed: boolean;
   damageDealt: number;
+  /** Hearts the explorer lost on this turn, and the combo after it. */
+  playerDamage?: number;
+  comboAfter?: number;
   createdAt: string;
 }

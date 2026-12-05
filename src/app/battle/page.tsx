@@ -2,18 +2,20 @@
 
 import { definitionOf } from "@/lib/cards/training";
 import { Loading } from "@/components/ui/Loading";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Lightbulb, Swords } from "lucide-react";
+import { Lightbulb, Shield, Swords } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
 import { useNames } from "@/lib/names";
 import { getDB } from "@/lib/db";
 import { bossById, themeById, themeCardId } from "@/data/realms";
 import { optionsFor } from "@/lib/cards/battle";
 import { fillBlank } from "@/lib/cards/answer";
-import { abandonBattle, answerBattle, type BattleAnswerResult } from "@/lib/db/cards";
+import { abandonBattle, answerBattle, retryBattle, type BattleAnswerResult } from "@/lib/db/cards";
+import { comboMultiplier, intentFor, playerHpOf, playerMaxHpOf } from "@/lib/cards/combat";
+import { BossHpBar, CombatStage, ComboBadge, Hearts, IntentChip, useCombatText, type Beat } from "@/components/battle/CombatHud";
 import { useAppData } from "@/components/layout/AppProvider";
 import { CardTile, Meter, RealmFrame, realmGhost, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { GuardianArt, CatExplorer } from "@/components/game/Art";
@@ -21,7 +23,7 @@ import { SayButton } from "@/components/game/SayButton";
 import { useGameData } from "@/components/game/useGameData";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
 import { IDLE_AFTER_MS } from "@/lib/evidence/timer";
-import { fx } from "@/lib/fx";
+import { fx, fxLevel } from "@/lib/fx";
 import { BossIntro, PhaseBanner } from "@/components/fx/BossIntro";
 import { RewardChest } from "@/components/fx/RewardChest";
 import { useFxText } from "@/components/fx/text";
@@ -53,7 +55,19 @@ function Battle() {
   const [hint, setHint] = useState(false);
   const [result, setResult] = useState<BattleAnswerResult | null>(null);
   const [shown, setShown] = useState<{ cursor: number; questionId: string } | null>(null);
-  const [hitKey, setHitKey] = useState(0);
+  const [beat, setBeat] = useState<Beat>(null);
+  // After a wrong answer the saved hearts are already lower; the screen keeps the old count until the
+  // boss's attack plays, so the explanation is read first and the hit comes after.
+  const [heartsShown, setHeartsShown] = useState<number | null>(null);
+  const [enemyActing, setEnemyActing] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  // Blocks a second tap while the first answer is being saved (the cursor check in answerBattle is the
+  // final guard; this keeps the screen from even trying).
+  const locked = useRef(false);
+  const beatKey = useRef(0);
+  const C = useCombatText();
+  // The next action takes focus without scrolling, so the stage (attack, hit, damage) stays in view.
+  const focusInPlace = useCallback((el: HTMLButtonElement | null) => el?.focus({ preventScroll: true }), []);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const X = useFxText();
@@ -106,20 +120,30 @@ function Battle() {
       </RealmFrame>
     );
 
+  // Turn order: validate and save (answerBattle: grading, damage, hearts, rewards, all in one
+  // transaction) → show the result → animate. Animations only replay what was saved.
   const submit = async (value: string) => {
-    if (result || !q) return;
-    const r = await answerBattle(run.id, run.cursor, value, hint, today);
+    if (result || !q || locked.current) return;
+    locked.current = true;
+    const heartsBefore = playerHpOf(run);
+    let r: BattleAnswerResult | null = null;
+    try {
+      r = await answerBattle(run.id, run.cursor, value, hint, today);
+    } finally {
+      if (!r) locked.current = false;
+    }
     if (!r) return;
     setShown({ cursor: run.cursor, questionId: q.id });
     setResult(r);
-    if (r.damage > 0) setHitKey((k) => k + 1);
-    // Effects follow the saved, graded answer and the damage it already dealt; they decide nothing.
+    if (r.correct) setBeat({ kind: "attack", key: ++beatKey.current, damage: r.damage, multiplier: r.multiplier });
+    else setHeartsShown(heartsBefore);
     requestAnimationFrame(() => {
       const answerEl = q.type === "context_selection" ? document.querySelector(`[data-fx-key="${value}"]`) : inputRef.current;
       const mark = document.querySelector("[data-fx-mark]");
       if (r.correct) fx.success(answerEl, mark);
       else fx.error(answerEl, mark);
-      if (r.damage > 0) fx.hit(document.querySelector("[data-fx-boss]"), r.damage);
+      // The slash only; the stage shows the damage number itself.
+      if (r.damage > 0) fx.hit(document.querySelector("[data-fx-boss]"), 0);
     });
   };
   const next = () => {
@@ -127,6 +151,18 @@ function Battle() {
     setResult(null);
     setAnswer("");
     setHint(false);
+    setBeat(null);
+    setHeartsShown(null);
+    setEnemyActing(false);
+    locked.current = false;
+  };
+  // After a wrong answer: the boss acts as announced, the hearts drop, then the next turn starts.
+  const takeHit = () => {
+    if (!result || enemyActing) return;
+    setEnemyActing(true);
+    setBeat({ kind: "enemy", key: ++beatKey.current, hearts: result.playerDamage });
+    setHeartsShown(null);
+    window.setTimeout(next, fxLevel() === "reduced" ? 450 : 900);
   };
 
   if (!playing) return renderResults();
@@ -147,6 +183,9 @@ function Battle() {
     setIntroSeen(true);
   };
   const hp = result ? result.run.currentBossHp : run.currentBossHp;
+  const shownRun = result?.run ?? run;
+  const hearts = heartsShown ?? playerHpOf(shownRun);
+  const intent = q ? intentFor(boss, q) : null;
   const word = q && theme.words.find((w) => w.key === q.answer);
   const cardOf = (key: string) => data.vocabulary.find((v) => v.id === themeCardId(theme.id, key));
 
@@ -182,31 +221,23 @@ function Battle() {
             </button>
           )}
         </div>
-        <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-white/10" role="meter" aria-label={G.bossHp} aria-valuemin={0} aria-valuemax={run.maxHp} aria-valuenow={hp}>
-          <div className="h-full rounded-full bg-[var(--error)] transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${(hp / run.maxHp) * 100}%` }} />
+        <div className="mt-2">
+          <BossHpBar hp={hp} max={run.maxHp} label={G.bossHp} />
         </div>
-        <p className="mt-1 text-right text-xs tabular-nums text-muted">
-          {G.bossHp} {hp} / {run.maxHp}
-        </p>
 
-        {/* Stage */}
-        <div className="relative mt-2 flex h-40 items-end justify-between sm:h-48">
-          <CatExplorer className="h-32 w-28 sm:h-40 sm:w-32" />
-          {phaseBanner && <PhaseBanner key={phaseBanner.key} label={G.phaseNames[phaseBanner.idx]} />}
-          <div key={hitKey} data-fx-boss className={hitKey ? "realm-hit" : ""}>
-            <GuardianArt hp={hp / run.maxHp} className="size-40 sm:size-48" />
+        {/* Stage: the explorer's hearts and combo on the left, the boss's next move on the right. */}
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Hearts hp={hearts} max={playerMaxHpOf(shownRun)} />
+            <ComboBadge combo={shownRun.combo ?? 0} multiplier={comboMultiplier(shownRun.combo ?? 0)} />
           </div>
-          {result && (
-            <p
-              className={`realm-rise absolute top-2 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-sm font-semibold ${
-                result.damage > 0 ? "bg-[var(--gold)]/20 text-[var(--gold)]" : "bg-white/10 text-muted"
-              }`}
-              aria-live="polite"
-            >
-              {result.damage > 0 ? fmt(hint ? G.hitHalf : G.hit, { n: result.damage }) : G.miss}
-            </p>
-          )}
+          {intent && <IntentChip intent={intent} active={!!result && !result.correct} />}
         </div>
+        <CombatStage
+          beat={beat}
+          bossHp={hp / run.maxHp}
+          overlay={phaseBanner && <PhaseBanner key={phaseBanner.key} label={G.phaseNames[phaseBanner.idx]} />}
+        />
 
         {/* Question */}
         {q && (
@@ -328,13 +359,28 @@ function Battle() {
                       fmt(G.wrong, { w: word.word })
                     )}
                     <span lang="en" className="mt-1 block text-text/80">
+                      {!result.correct && <span className="mr-1 text-xs tracking-wide text-muted uppercase">{C.explain}</span>}
                       <b>{word.word}</b>: {word.definition}
                     </span>
                   </p>
                 )}
-                <button type="button" autoFocus onClick={next} className={`${realmPrimary} mt-3 w-full`}>
-                  {result.run.status === "in_progress" ? G.next : G.finish}
-                </button>
+                {result.correct || result.playerDamage === 0 ? (
+                  <button type="button" ref={focusInPlace} onClick={next} className={`${realmPrimary} mt-3 w-full`}>
+                    {result.run.status === "in_progress" ? G.next : G.finish}
+                  </button>
+                ) : (
+                  <>
+                    {intent && (
+                      <p className="mt-3 text-center text-sm text-[#e89aa1]" aria-live="polite">
+                        {fmt(C.bossActs, { move: C.intents[intent.kind] })} −{result.playerDamage} ♥
+                      </p>
+                    )}
+                    <button type="button" ref={focusInPlace} disabled={enemyActing} onClick={takeHit} className={`${realmPrimary} mt-2 w-full`}>
+                      <Shield className="size-5" aria-hidden />
+                      {C.takeHit}
+                    </button>
+                  </>
+                )}
               </div>
             )}
           </section>
@@ -354,6 +400,19 @@ function Battle() {
     const missed = [...new Set(events.filter((e) => !e.answerCorrect).map((e) => e.cardId))]
       .map((id) => data!.vocabulary.find((v) => v.id === id))
       .filter((v) => !!v);
+    // Words answered right in this fight and never missed in it: the learning this victory stands on.
+    const missedIds = new Set(events.filter((e) => !e.answerCorrect).map((e) => e.cardId));
+    const strengthened = new Set(events.filter((e) => e.answerCorrect && !missedIds.has(e.cardId)).map((e) => e.cardId)).size;
+    const outOfHearts = run!.status === "defeat" && playerHpOf(run!) <= 0;
+    const fightAgain = async () => {
+      setRetrying(true);
+      try {
+        const id = await retryBattle(run!.id, today);
+        router.push(id ? `/battle/?run=${id}` : `/boss/?id=${boss!.id}`);
+      } finally {
+        setRetrying(false);
+      }
+    };
     return (
       <RealmFrame>
         <div className="realm-rise mx-auto max-w-lg text-center">
@@ -368,15 +427,34 @@ function Battle() {
                 rewards={[
                   { label: X.rewardExp, value: `+${run!.earnedExp}` },
                   { label: X.rewardQuest, value: `${N.boss(boss!)} · ${X.rewardDone}`, tone: "blue" },
+                  ...(strengthened > 0 ? [{ label: C.victoryMastery, value: fmt(C.victoryMasteryValue, { n: strengthened }), tone: "blue" as const }] : []),
+                  ...((run!.bestCombo ?? 0) >= 2 ? [{ label: C.bestCombo, value: `×${run!.bestCombo}`, tone: "gold" as const }] : []),
                   ...(firstClear ? [{ label: G.firstClear, value: "✓", tone: "violet" as const }] : []),
                 ]}
               />
             </div>
           ) : (
-            run!.status !== "abandoned" && <p className="mt-3 text-lg font-semibold text-[var(--success)]">{fmt(G.earned, { n: run!.earnedExp })}</p>
+            run!.status !== "abandoned" && (
+              <>
+                <p className="mt-3 text-sm">{outOfHearts ? C.defeatHearts : C.defeatTurns}</p>
+                <p className="mt-1 text-xs text-muted">{C.defeatKeep}</p>
+                <p className="mt-3 text-lg font-semibold text-[var(--success)]">{fmt(G.earned, { n: run!.earnedExp })}</p>
+              </>
+            )
           )}
         </div>
 
+        {!won && (
+          <div className="mx-auto mt-6 grid max-w-lg grid-cols-2 gap-2">
+            <button type="button" disabled={retrying} onClick={() => void fightAgain()} className={realmPrimary}>
+              <Swords className="size-5" aria-hidden />
+              {C.retryNow}
+            </button>
+            <Link href="/world/" className={realmSecondary}>
+              {C.retreat}
+            </Link>
+          </div>
+        )}
         <section className="mx-auto mt-6 max-w-lg rounded-2xl border border-white/10 bg-black/30 p-5">
           <p className="text-sm font-medium">{G.performance}</p>
           <div className="mt-3 space-y-3">
@@ -399,15 +477,17 @@ function Battle() {
           </section>
         )}
 
-        <div className="mx-auto mt-6 flex max-w-lg flex-col gap-2">
+        <div className={`mx-auto flex max-w-lg flex-col gap-2 mt-6`}>
           {missed.length > 0 ? (
-            <Link href={`/train/?theme=${theme!.id}`} className={realmPrimary}>
+            <Link href={`/train/?theme=${theme!.id}`} className={won ? realmPrimary : realmSecondary}>
               {G.trainWeak}
             </Link>
           ) : (
-            <Link href="/world/" className={realmPrimary}>
-              {G.backWorld}
-            </Link>
+            won && (
+              <Link href="/world/" className={realmPrimary}>
+                {G.backWorld}
+              </Link>
+            )
           )}
           <div className="grid grid-cols-2 gap-2">
             {missed.length > 0 ? (
@@ -419,9 +499,11 @@ function Battle() {
                 {t.nav.collection}
               </Link>
             )}
-            <Link href={`/boss/?id=${boss!.id}`} className={realmSecondary}>
-              {G.retry}
-            </Link>
+            {won && (
+              <Link href={`/boss/?id=${boss!.id}`} className={realmSecondary}>
+                {G.retry}
+              </Link>
+            )}
           </div>
         </div>
       </RealmFrame>
