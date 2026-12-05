@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { fxLevel } from "@/lib/fx";
+import { sfx } from "@/lib/sfx";
 import { useFxText } from "./text";
 
 export type Reward = { label: string; value: string; tone?: "gold" | "blue" | "violet" };
@@ -23,6 +24,11 @@ export function RewardChest({ title, rewards }: { title: string; rewards: Reward
     const id = window.setTimeout(() => setDone(true), 1200);
     return () => window.clearTimeout(id);
   }, [done]);
+  // The fanfare as the lid opens (at once when there is no animation). Once per chest.
+  useEffect(() => {
+    const id = window.setTimeout(() => sfx.fanfare(), still ? 0 : 400);
+    return () => window.clearTimeout(id);
+  }, [still]);
   const instant = skipped || still;
   return (
     <section className={`chest-panel ${instant ? "chest--instant" : ""}`} aria-label={title}>

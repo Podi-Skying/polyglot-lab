@@ -930,3 +930,69 @@ html[data-fx="reduced"] .cb-hurt,
 html[data-fx="reduced"] .cb-combo { animation: none !important; }
 html[data-fx="reduced"] .cb-dmg { animation: cb-fade-out 900ms ease-out both !important; transform: translateX(-50%); }
 html[data-fx="reduced"] .cb-hp__ghost { transition-delay: 0ms; }
+
+/* ---------- Quest HUD: the cat, the explorer's EXP bar and the streak above a training or review question ---------- */
+.qh {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  margin-bottom: 0.75rem;
+  padding: 0.4rem 0.75rem 0.4rem 0.4rem;
+  border: 1px solid rgba(217, 180, 95, 0.22);
+  border-radius: 1rem;
+  background: linear-gradient(180deg, rgba(20, 26, 44, 0.86), rgba(12, 16, 30, 0.86));
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  /* Stays in view while the feedback below is read, so the EXP and the streak land where they are seen. */
+  position: sticky;
+  top: 0.5rem;
+  z-index: 20;
+}
+.qh__cat {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  overflow: hidden;
+  border: 1px solid rgba(217, 180, 95, 0.5);
+  border-radius: 9999px;
+  background: rgba(0, 0, 0, 0.35);
+  transition: filter 300ms ease-out;
+}
+.qh__cat img { width: 100%; height: 100%; object-fit: cover; }
+.qh__cat--sad { filter: saturate(0.6) brightness(0.85); }
+.qh__cat--happy { animation: qh-hop 460ms cubic-bezier(0.3, 0.7, 0.3, 1); }
+.qh__cat--oops { animation: qh-tilt 480ms ease-out; }
+@keyframes qh-hop {
+  0% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-7px) scale(1.06); }
+  65% { transform: translateY(0) scale(0.97, 1.03); }
+  100% { transform: translateY(0) scale(1); }
+}
+@keyframes qh-tilt {
+  0%, 100% { transform: rotate(0); }
+  30% { transform: rotate(-8deg) translateY(2px); }
+  60% { transform: rotate(4deg); }
+}
+.qh__bar {
+  position: relative;
+  height: 0.45rem;
+  margin-top: 0.2rem;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.qh__bar > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #6f8fd8, var(--fx-blue), #cfe4f5);
+  transition: width 600ms cubic-bezier(0.2, 0.8, 0.2, 1) 260ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .qh__cat--happy, .qh__cat--oops { animation: none; }
+  .qh__bar > i { transition-duration: 1ms; transition-delay: 0ms; }
+}
+html[data-fx="reduced"] .qh__cat--happy,
+html[data-fx="reduced"] .qh__cat--oops { animation: none !important; }

@@ -24,6 +24,7 @@ import { useGameData } from "@/components/game/useGameData";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
 import { IDLE_AFTER_MS } from "@/lib/evidence/timer";
 import { fx, fxLevel } from "@/lib/fx";
+import { sfx } from "@/lib/sfx";
 import { BossIntro, PhaseBanner } from "@/components/fx/BossIntro";
 import { RewardChest } from "@/components/fx/RewardChest";
 import { useFxText } from "@/components/fx/text";
@@ -140,7 +141,7 @@ function Battle() {
     requestAnimationFrame(() => {
       const answerEl = q.type === "context_selection" ? document.querySelector(`[data-fx-key="${value}"]`) : inputRef.current;
       const mark = document.querySelector("[data-fx-mark]");
-      if (r.correct) fx.success(answerEl, mark);
+      if (r.correct) fx.success(answerEl, mark, r.combo);
       else fx.error(answerEl, mark);
       // The slash only; the stage shows the damage number itself.
       if (r.damage > 0) fx.hit(document.querySelector("[data-fx-boss]"), 0);
@@ -161,6 +162,7 @@ function Battle() {
     if (!result || enemyActing) return;
     setEnemyActing(true);
     setBeat({ kind: "enemy", key: ++beatKey.current, hearts: result.playerDamage });
+    sfx.hurt();
     setHeartsShown(null);
     window.setTimeout(next, fxLevel() === "reduced" ? 450 : 900);
   };

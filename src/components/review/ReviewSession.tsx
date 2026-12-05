@@ -19,6 +19,9 @@ import { IDLE_AFTER_MS } from "@/lib/evidence/timer";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
 import { StudyTimerBar } from "@/components/learning/StudyTimerBar";
 import { RecallFeedback } from "@/components/learning/RecallFeedback";
+import { QuestHud, type Mood } from "@/components/learning/QuestHud";
+import { fx } from "@/lib/fx";
+import { sfx } from "@/lib/sfx";
 import { MISTAKE_CATEGORIES, type MasteryLevel, type MistakeCategory, type Vocabulary } from "@/types";
 import { getDB } from "@/lib/db";
 import { masteryMap, type CardMastery } from "@/lib/cards/mastery";
@@ -81,6 +84,10 @@ export function ReviewSession({
   const [mistakeSaved, setMistakeSaved] = useState(false);
   /** A word card's review is a typed test; its result, once checked. */
   const [verdict, setVerdict] = useState<"right" | "wrong" | "revealed" | null>(null);
+  // Cards remembered in a row and the cat's reaction to the last one: display only, they change no schedule.
+  const [streak, setStreak] = useState(0);
+  const [mood, setMood] = useState<Mood>(null);
+  const moodKey = useRef(0);
   /** A card the saved review just moved up a Box: shown beside the next card, never blocking it. */
   const [evolution, setEvolution] = useState<{ card: Vocabulary; mastery: CardMastery; from: MasteryLevel; key: number } | null>(null);
   useEffect(() => {
@@ -133,6 +140,12 @@ export function ReviewSession({
           const after = vocabId ? await savedMastery(vocabId) : null;
           if (before && after && after.mastery.level > before.mastery.level) setEvolution({ card: after.card, mastery: after.mastery, from: before.mastery.level, key: Date.now() });
         }
+        // A self-rated card: "again" ends the streak quietly; any other grade is a card remembered.
+        const remembered = g !== "again";
+        const nextStreak = remembered ? streak + 1 : 0;
+        setStreak(nextStreak);
+        setMood({ kind: remembered ? "happy" : "oops", key: ++moodKey.current });
+        if (remembered) sfx.correct(nextStreak);
         setReviewed((r) => [...r, current]);
         setIndex((i) => i + 1);
         setRevealed(false);
@@ -142,7 +155,7 @@ export function ReviewSession({
         setBusy(false);
       }
     },
-    [current, busy, answer, today, ladder],
+    [current, busy, answer, today, ladder, streak],
   );
 
   /** Check a typed word (or give up): recorded as a recall answer, the same evidence a training answer is. */
@@ -170,11 +183,16 @@ export function ReviewSession({
         if (before && after && after.mastery.level > before.mastery.level) setEvolution({ card: after.card, mastery: after.mastery, from: before.mastery.level, key: Date.now() });
         setVerdict(gaveUp ? "revealed" : ok ? "right" : "wrong");
         setRevealed(true);
+        const nextStreak = ok ? streak + 1 : 0;
+        setStreak(nextStreak);
+        setMood({ kind: ok ? "happy" : "oops", key: ++moodKey.current });
+        // Showing the answer isn't a wrong answer, so it plays nothing.
+        if (!gaveUp) requestAnimationFrame(() => (ok ? fx.success(document.getElementById("word-answer"), null, nextStreak) : fx.error(document.getElementById("word-answer"))));
       } finally {
         setBusy(false);
       }
     },
-    [current, busy, verdict, answer, today],
+    [current, busy, verdict, answer, today, streak],
   );
 
   const nextAfterTest = useCallback(() => {
@@ -269,6 +287,7 @@ export function ReviewSession({
         </Button>
       </div>
       <ProgressBar value={index} max={items.length} label={L.review.title} className="mb-4" />
+      <QuestHud mood={mood} streak={streak} />
       <StudyTimerBar activeMs={timer.activeMs} status={timer.status} onPause={timer.pause} />
       {evolution && <CardEvolution key={evolution.key} card={evolution.card} mastery={evolution.mastery} from={evolution.from} className="mb-4" />}
 

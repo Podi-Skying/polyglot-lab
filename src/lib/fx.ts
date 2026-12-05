@@ -1,11 +1,14 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { sfx } from "./sfx";
 
 /**
  * Polyglot Lab's visual effects: short, meaningful bursts drawn in one fixed layer above the page.
  * They only decorate events that already happened (an answer was graded, a card was found); they never
  * change grading, scheduling or progress, and they never take input (pointer-events: none).
+ *
+ * Each effect also plays its short sound cue (sfx.ts), which the player can turn off on its own.
  *
  * Colour roles: gold = success, blue = learning progress, violet = rare discovery, crimson = error.
  * "reduced" (the setting, or the system's reduced-motion) keeps a soft glow and drops movement and particles.
@@ -134,7 +137,8 @@ export const fx = {
    * one glow pulse, a few gold motes rise from it, and a faint glyph turns behind the success mark.
    * 250–450 ms, nothing full-screen; text stays where it is and readable.
    */
-  success(answer?: Element | null, mark?: Element | null) {
+  success(answer?: Element | null, mark?: Element | null, combo = 1) {
+    sfx.correct(combo);
     glow(answer, fxLevel() === "reduced" ? "fx-glow-gold" : "fx-correct");
     if (fxLevel() === "reduced") return;
     spawn("fx-sparks fx-small", answer, sparks(8, "var(--fx-gold)"), 500);
@@ -146,6 +150,7 @@ export const fx = {
    * the correction and explanation show at once.
    */
   error(answer?: Element | null, mark?: Element | null) {
+    sfx.wrong();
     glow(answer, fxLevel() === "reduced" ? "fx-glow-crimson" : "fx-wrong");
     if (fxLevel() === "reduced") return;
     spawn("fx-sparks fx-inward", answer, sparks(6, "var(--fx-crimson)"), 600);
@@ -153,6 +158,7 @@ export const fx = {
   },
   /** A rare find (a new card): violet glyphs and star motes. */
   discover(origin?: Element | null) {
+    sfx.discover();
     if (fxLevel() === "reduced") return glow(origin, "fx-glow-violet");
     spawn("fx-ring fx-violet", origin, RUNE_RING, 1100);
     spawn("fx-sparks fx-stars", origin, sparks(12, "var(--fx-violet)"), 1100);
@@ -164,11 +170,13 @@ export const fx = {
   },
   /** A blow landing on a boss: a gold slash across it and the damage rising. */
   hit(target: Element | null | undefined, damage: number) {
+    sfx.hit();
     if (fxLevel() === "full") spawn("fx-slash", target, "<i></i>", 600);
     if (damage > 0) fx.float(target, `−${damage}`, "gold");
   },
   /** A victory: a magic circle turns open behind the result, with gold motes. About 1.4 s, never blocking. */
   victory(origin?: Element | null) {
+    sfx.fanfare();
     if (fxLevel() === "reduced") return glow(origin, "fx-glow-gold");
     spawn("fx-circle fx-gold", origin, RUNE_RING, 1500);
     spawn("fx-sparks fx-wide", origin, sparks(18, "var(--fx-gold)"), 1500);

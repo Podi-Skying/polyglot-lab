@@ -1,13 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useLiveQuery } from "dexie-react-hooks";
 import { X as Close } from "lucide-react";
-import { useAppData } from "@/components/layout/AppProvider";
 import { useI18n, fmt } from "@/i18n";
-import { getDB } from "@/lib/db";
-import { playerProgress } from "@/lib/game/progress";
+import { useHeroProgress } from "@/hooks/useHeroProgress";
 import { fxLevel } from "@/lib/fx";
+import { sfx } from "@/lib/sfx";
 import { BASE_PATH } from "@/lib/basePath";
 import { useFxText } from "./text";
 
@@ -24,20 +22,9 @@ export const LEVEL_UP_EVENT = "pl-explorer-levelup";
 export function LevelUpWatcher() {
   const { t } = useI18n();
   const X = useFxText();
-  const { languages, today } = useAppData();
   const [shown, setShown] = useState<{ level: number; rank: string; newRank: boolean; pct: number } | null>(null);
 
-  const player = useLiveQuery(async () => {
-    const db = getDB();
-    const [sessions, reviewLogs, activities, cardAttempts, battleRuns] = await Promise.all([
-      db.studySessions.toArray(),
-      db.reviewLogs.toArray(),
-      db.learningActivities.toArray(),
-      db.cardAttempts.toArray(),
-      db.battleRuns.toArray(),
-    ]);
-    return playerProgress({ sessions, reviewLogs, activities, cardAttempts, battleRuns }, languages.filter((l) => l.isActive).map((l) => l.id), today);
-  }, [languages, today]);
+  const player = useHeroProgress();
 
   useEffect(() => {
     if (!player) return;
@@ -61,6 +48,7 @@ export function LevelUpWatcher() {
       setShown({ level: now.level, rank: now.rank, newRank: now.rank !== seen.rank, pct: Math.round((player.level.into / player.level.need) * 100) });
       // The home header plays its own seal and EXP-bar sweep on the same event, if it's on screen.
       window.dispatchEvent(new CustomEvent(LEVEL_UP_EVENT));
+      sfx.fanfare();
     }
   }, [player]);
 

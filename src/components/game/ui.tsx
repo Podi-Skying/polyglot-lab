@@ -30,7 +30,7 @@ export function realmLanguage(pathname: string | null): "en" | "ja" {
 export function RealmFrame({ children, backdrop = true, scene, className = "" }: { children: React.ReactNode; backdrop?: boolean; scene?: string; className?: string }) {
   const lang = realmLanguage(usePathname());
   return (
-    <div data-lang={lang} className={`realm relative -mx-4 -my-6 min-h-[calc(100dvh-3.5rem)] overflow-hidden px-4 py-6 sm:mx-0 sm:my-0 sm:min-h-0 sm:rounded-3xl sm:p-8 ${className}`}>
+    <div data-lang={lang} className={`realm relative -mx-4 -my-6 min-h-[calc(100dvh-3.5rem)] overflow-clip px-4 py-6 sm:mx-0 sm:my-0 sm:min-h-0 sm:rounded-3xl sm:p-8 ${className}`}>
       {/* A region's painted battle scene (e.g. scene-pride), dimmed so questions stay readable. */}
       {scene && (
         // eslint-disable-next-line @next/next/no-img-element

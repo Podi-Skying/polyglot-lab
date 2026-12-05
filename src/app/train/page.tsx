@@ -17,6 +17,7 @@ import { recordCardAttempt } from "@/lib/db/cards";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
 import { IDLE_AFTER_MS } from "@/lib/evidence/timer";
 import { StudyTimerBar } from "@/components/learning/StudyTimerBar";
+import { QuestHud, type Mood } from "@/components/learning/QuestHud";
 import { REGIONS, bossById, sinById, themeById } from "@/data/realms";
 import { regionState } from "@/lib/cards/region";
 import { useNames } from "@/lib/names";
@@ -72,6 +73,10 @@ function Training() {
   const [hint, setHint] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [score, setScore] = useState(0);
+  // Right answers in a row this round, and the cat's reaction to the last one: display only.
+  const [streak, setStreak] = useState(0);
+  const [mood, setMood] = useState<Mood>(null);
+  const moodKey = useRef(0);
   const startedAt = useRef(Date.now());
   const inputRef = useRef<HTMLInputElement>(null);
   const FX = useFxText();
@@ -127,6 +132,8 @@ function Training() {
     setRound({ questions, startStages: new Map(cards.map((c) => [c.id, data.mastery.get(c.id)?.level ?? 1])), startedAt: new Date().toISOString(), gateWasOpen: gateNow ? gateNow.gate.open : null });
     setIndex(0);
     setScore(0);
+    setStreak(0);
+    setMood(null);
     setFeedback(null);
     setAnswer("");
     setHint(false);
@@ -184,7 +191,8 @@ function Training() {
     const shown = revealed ? "revealed" : isCorrect ? (hint ? "assisted" : "correct") : verdict === "typo" ? "typo" : "wrong";
     setFeedback({ verdict: shown, word: q.answerText, picked: q.kind === "choose" ? value : undefined, levelBefore: levelBefore, cardId: card.id });
     // The effect follows the graded, saved answer; it decides nothing.
-    requestAnimationFrame(() => playVerdict(shown));
+    const combo = react(shown);
+    requestAnimationFrame(() => playVerdict(shown, combo));
     if (q.kind === "type") word.play(undefined, true);
   };
 
@@ -192,13 +200,24 @@ function Training() {
    * Gold for a clean right answer, a calm crimson for a miss; a hinted answer only gets a soft glow.
    * Choosing "show answer" isn't a wrong answer, so it plays nothing: the answer simply appears.
    */
-  const playVerdict = (verdict: Feedback["verdict"]) => {
+  const playVerdict = (verdict: Feedback["verdict"], combo = 1) => {
     if (verdict === "revealed") return;
     const answerEl = document.querySelector("[data-fx-answer]");
     const mark = document.querySelector("[data-fx-mark]");
-    if (verdict === "correct") fx.success(answerEl, mark);
+    if (verdict === "correct") fx.success(answerEl, mark, combo);
     else if (verdict === "assisted") fx.success(answerEl);
     else fx.error(answerEl, mark);
+  };
+
+  /**
+   * The streak and the cat's reaction for one graded answer; returns the streak after it. A clean right
+   * answer adds one, a hinted one keeps the streak, anything else ends it. Shown only; it changes no score.
+   */
+  const react = (verdict: Feedback["verdict"]) => {
+    const after = verdict === "correct" ? streak + 1 : verdict === "assisted" ? streak : 0;
+    setStreak(after);
+    setMood({ kind: verdict === "correct" || verdict === "assisted" ? "happy" : "oops", key: ++moodKey.current });
+    return Math.max(1, after);
   };
 
   /** Passage Cloze: each gap is an answer about its own card. */
@@ -227,7 +246,8 @@ function Training() {
     if (right === q.blanks.length) setScore((s) => s + 1);
     const shown = right === q.blanks.length ? "correct" : "wrong";
     setFeedback({ verdict: shown, word: "", picked: picks.join("|") });
-    requestAnimationFrame(() => playVerdict(shown));
+    const combo = react(shown);
+    requestAnimationFrame(() => playVerdict(shown, combo));
   };
 
   const next = () => {
@@ -235,6 +255,7 @@ function Training() {
     setFeedback(null);
     setAnswer("");
     setHint(false);
+    setMood(null);
     startedAt.current = Date.now();
   };
 
@@ -315,6 +336,7 @@ function Training() {
         <div className="mb-5 h-1 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label={G.trainingTitle} aria-valuemin={0} aria-valuemax={round.questions.length} aria-valuenow={index}>
           <div className="h-full bg-[var(--primary)] transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${(index / round.questions.length) * 100}%` }} />
         </div>
+        <QuestHud mood={mood} streak={streak} resetKey={roundKey} />
         <StudyTimerBar activeMs={timer.activeMs} status={timer.status} onPause={timer.pause} />
 
         <section key={q.id} className="realm-rise mt-3 rounded-3xl border border-white/10 bg-black/30 p-5 sm:p-6">

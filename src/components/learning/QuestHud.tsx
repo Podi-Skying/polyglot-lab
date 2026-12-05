@@ -1,0 +1,88 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { Sparkles } from "lucide-react";
+import { fmt } from "@/i18n";
+import { art } from "@/components/game/Art";
+import { useHeroProgress } from "@/hooks/useHeroProgress";
+import { fx, fxLevel } from "@/lib/fx";
+import { sfx } from "@/lib/sfx";
+import { useFxText } from "@/components/fx/text";
+
+/** The cat's reaction to the last graded answer. `key` restarts the animation for each answer. */
+export type Mood = { kind: "happy" | "oops"; key: number } | null;
+
+/**
+ * The strip above a training or review question: the cat explorer reacting to each answer, the explorer's
+ * level and EXP bar, the EXP this round has earned, and the streak of right answers.
+ *
+ * It decides nothing. The level and EXP are read live from the saved records (useHeroProgress, the same
+ * rule as the home page), so the bar moves only after an answer was saved and really earned EXP; the
+ * "+n EXP" that rises from the cat is that difference. The streak is the caller's count of right answers
+ * in a row in this round, shown for fun: it changes no score, schedule or reward.
+ */
+export function QuestHud({ mood, streak, resetKey = 0 }: { mood: Mood; streak: number; resetKey?: number }) {
+  const X = useFxText();
+  const hero = useHeroProgress();
+  const total = hero?.exp.total;
+  const base = useRef<{ key: number; total: number } | null>(null);
+  const last = useRef<number | null>(null);
+  const catRef = useRef<HTMLSpanElement>(null);
+
+  // The round's starting EXP: the first value seen after mounting or after a new round begins.
+  if (total !== undefined && (!base.current || base.current.key !== resetKey)) base.current = { key: resetKey, total };
+
+  useEffect(() => {
+    if (total === undefined) return;
+    const before = last.current;
+    last.current = total;
+    if (before === null || total <= before) return;
+    const gained = total - before;
+    // After the answer's own chime, so the two cues don't land on the same instant.
+    const id = window.setTimeout(() => {
+      fx.float(catRef.current, `+${gained} EXP`, "blue");
+      sfx.exp();
+    }, 260);
+    return () => window.clearTimeout(id);
+  }, [total]);
+
+  if (!hero) return <div className="qh" aria-hidden />;
+  const { level, into, need } = hero.level;
+  const round = base.current ? Math.max(0, hero.exp.total - base.current.total) : 0;
+  const pct = need > 0 ? Math.min(100, (into / need) * 100) : 0;
+  const still = fxLevel() === "reduced";
+
+  return (
+    <div className="qh">
+      <span
+        ref={catRef}
+        key={`m${mood?.key ?? 0}`}
+        className={`qh__cat ${!still && mood ? (mood.kind === "happy" ? "qh__cat--happy" : "qh__cat--oops") : ""} ${mood?.kind === "oops" ? "qh__cat--sad" : ""}`}
+        aria-hidden
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={art("avatar-cat")} alt="" draggable={false} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-2 text-xs">
+          <span className="font-display tracking-wide text-[var(--gold)]">{fmt(X.heroLevel, { n: level })}</span>
+          <span className="tabular-nums text-muted">
+            {into} / {need}
+          </span>
+        </div>
+        <div className="qh__bar" role="meter" aria-label={fmt(X.heroLevel, { n: level })} aria-valuemin={0} aria-valuemax={need} aria-valuenow={into}>
+          <i style={{ width: `${Math.max(pct, 2)}%` }} />
+        </div>
+        <p className="mt-0.5 text-[11px] tabular-nums text-[var(--fx-blue)]" aria-live="polite">
+          {round > 0 ? fmt(X.roundExp, { n: round }) : " "}
+        </p>
+      </div>
+      {streak >= 2 && (
+        <p key={`s${streak}`} className="cb-combo shrink-0" aria-live="polite">
+          <Sparkles className="size-3.5" aria-hidden />
+          <span className="font-semibold tabular-nums">{fmt(X.streak, { n: streak })}</span>
+        </p>
+      )}
+    </div>
+  );
+}

@@ -23,6 +23,13 @@ const TEXT = {
     fxFull: "完整",
     fxReduced: "精簡",
     fxHint: "精簡會關掉粒子與移動，只留顏色提示。系統的「減少動態效果」也會自動精簡。",
+    sfxLabel: "音效",
+    sfxOn: "開",
+    sfxOff: "關",
+    sfxHint: "答對、答錯、連擊、獲得 EXP 與升級時的短音效。不影響單字發音。",
+    heroLevel: "探險者 Lv.{n}",
+    streak: "連對 ×{n}",
+    roundExp: "本輪 +{n} EXP",
   },
   en: {
     evolved: "Confirmed by your recall record",
@@ -43,6 +50,13 @@ const TEXT = {
     fxFull: "Full",
     fxReduced: "Reduced",
     fxHint: "Reduced turns off particles and movement and keeps colour cues. Your system's reduced-motion setting does this too.",
+    sfxLabel: "Sound effects",
+    sfxOn: "On",
+    sfxOff: "Off",
+    sfxHint: "Short cues for right and wrong answers, streaks, EXP and level-ups. Word pronunciation is not affected.",
+    heroLevel: "Explorer Lv.{n}",
+    streak: "Streak ×{n}",
+    roundExp: "This round +{n} EXP",
   },
 } as const;
 
