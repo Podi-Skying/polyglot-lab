@@ -95,12 +95,24 @@ export function BossIntro({ name, status, onDone }: { name: string; status: stri
  * Phase change inside a battle: a thin rune line opens across the stage and the phase name settles in.
  * About 900 ms, not blocking anything underneath.
  */
-export function PhaseBanner({ label }: { label: string }) {
+export function PhaseBanner({ label, line }: { label: string; line?: string }) {
   return (
-    <div className="phase-banner" aria-hidden>
-      <i />
-      <span className="font-display">{label}</span>
-      <i />
+    <div className={`phase-banner ${line ? "phase-banner--line" : ""}`} aria-hidden>
+      <div className="flex items-center gap-3">
+        <i />
+        <span className="font-display">{label}</span>
+        <i />
+      </div>
+      {line && <p className="phase-banner__line">{line}</p>}
     </div>
+  );
+}
+
+/** The boss speaking over the stage for a moment (its opening line); never blocks the question. */
+export function BossSpeech({ line }: { line: string }) {
+  return (
+    <p className="boss-speech" role="status">
+      {line}
+    </p>
   );
 }

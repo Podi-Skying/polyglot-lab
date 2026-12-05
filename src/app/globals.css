@@ -664,13 +664,61 @@ html[data-fx="reduced"] .home-levelup__seal, html[data-fx="reduced"] .home-level
 @keyframes boss-title { from { opacity: 0; letter-spacing: 0.3em; } to { opacity: 1; letter-spacing: 0.08em; } }
 
 /* Battle phase change: a rune line opens and the phase name settles. */
-.phase-banner { position: absolute; inset: 40% 0 auto; z-index: 5; display: flex; align-items: center; gap: 0.75rem; pointer-events: none; color: var(--fx-gold); font-size: 1rem; letter-spacing: 0.14em; text-shadow: 0 0 12px rgba(0, 0, 0, 0.9); animation: phase-in 900ms ease-out both; }
-.phase-banner > i { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--fx-gold), transparent); transform-origin: center; animation: phase-line 500ms var(--fx-ease-out) both; }
-.phase-banner > span { padding: 0.3rem 0.8rem; border-radius: 999px; background: rgba(10, 14, 26, 0.85); border: 1px solid rgba(235, 201, 143, 0.4); }
+.phase-banner { position: absolute; inset: 40% 0 auto; z-index: 5; display: flex; flex-direction: column; align-items: stretch; gap: 0.5rem; pointer-events: none; color: var(--fx-gold); font-size: 1rem; letter-spacing: 0.14em; text-shadow: 0 0 12px rgba(0, 0, 0, 0.9); animation: phase-in 900ms ease-out both; }
+.phase-banner > div > i { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--fx-gold), transparent); transform-origin: center; animation: phase-line 500ms var(--fx-ease-out) both; }
+.phase-banner > div > span { padding: 0.3rem 0.8rem; border-radius: 999px; background: rgba(10, 14, 26, 0.85); border: 1px solid rgba(235, 201, 143, 0.4); }
 @keyframes phase-in { 0% { opacity: 0; } 15%, 75% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes phase-line { from { transform: scaleX(0); } }
-@media (prefers-reduced-motion: reduce) { .boss-intro { display: none; } .phase-banner { animation-duration: 1200ms; } .phase-banner > i { animation: none; } }
-html[data-fx="reduced"] .phase-banner > i { animation: none; }
+@media (prefers-reduced-motion: reduce) { .boss-intro { display: none; } .phase-banner { animation-duration: 1200ms; } .phase-banner > div > i { animation: none; } }
+html[data-fx="reduced"] .phase-banner > div > i { animation: none; }
+/* A phase with a spoken line stays up longer, so the line can be read. */
+.phase-banner--line { animation-duration: 2600ms; inset: 32% 0 auto; }
+.phase-banner__line {
+  align-self: center;
+  max-width: 26rem;
+  margin: 0 1rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 0.75rem;
+  background: rgba(10, 14, 26, 0.88);
+  color: var(--text);
+  font-size: 0.85rem;
+  letter-spacing: 0.02em;
+  line-height: 1.5;
+  text-align: center;
+}
+.boss-speech {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 6;
+  width: fit-content;
+  max-width: min(20rem, 62%);
+  margin-inline: auto;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid rgba(198, 179, 240, 0.4);
+  border-radius: 0.9rem;
+  background: rgba(10, 14, 26, 0.9);
+  color: rgba(244, 235, 221, 0.95);
+  font-size: 0.85rem;
+  line-height: 1.55;
+  pointer-events: none;
+  animation: speech 3600ms ease-out both;
+}
+@keyframes speech { 0% { opacity: 0; transform: translateY(6px); } 8%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .boss-speech { animation-name: speech-still; } @keyframes speech-still { 0%, 90% { opacity: 1; } 100% { opacity: 0; } } }
+.story-quote {
+  position: relative;
+  margin-top: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-left: 2px solid color-mix(in srgb, var(--primary) 60%, transparent);
+  border-radius: 0 0.75rem 0.75rem 0;
+  background: rgba(0, 0, 0, 0.25);
+  color: rgba(244, 235, 221, 0.9);
+  font-size: 0.9rem;
+  line-height: 1.65;
+  text-align: left;
+}
 
 /* ---------- Seven elemental sin auras (src/components/fx/SinAura.tsx) ---------- */
 .sin-aura { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }

@@ -25,7 +25,8 @@ import { useStudyTimer } from "@/hooks/useStudyTimer";
 import { IDLE_AFTER_MS } from "@/lib/evidence/timer";
 import { fx, fxLevel } from "@/lib/fx";
 import { sfx } from "@/lib/sfx";
-import { BossIntro, PhaseBanner } from "@/components/fx/BossIntro";
+import { BossIntro, BossSpeech, PhaseBanner } from "@/components/fx/BossIntro";
+import { bossStory } from "@/data/bossStory";
 import { RewardChest } from "@/components/fx/RewardChest";
 import { useFxText } from "@/components/fx/text";
 
@@ -38,7 +39,7 @@ export default function BattlePage() {
 }
 
 function Battle() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const N = useNames();
   const G = t.learn.game;
   const runId = useSearchParams().get("run") ?? "";
@@ -81,16 +82,23 @@ function Battle() {
     }
   });
   const lastPhase = useRef<number | null>(null);
-  const [phaseBanner, setPhaseBanner] = useState<{ key: number; idx: number } | null>(null);
+  const [phaseBanner, setPhaseBanner] = useState<{ key: number; idx: number; ms: number } | null>(null);
+  const [speech, setSpeech] = useState<{ key: number; line: string } | null>(null);
+  useEffect(() => {
+    if (!speech) return;
+    const t = window.setTimeout(() => setSpeech(null), 3700);
+    return () => window.clearTimeout(t);
+  }, [speech]);
   // The banner fades out in its own animation; take it out of the page once it has.
   useEffect(() => {
     if (!phaseBanner) return;
-    const t = window.setTimeout(() => setPhaseBanner(null), 1300);
+    const t = window.setTimeout(() => setPhaseBanner(null), phaseBanner.ms);
     return () => window.clearTimeout(t);
   }, [phaseBanner]);
 
   const run = live?.run;
   const boss = run && bossById(run.bossId);
+  const story = boss ? bossStory(boss.id, locale) : undefined;
   const theme = boss && themeById(boss.themeId);
   // While feedback is on screen, keep showing the question that was answered.
   const cursor = shown?.cursor ?? run?.cursor ?? 0;
@@ -173,7 +181,7 @@ function Battle() {
   // A new phase gets a short banner (not the first one: the entrance already introduced the fight).
   if (lastPhase.current !== null && phaseIdx !== lastPhase.current && phaseIdx > 0) {
     lastPhase.current = phaseIdx;
-    queueMicrotask(() => setPhaseBanner({ key: Date.now(), idx: phaseIdx }));
+    queueMicrotask(() => setPhaseBanner({ key: Date.now(), idx: phaseIdx, ms: story?.phases[phaseIdx] ? 2700 : 1300 }));
   } else if (lastPhase.current === null) lastPhase.current = phaseIdx;
   const showIntro = !introSeen && run.status === "in_progress" && run.cursor === 0 && live.events.length === 0;
   const endIntro = () => {
@@ -183,6 +191,8 @@ function Battle() {
       // fine: it may play again on reload
     }
     setIntroSeen(true);
+    // After its entrance the guardian speaks its opening line over the stage for a moment.
+    if (story) setSpeech({ key: Date.now(), line: story.intro });
   };
   const hp = result ? result.run.currentBossHp : run.currentBossHp;
   const shownRun = result?.run ?? run;
@@ -239,7 +249,12 @@ function Battle() {
         <CombatStage
           beat={beat}
           bossHp={hp / run.maxHp}
-          overlay={phaseBanner && <PhaseBanner key={phaseBanner.key} label={G.phaseNames[phaseBanner.idx]} />}
+          overlay={
+            <>
+              {phaseBanner && <PhaseBanner key={phaseBanner.key} label={G.phaseNames[phaseBanner.idx]} line={story?.phases[phaseBanner.idx]} />}
+              {speech && !phaseBanner && <BossSpeech key={speech.key} line={speech.line} />}
+            </>
+          }
         />
 
         {/* Question */}
@@ -422,6 +437,13 @@ function Battle() {
           {won ? <CatExplorer pose="levelup" className="mx-auto h-48 w-40" /> : <GuardianArt hp={run!.currentBossHp / run!.maxHp} className="mx-auto size-44" />}
           <h1 className={`mt-2 text-3xl font-semibold ${won ? "text-[var(--gold)]" : ""}`}>{won ? G.victory : G.defeat}</h1>
           <p className="mt-2 text-sm text-muted">{won ? G.victoryBody : G.defeatBody}</p>
+          {/* The boss's story: a memory after a victory, its parting line after a defeat. */}
+          {story && run!.status !== "abandoned" && (
+            <div className="story-quote">
+              {won && <p className="font-display mb-1 text-sm text-[var(--gold)]">{story.victoryTitle}</p>}
+              <p>{won ? story.victory : story.defeat}</p>
+            </div>
+          )}
           {/* A victory is a completed quest: the chest shows the run's saved EXP and a first clear only if it is one. */}
           {won ? (
             <div className="mt-4">

@@ -12,6 +12,7 @@ import { autoDeck, gateStatus, isDeckEligible, type GateRequirement, canFight } 
 import { saveDeck, startBattle } from "@/lib/db/cards";
 import { isSkill, type SkillId } from "@/lib/cards/combat";
 import { SkillPicker } from "@/components/battle/CombatHud";
+import { bossStory } from "@/data/bossStory";
 import { useAppData } from "@/components/layout/AppProvider";
 import { CardTile, Meter, RealmFrame, realmGhost, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { BossPortrait } from "@/components/game/Art";
@@ -28,7 +29,7 @@ export default function BossPage() {
 }
 
 function BossGate() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const N = useNames();
   const G = t.learn.game;
   const router = useRouter();
@@ -69,6 +70,7 @@ function BossGate() {
   }, [data, boss, picked, saved, cards]);
 
   if (!boss || !theme) return <RealmFrame>{G.noRun}</RealmFrame>;
+  const story = bossStory(boss.id, locale);
   if (!data || !picked) return <RealmFrame><Loading label={t.loading} /></RealmFrame>;
 
   const deckIds = picked;
@@ -112,6 +114,7 @@ function BossGate() {
           {!N.en && <p className="text-sm text-muted">{boss.name}</p>}
           <p className="mt-2 text-sm">{fmt(G.theme, { name: N.theme(theme) })}</p>
           <p className="mt-2 text-sm text-muted">{N.bossDescription(boss)}</p>
+          {story && <p className="story-quote text-sm">{story.intro}</p>}
           <p className="mt-2 text-xs text-muted">
             {fmt(G.recommendedLevel, { n: boss.recommendedLevel })}
             {wins > 0 && <> · {fmt(G.clearedTimes, { n: wins })}</>}
