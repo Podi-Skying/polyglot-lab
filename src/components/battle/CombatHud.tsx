@@ -1,9 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Heart, Sparkles, Swords, Wind, Zap } from "lucide-react";
+import { Heart, HeartPlus, Lamp, Sparkles, Sword, Swords, Wind, Zap } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
-import type { EnemyIntent, IntentKind } from "@/lib/cards/combat";
+import { SKILL_IDS, type EnemyIntent, type IntentKind, type SkillId } from "@/lib/cards/combat";
 import { CatExplorer, GuardianArt } from "@/components/game/Art";
 
 /**
@@ -32,6 +32,14 @@ export const COMBAT_TEXT = {
     defeatHearts: "探險者的心用完了。",
     defeatTurns: "題目用完了，守衛還站著。",
     defeatKeep: "沒有任何進度被刪除：答錯的字已放進錯題本和今天的複習。",
+    skillTitle: "選一個技能帶進戰鬥",
+    skillNote: "技能只改變戰鬥節奏；要造成傷害，還是得答對。",
+    skills: {
+      heart: { name: "守護之心", desc: "多 1 顆心（共 6 顆），可以多錯一次。" },
+      lantern: { name: "洞察之燈", desc: "前 2 次用提示答對，傷害不減半。" },
+      blade: { name: "連擊之刃", desc: "連擊加成提早一題：連對 2 題就 ×1.2，4 題 ×1.5。" },
+    } satisfies Record<SkillId, { name: string; desc: string }>,
+    skillLeft: "剩 {n} 次",
   },
   en: {
     intent: "Next move",
@@ -52,6 +60,14 @@ export const COMBAT_TEXT = {
     defeatHearts: "The explorer ran out of hearts.",
     defeatTurns: "The questions ran out and the guardian still stands.",
     defeatKeep: "No progress was deleted: missed words went to your mistakes and today's reviews.",
+    skillTitle: "Take one skill into the fight",
+    skillNote: "Skills change how the fight goes; only right answers deal damage.",
+    skills: {
+      heart: { name: "Guardian Heart", desc: "One more heart (6 in all): room for one more mistake." },
+      lantern: { name: "Lantern of Insight", desc: "Your first 2 hinted right answers hit at full strength." },
+      blade: { name: "Combo Blade", desc: "Combo bonus one answer sooner: ×1.2 from 2 in a row, ×1.5 from 4." },
+    } satisfies Record<SkillId, { name: string; desc: string }>,
+    skillLeft: "{n} left",
   },
 } as const;
 
@@ -150,5 +166,49 @@ export function CombatStage({ beat, bossHp, overlay }: { beat: Beat; bossHp: num
         </p>
       )}
     </div>
+  );
+}
+
+const SKILL_ICON: Record<SkillId, typeof Swords> = { heart: HeartPlus, lantern: Lamp, blade: Sword };
+
+/** The pre-fight choice: three skills as a radio group, one always chosen. */
+export function SkillPicker({ value, onChange }: { value: SkillId; onChange: (s: SkillId) => void }) {
+  const T = useCombatText();
+  return (
+    <fieldset className="mt-5">
+      <legend className="text-sm font-semibold">{T.skillTitle}</legend>
+      <div className="mt-2 grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label={T.skillTitle}>
+        {SKILL_IDS.map((id) => {
+          const Icon = SKILL_ICON[id];
+          const on = value === id;
+          return (
+            <button key={id} type="button" role="radio" aria-checked={on} onClick={() => onChange(id)} className={`cb-skill ${on ? "cb-skill--on" : ""}`}>
+              <span className="cb-skill__icon" aria-hidden>
+                <Icon className="size-5" />
+              </span>
+              <span className="min-w-0 text-left">
+                <span className="block text-sm font-semibold">{T.skills[id].name}</span>
+                <span className="mt-0.5 block text-xs leading-snug text-muted">{T.skills[id].desc}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-2 text-xs text-muted">{T.skillNote}</p>
+    </fieldset>
+  );
+}
+
+/** The chosen skill during the fight, with the lantern's hints left. */
+export function SkillChip({ skill, freeHints }: { skill?: SkillId; freeHints?: number }) {
+  const T = useCombatText();
+  if (!skill) return null;
+  const Icon = SKILL_ICON[skill];
+  return (
+    <p className="cb-intent" title={T.skills[skill].desc}>
+      <Icon className="size-3.5 shrink-0 text-[var(--gold)]" aria-hidden />
+      <span className="font-semibold">{T.skills[skill].name}</span>
+      {skill === "lantern" && <span className="tabular-nums text-muted">· {fmt(T.skillLeft, { n: freeHints ?? 0 })}</span>}
+    </p>
   );
 }

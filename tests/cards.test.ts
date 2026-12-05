@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { CardAttempt, ReviewLog } from "@/types";
 import { PolyglotDB, SCHEMA_VERSION, ensureSeeded } from "@/lib/db";
 import { answerBattle, discoverCards, recordCardAttempt, retryBattle, saveDeck, startBattle } from "@/lib/db/cards";
-import { comboMultiplier, intentFor, PLAYER_MAX_HP } from "@/lib/cards/combat";
+import { comboMultiplier, FREE_HINTS, intentFor, PLAYER_MAX_HP } from "@/lib/cards/combat";
 import { masteryFor, masteryMap } from "@/lib/cards/mastery";
 import { autoDeck, buildBattleQuestions, gateStatus, judge } from "@/lib/cards/battle";
 import { blankOut, checkAnswer } from "@/lib/cards/answer";
@@ -291,6 +291,55 @@ describe("collection, gate and battle", () => {
     expect(again.playerHp).toBe(PLAYER_MAX_HP);
     expect(again.currentBossHp).toBe(boss.maxHp);
     expect(again.status).toBe("in_progress");
+  });
+
+  it("skills: an extra heart, full-strength hints, an earlier combo bonus; a retry keeps the skill; backups keep combat state", async () => {
+    const { boss, deck } = await readyDeck();
+    const theme = themeById(boss.themeId)!;
+    const rightFor = (run: { questionIds: string[] }, cursor: number) => {
+      const q = boss.questions.find((x) => x.id === run.questionIds[cursor])!;
+      return q.type === "context_selection" ? q.answer : theme.words.find((w) => w.key === q.answer)!.word;
+    };
+    const base = boss.phases[0].damage;
+
+    const heart = (await db.battleRuns.get(await startBattle(boss, deck, TODAY, db, "heart")))!;
+    expect(heart.playerHp).toBe(PLAYER_MAX_HP + 1);
+    expect(heart.skill).toBe("heart");
+
+    let lantern = (await db.battleRuns.get(await startBattle(boss, deck, TODAY, db, "lantern")))!;
+    expect(lantern.freeHints).toBe(FREE_HINTS);
+    const hinted: number[] = [];
+    for (let i = 0; i < FREE_HINTS + 1; i++) {
+      const r = (await answerBattle(lantern.id, lantern.cursor, rightFor(lantern, lantern.cursor), true, TODAY, db))!;
+      hinted.push(Math.round(r.damage / r.multiplier));
+      lantern = r.run;
+    }
+    expect(hinted.slice(0, FREE_HINTS)).toEqual(Array(FREE_HINTS).fill(base));
+    expect(hinted[FREE_HINTS]).toBe(Math.round(base * boss.hintFactor));
+    expect(lantern.freeHints).toBe(0);
+
+    let blade = (await db.battleRuns.get(await startBattle(boss, deck, TODAY, db, "blade")))!;
+    const hits: number[] = [];
+    for (let i = 0; i < 2; i++) {
+      const r = (await answerBattle(blade.id, blade.cursor, rightFor(blade, blade.cursor), false, TODAY, db))!;
+      hits.push(r.damage);
+      blade = r.run;
+    }
+    expect(hits).toEqual([base, Math.round(base * 1.2)]);
+    expect(comboMultiplier(2)).toBe(1);
+    expect(comboMultiplier(2, "blade")).toBe(1.2);
+    expect(comboMultiplier(0, "blade")).toBe(1);
+
+    const again = (await db.battleRuns.get((await retryBattle(blade.id, TODAY, db))!))!;
+    expect(again.skill).toBe("blade");
+
+    const parsed = parseBackup(JSON.stringify(await exportBackup(db)), SCHEMA_VERSION);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      const kept = parsed.backup.data.battleRuns.find((r) => r.id === lantern.id)!;
+      expect(kept).toMatchObject({ skill: "lantern", freeHints: 0, combo: FREE_HINTS + 1 });
+      expect(parsed.backup.data.battleEvents.some((e) => e.comboAfter === 2)).toBe(true);
+    }
   });
 
   it("battle questions only use deck words, in phase order", () => {

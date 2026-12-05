@@ -332,6 +332,13 @@ export const battleRunSchema = z.object({
   startedAt: timestamp,
   completedAt: timestamp.optional(),
   earnedExp: z.number().int().min(0),
+  // Combat state (combat.ts); optional because runs saved before it existed don't have it.
+  playerHp: z.number().int().min(0).max(20).optional(),
+  playerMaxHp: z.number().int().min(1).max(20).optional(),
+  combo: z.number().int().min(0).max(1000).optional(),
+  bestCombo: z.number().int().min(0).max(1000).optional(),
+  skill: z.enum(["heart", "lantern", "blade"]).optional(),
+  freeHints: z.number().int().min(0).max(10).optional(),
 });
 
 export const battleEventSchema = z.object({
@@ -345,6 +352,8 @@ export const battleEventSchema = z.object({
   answerCorrect: z.boolean(),
   hintUsed: z.boolean(),
   damageDealt: z.number().min(0).max(100_000),
+  playerDamage: z.number().int().min(0).max(20).optional(),
+  comboAfter: z.number().int().min(0).max(1000).optional(),
   createdAt: timestamp,
 });
 

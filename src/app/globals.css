@@ -996,3 +996,36 @@ html[data-fx="reduced"] .cb-hp__ghost { transition-delay: 0ms; }
 }
 html[data-fx="reduced"] .qh__cat--happy,
 html[data-fx="reduced"] .qh__cat--oops { animation: none !important; }
+
+/* ---------- Pre-fight skill choice ---------- */
+.cb-skill {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  min-height: 3.5rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0.9rem;
+  background: rgba(0, 0, 0, 0.3);
+  transition: border-color 150ms ease-out, background-color 150ms ease-out, transform 100ms ease-out;
+}
+.cb-skill:hover { border-color: rgba(217, 180, 95, 0.45); }
+.cb-skill:active { transform: scale(0.98); }
+.cb-skill--on {
+  border-color: var(--gold);
+  background: linear-gradient(180deg, rgba(217, 180, 95, 0.16), rgba(217, 180, 95, 0.05));
+  box-shadow: 0 0 0 1px rgba(217, 180, 95, 0.35), 0 0 18px rgba(217, 180, 95, 0.15);
+}
+.cb-skill__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid rgba(217, 180, 95, 0.45);
+  border-radius: 9999px;
+  color: var(--gold);
+  background: rgba(0, 0, 0, 0.35);
+}
+@media (prefers-reduced-motion: reduce) { .cb-skill { transition: none; } }

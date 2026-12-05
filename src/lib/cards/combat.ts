@@ -17,6 +17,21 @@ import { phaseIndexOf } from "./battle";
 
 export const PLAYER_MAX_HP = 5;
 
+/**
+ * The one skill the explorer takes into a fight, chosen before it starts. A skill only shapes how a fight
+ * goes; none of them deals damage or skips a question, so a right answer stays the only way to win.
+ *  - heart:   one more heart (6 instead of 5): room for more mistakes.
+ *  - lantern: the first FREE_HINTS hinted right answers hit at full strength instead of being weakened.
+ *  - blade:   the combo bonus starts one answer earlier (×1.2 from 2 in a row, ×1.5 from 4).
+ */
+export type SkillId = "heart" | "lantern" | "blade";
+export const SKILL_IDS: SkillId[] = ["heart", "lantern", "blade"];
+export const FREE_HINTS = 2;
+export const isSkill = (v: unknown): v is SkillId => SKILL_IDS.includes(v as SkillId);
+
+/** Hearts at the start of a fight with this skill. */
+export const maxHpFor = (skill?: SkillId) => PLAYER_MAX_HP + (skill === "heart" ? 1 : 0);
+
 export type IntentKind = "claw" | "mist" | "slam";
 
 export interface EnemyIntent {
@@ -33,9 +48,10 @@ export function intentFor(boss: BossDef, q: BossQuestion): EnemyIntent {
 }
 
 /** Damage multiplier for a combo of `combo` right answers in a row (this one included). */
-export function comboMultiplier(combo: number): number {
-  if (combo >= 5) return 1.5;
-  if (combo >= 3) return 1.2;
+export function comboMultiplier(combo: number, skill?: SkillId): number {
+  const c = combo + (skill === "blade" && combo > 0 ? 1 : 0);
+  if (c >= 5) return 1.5;
+  if (c >= 3) return 1.2;
   return 1;
 }
 
@@ -48,6 +64,8 @@ export interface TurnOutcome {
   /** The combo after this turn (0 after a wrong answer). */
   combo: number;
   multiplier: number;
+  /** A hinted right answer that the lantern kept at full strength. */
+  freeHint?: boolean;
 }
 
 export const playerHpOf = (run: BattleRun) => run.playerHp ?? PLAYER_MAX_HP;
@@ -57,10 +75,11 @@ export const playerMaxHpOf = (run: BattleRun) => run.playerMaxHp ?? PLAYER_MAX_H
 export function resolveTurn(run: BattleRun, boss: BossDef, q: BossQuestion, correct: boolean, hintUsed: boolean): TurnOutcome {
   if (!correct) return { correct, damage: 0, playerDamage: intentFor(boss, q).damage, combo: 0, multiplier: 1 };
   const combo = (run.combo ?? 0) + 1;
-  const multiplier = comboMultiplier(combo);
+  const multiplier = comboMultiplier(combo, run.skill);
   const base = boss.phases[phaseIndexOf(boss, q)]?.damage ?? 0;
-  const damage = Math.round(base * (hintUsed ? boss.hintFactor : 1) * multiplier);
-  return { correct, damage, playerDamage: 0, combo, multiplier };
+  const freeHint = hintUsed && run.skill === "lantern" && (run.freeHints ?? 0) > 0;
+  const damage = Math.round(base * (hintUsed && !freeHint ? boss.hintFactor : 1) * multiplier);
+  return { correct, damage, playerDamage: 0, combo, multiplier, ...(freeHint ? { freeHint } : {}) };
 }
 
 /** Applies a resolved turn to the run and decides whether the battle ends. */
@@ -76,6 +95,7 @@ export function applyTurn(run: BattleRun, boss: BossDef, turn: TurnOutcome): Bat
     playerHp,
     playerMaxHp: playerMaxHpOf(run),
     combo: turn.combo,
+    ...(turn.freeHint ? { freeHints: Math.max(0, (run.freeHints ?? 0) - 1) } : {}),
     bestCombo: Math.max(run.bestCombo ?? 0, turn.combo),
     cursor,
     currentPhase: next ? phaseIndexOf(boss, next) : run.currentPhase,

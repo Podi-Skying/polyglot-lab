@@ -15,7 +15,7 @@ import { optionsFor } from "@/lib/cards/battle";
 import { fillBlank } from "@/lib/cards/answer";
 import { abandonBattle, answerBattle, retryBattle, type BattleAnswerResult } from "@/lib/db/cards";
 import { comboMultiplier, intentFor, playerHpOf, playerMaxHpOf } from "@/lib/cards/combat";
-import { BossHpBar, CombatStage, ComboBadge, Hearts, IntentChip, useCombatText, type Beat } from "@/components/battle/CombatHud";
+import { BossHpBar, CombatStage, ComboBadge, Hearts, IntentChip, SkillChip, useCombatText, type Beat } from "@/components/battle/CombatHud";
 import { useAppData } from "@/components/layout/AppProvider";
 import { CardTile, Meter, RealmFrame, realmGhost, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { GuardianArt, CatExplorer } from "@/components/game/Art";
@@ -231,7 +231,8 @@ function Battle() {
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <Hearts hp={hearts} max={playerMaxHpOf(shownRun)} />
-            <ComboBadge combo={shownRun.combo ?? 0} multiplier={comboMultiplier(shownRun.combo ?? 0)} />
+            <ComboBadge combo={shownRun.combo ?? 0} multiplier={comboMultiplier(shownRun.combo ?? 0, shownRun.skill)} />
+            <SkillChip skill={shownRun.skill} freeHints={shownRun.freeHints} />
           </div>
           {intent && <IntentChip intent={intent} active={!!result && !result.correct} />}
         </div>

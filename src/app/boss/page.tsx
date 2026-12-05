@@ -10,10 +10,14 @@ import { useNames } from "@/lib/names";
 import { BOSSES, bossById, themeById } from "@/data/realms";
 import { autoDeck, gateStatus, isDeckEligible, type GateRequirement, canFight } from "@/lib/cards/battle";
 import { saveDeck, startBattle } from "@/lib/db/cards";
+import { isSkill, type SkillId } from "@/lib/cards/combat";
+import { SkillPicker } from "@/components/battle/CombatHud";
 import { useAppData } from "@/components/layout/AppProvider";
 import { CardTile, Meter, RealmFrame, realmGhost, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { BossPortrait } from "@/components/game/Art";
 import { useGameData } from "@/components/game/useGameData";
+
+const SKILL_KEY = "pl-battle-skill";
 
 export default function BossPage() {
   return (
@@ -35,6 +39,23 @@ function BossGate() {
   const { languages } = useAppData();
   const [picked, setPicked] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
+  // The skill for the next fight; the last one chosen in this browser is offered first.
+  const [skill, setSkillState] = useState<SkillId>(() => {
+    try {
+      const v = localStorage.getItem(SKILL_KEY);
+      return isSkill(v) ? v : "heart";
+    } catch {
+      return "heart";
+    }
+  });
+  const setSkill = (s: SkillId) => {
+    setSkillState(s);
+    try {
+      localStorage.setItem(SKILL_KEY, s);
+    } catch {
+      // storage blocked: the choice lasts for this page
+    }
+  };
 
   const cards = useMemo(() => (data && theme ? data.vocabulary.filter((v) => v.themeIds?.includes(theme.id)) : []), [data, theme]);
   const saved = data?.decks.find((d) => d.themeId === theme?.id);
@@ -70,7 +91,7 @@ function BossGate() {
     try {
       const deckId = await saveDeck({ id: saved?.id, languageId, name: boss.nameZh, themeId: theme.id, cardIds: deckIds });
       const deck = { id: deckId, languageId, name: boss.nameZh, themeId: theme.id, cardIds: deckIds, createdAt: "", updatedAt: "" };
-      const runId = await startBattle(boss, deck, today);
+      const runId = await startBattle(boss, deck, today, undefined, skill);
       router.push(`/battle/?run=${runId}`);
     } finally {
       setBusy(false);
@@ -127,6 +148,8 @@ function BossGate() {
           <Meter label={G.readyApplication} value={gate.readiness.application} tone="var(--success)" />
         </div>
       </section>
+
+      {canFight(gate) && <SkillPicker value={skill} onChange={setSkill} />}
 
       {/* One clear next action: fight when ready, otherwise the practice that unlocks it. */}
       <div className="mt-5 flex flex-col gap-2 sm:flex-row">

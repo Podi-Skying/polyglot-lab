@@ -482,6 +482,9 @@ export interface BattleRun {
   /** Right answers in a row now, and the longest streak in this run. */
   combo?: number;
   bestCombo?: number;
+  /** The skill chosen before the fight (combat.ts SkillId), and the lantern's full-strength hints left. */
+  skill?: "heart" | "lantern" | "blade";
+  freeHints?: number;
 }
 
 export interface BattleEvent {

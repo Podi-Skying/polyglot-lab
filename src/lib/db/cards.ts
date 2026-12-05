@@ -5,7 +5,7 @@ import type { BattleEvent, BattleRun, CardAttempt, Deck, Vocabulary } from "@/ty
 import { newId } from "@/lib/id";
 import { bossById, DISCOVERY_BATCH, themeById, themeCardId, type BossDef } from "@/data/realms";
 import { buildBattleQuestions, judge, skillForQuestion } from "@/lib/cards/battle";
-import { applyTurn, PLAYER_MAX_HP, resolveTurn } from "@/lib/cards/combat";
+import { applyTurn, FREE_HINTS, maxHpFor, resolveTurn, type SkillId } from "@/lib/cards/combat";
 import { fillBlank } from "@/lib/cards/answer";
 
 
@@ -78,7 +78,7 @@ export async function saveDeck(input: Omit<Deck, "id" | "createdAt" | "updatedAt
 
 /* ---------------------------------- battles --------------------------------- */
 
-export async function startBattle(boss: BossDef, deck: Deck, today: string, db: PolyglotDB = getDB()): Promise<string> {
+export async function startBattle(boss: BossDef, deck: Deck, today: string, db: PolyglotDB = getDB(), skill?: SkillId): Promise<string> {
   const run: BattleRun = {
     id: newId(),
     bossId: boss.id,
@@ -93,10 +93,12 @@ export async function startBattle(boss: BossDef, deck: Deck, today: string, db: 
     maxHp: boss.maxHp,
     startedAt: nowIso(),
     earnedExp: 0,
-    playerHp: PLAYER_MAX_HP,
-    playerMaxHp: PLAYER_MAX_HP,
+    playerHp: maxHpFor(skill),
+    playerMaxHp: maxHpFor(skill),
     combo: 0,
     bestCombo: 0,
+    ...(skill ? { skill } : {}),
+    ...(skill === "lantern" ? { freeHints: FREE_HINTS } : {}),
   };
   await db.transaction("rw", db.battleRuns, async () => {
     // Only one battle at a time: leave any unfinished one behind.
@@ -221,7 +223,8 @@ export async function retryBattle(runId: string, today: string, db: PolyglotDB =
   const boss = old && bossById(old.bossId);
   const deck = old?.deckId ? await db.decks.get(old.deckId) : undefined;
   if (!old || !boss || !deck) return null;
-  return startBattle(boss, deck, today, db);
+  // The same fight again: same boss, deck and skill.
+  return startBattle(boss, deck, today, db, old.skill);
 }
 
 export async function abandonBattle(runId: string, db: PolyglotDB = getDB()) {
