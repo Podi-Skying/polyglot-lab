@@ -436,8 +436,11 @@ export default function WorldPage() {
               className={`wm__spot ${s.isle ? "wm__spot--isle" : ""} ${on ? "is-on" : ""} ${s.locked ? "is-locked" : ""} ${s.dim ? "is-dim" : ""} ${s.call ? "is-call" : ""}`}
               style={{ left: `${s.x}%`, top: `${s.y}%`, width: `${s.w}%`, "--d": `${(i % 5) * -0.9}s` } as CSSProperties}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={art(s.art)} alt="" aria-hidden draggable={false} className="wm__land" />
+              {/* The island drifts on its own compositor layer; its shadow is painted once, not every frame. */}
+              <span className="wm__float">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={art(s.art)} alt="" aria-hidden draggable={false} decoding="async" className="wm__land" />
+              </span>
               <span className="wm__label">
                 {!s.isle && s.icon}
                 <span className="truncate">{s.label}</span>
