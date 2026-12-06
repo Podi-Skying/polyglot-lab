@@ -5,7 +5,7 @@ import { fx } from "@/lib/fx";
 import { SinAura, type SinElement } from "@/components/fx/SinAura";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
-import { BookMarked, Clock, Flame, Gem, Home, Lock, ScrollText, Swords, Target, Tent, Trophy, X, Zap } from "lucide-react";
+import { BookMarked, Clock, Flame, Gem, Home, Lock, ScrollText, Swords, Target, Tent, Trophy, UtensilsCrossed, X, Zap } from "lucide-react";
 import { useToday } from "@/components/dashboard/useToday";
 import { fmt, useI18n } from "@/i18n";
 import { art, CatExplorer } from "@/components/game/Art";
@@ -34,6 +34,7 @@ const TEXT = {
     trainingBody: "挑最需要練的 6 張", trainingEmpty: "還沒有卡可以練，先去探索。", trainFor: "練{theme}",
     joins: "收進 {place}",
     discover: "探索新字",
+    restaurant: "港灣餐廳", restaurantKicker: "挑戰 · 英文情境", restaurantBody: "到 Kwan Ho 當一班服務生：招呼客人、處理過敏和特殊要求、推薦菜和酒。", restaurantGo: "去上班",
     bounty: "每日任務", bountyGo: "接下任務", bountyNone: "今天的懸賞都完成了，明天再來看看。",
     legend: "圖示說明",
     lgBase: "據點：每天學習的地方", lgFight: "挑戰：可以攻略的島", lgCleared: "已攻略", lgLocked: "尚未開放",
@@ -47,6 +48,7 @@ const TEXT = {
     trainingBody: "the 6 that need it most", trainingEmpty: "No cards to train yet. Discover some first.", trainFor: "Train {theme}",
     joins: "Joins {place}",
     discover: "Find new words",
+    restaurant: "Harbour Restaurant", restaurantKicker: "Challenge · English in real life", restaurantBody: "Work a shift as a waiter at Kwan Ho: greet guests, handle allergies and special requests, recommend dishes and wine.", restaurantGo: "Start a shift",
     bounty: "Daily quest", bountyGo: "Take the quest", bountyNone: "Every bounty is done for today. Come back tomorrow.",
     legend: "Map key",
     lgBase: "Home base: everyday study", lgFight: "Challenge: an island to conquer", lgCleared: "Conquered", lgLocked: "Not open yet",
@@ -82,6 +84,7 @@ const AT = {
   ...(Object.fromEntries(Object.entries(ON_BASE).map(([k, [x, y, w]]) => [k, [x, (y * BASE_H) / 100, w, ""] as const])) as unknown as Record<BaseKey, readonly [number, number, number, string]>),
   gate: [27, 51, 30, "island-cavern"],
   hollow: [75, 53, 26, "island-hollow"],
+  restaurant: [86, 41, 25, "island-restaurant"],
   seven: [50, 77, 42, "land-seven"],
 } as const satisfies Record<string, readonly [number, number, number, string]>;
 const place = (k: keyof typeof AT) => ({ x: AT[k][0], y: AT[k][1], w: AT[k][2], art: AT[k][3] as string, base: k in ON_BASE });
@@ -103,6 +106,7 @@ const TRAILS: [keyof typeof AT, keyof typeof AT, number, boolean?][] = [
   ["rest", "gate", 6],
   ["gate", "hollow", -4, true],
   ["rest", "seven", -3],
+  ["training", "restaurant", -4],
 ];
 /** A soft curve from a to b in the stage's own units (width 100, height 100 * STAGE_H), bowed by `bend`. */
 function trail(a: keyof typeof AT, b: keyof typeof AT, bend: number) {
@@ -396,6 +400,21 @@ export function WorldMap() {
       dueN + mistakes,
     ),
   );
+
+  // The harbour restaurant: an English challenge island, open to everyone from the start.
+  spots.push({
+    id: "restaurant",
+    ...place("restaurant"),
+    label: M.restaurant,
+    icon: <UtensilsCrossed className="size-3.5 shrink-0" aria-hidden />,
+    panel: (
+      <Panel kicker={M.restaurantKicker} title={M.restaurant} body={M.restaurantBody}>
+        <Link href="/restaurant/" className={nodeLink}>
+          {M.restaurantGo}
+        </Link>
+      </Panel>
+    ),
+  });
 
   // The fogged forest: a region still to come, drawn so the map has somewhere left to explore.
   if (!spots.some((s) => s.locked))
