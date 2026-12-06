@@ -26,7 +26,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - run: npm run build
+      # Google Fonts sometimes answers without a usable font URL and next/font fails the build: try up to three times.
+      - run: npm run build || npm run build || npm run build
         env:
           NEXT_PUBLIC_BASE_PATH: /polyglot-lab
           # Google sign-in for syncing (Settings → Account and sync). Public OAuth client id, set as a repo variable.
