@@ -1392,3 +1392,22 @@ html[data-fx="reduced"] .qh__cat--oops { animation: none !important; }
     linear-gradient(var(--c), var(--c)) bottom right / 16px 1px no-repeat,
     linear-gradient(var(--c), var(--c)) bottom right / 1px 16px no-repeat;
 }
+
+/* Animal turnaround card (components/learning/AnimalTurnaround): a slow turn, breathing and a hop. */
+.at-stage { position: relative; height: 15rem; touch-action: pan-y; cursor: grab; user-select: none; }
+.at-stage:active { cursor: grabbing; }
+.at-stage::after { content: ""; position: absolute; left: 18%; right: 18%; bottom: 0.75rem; height: 1.1rem; border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / 0.55), transparent); }
+.at-turn { position: absolute; inset: 0 0 1.4rem; z-index: 1; display: flex; align-items: flex-end; justify-content: center; transition: transform 0.16s ease-in; }
+.at-turn--squash { transform: scaleX(0.06); }
+.at-breath { display: flex; align-items: flex-end; transform-origin: 50% 100%; animation: at-breath 2.6s ease-in-out infinite; }
+.at-breath--walk { animation: at-breath 2.6s ease-in-out infinite, at-pad 1.3s ease-in-out infinite; }
+.at-breath--hop { animation: at-hop 0.45s cubic-bezier(0.3, 0.7, 0.4, 1), at-breath 2.6s ease-in-out 0.45s infinite; }
+.at-animal { display: block; max-height: 12.5rem; max-width: 100%; pointer-events: none; filter: drop-shadow(0 0 14px rgb(255 170 90 / 0.18)); }
+@keyframes at-breath { 0%, 100% { scale: 1 1; } 50% { scale: 1.012 1.03; } }
+@keyframes at-pad { 0%, 100% { translate: 0 0; } 50% { translate: 0 -3px; } }
+@keyframes at-hop { 0% { translate: 0 0; } 40% { translate: 0 -26px; } 70% { translate: 0 0; } 85% { translate: 0 -6px; } 100% { translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .at-breath, .at-breath--walk, .at-breath--hop { animation: none; }
+  .at-turn { transition: opacity 0.2s; }
+  .at-turn--squash { transform: none; opacity: 0; }
+}
