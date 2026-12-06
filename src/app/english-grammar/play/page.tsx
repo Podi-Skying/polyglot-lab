@@ -21,6 +21,7 @@ import { useStudyTimer } from "@/hooks/useStudyTimer";
 import { IDLE_AFTER_MS } from "@/lib/evidence/timer";
 import { CatTeacher } from "@/components/game/Art";
 import { fx } from "@/lib/fx";
+import { shuffle } from "@/lib/cards/battle";
 import { computeExp } from "@/lib/game/progress";
 import { getDB } from "@/lib/db";
 import { saveMistake } from "@/lib/db/learning";
@@ -369,6 +370,8 @@ function Question({
   const input = useRef<HTMLInputElement>(null);
   const nextBtn = useRef<HTMLButtonElement>(null);
   const choice = item.kind === "choose";
+  // The data lists the answer first; shuffle once per question so its place can't be learned.
+  const [options] = useState(() => shuffle(item.options ?? []));
 
   useEffect(() => {
     if (!choice) input.current?.focus();
@@ -435,7 +438,7 @@ function Question({
 
       {choice ? (
         <div className="mt-5 grid gap-2 sm:grid-cols-2">
-          {item.options!.map((o) => {
+          {options.map((o) => {
             const isAnswer = o === item.answer;
             const tone = !verdict ? "border-white/15 hover:border-[var(--primary)]/60" : isAnswer ? "border-[var(--success)] bg-[var(--success)]/15" : picked === o ? "border-[var(--error)] bg-[var(--error)]/15" : "border-white/10 opacity-50";
             return (

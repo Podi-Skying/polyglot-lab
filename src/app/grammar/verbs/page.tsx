@@ -12,6 +12,7 @@ import { Jp, type Reading } from "@/components/grammar/Jp";
 import { ReadingToggles, useJaReading } from "@/components/grammar/useJaReading";
 import { useVerbGuideText } from "@/components/grammar/verbGuideText";
 import { fx } from "@/lib/fx";
+import { shuffle } from "@/lib/cards/battle";
 import { toRomaji } from "@/lib/japanese/romaji";
 import { seededShuffle } from "@/lib/japanese/sentence";
 import {
@@ -965,6 +966,9 @@ function Checks({ T, checks, reading, passed, onPass }: { T: T; checks: GuideChe
   const [picked, setPicked] = useState<number | null>(null);
   const [allRight, setAllRight] = useState(true);
   const [finished, setFinished] = useState(false);
+  // Option order per check, shuffled at the start of each attempt so the answer's place isn't fixed.
+  const order = () => checks.map((x) => shuffle(x.options.map((_, k) => k)));
+  const [orders, setOrders] = useState(order);
   const c = checks[i];
   const right = picked === c.answer;
   const choose = (k: number, el: Element) => {
@@ -987,6 +991,7 @@ function Checks({ T, checks, reading, passed, onPass }: { T: T; checks: GuideChe
     setPicked(null);
     setAllRight(true);
     setFinished(false);
+    setOrders(order());
   };
   const answer = c.options[c.answer];
   return (
@@ -1023,7 +1028,8 @@ function Checks({ T, checks, reading, passed, onPass }: { T: T; checks: GuideChe
             </p>
           )}
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            {c.options.map((o, k) => {
+            {(orders[i] ?? c.options.map((_, k) => k)).map((k) => {
+              const o = c.options[k];
               const tone =
                 picked === null ? "border-white/15 hover:border-[var(--primary)]/60" : k === c.answer ? "border-[var(--success)] bg-[var(--success)]/10" : k === picked ? "border-[var(--error)] bg-[var(--error)]/10" : "border-white/10 opacity-60";
               const ja = isJa(o);
