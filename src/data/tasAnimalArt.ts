@@ -1,2 +1,2 @@
 /** Tasmanian animals whose turnaround paintings are in public/art/animals (front, side and back). */
-export const ANIMALS_WITH_ART = new Set<string>(["devil", "eastern-quoll", "spotted-tailed-quoll", "wombat", "echidna", "platypus", "bennetts-wallaby", "pademelon"]);
+export const ANIMALS_WITH_ART = new Set<string>(["devil", "eastern-quoll", "spotted-tailed-quoll", "wombat", "echidna", "platypus", "bennetts-wallaby", "pademelon", "forester-kangaroo", "bandicoot", "brushtail-possum", "ringtail-possum", "sugar-glider", "little-penguin", "fur-seal", "wedge-tailed-eagle", "native-hen", "green-rosella", "black-currawong", "thylacine"]);
