@@ -7,7 +7,7 @@ import { BookOpen, Check, Tent } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
 import { RealmFrame, StageLabel, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { useAppData } from "@/components/layout/AppProvider";
-import { useHallText } from "@/components/english/text";
+import { useHallText, whenLabel } from "@/components/english/text";
 import { getDB } from "@/lib/db";
 import { EG_POINTS, EG_PREFIX } from "@/data/englishGrammar";
 import { SayButton } from "@/components/game/SayButton";
@@ -87,11 +87,16 @@ export default function EnglishGrammarPage() {
                   <h2 className="mt-0.5 text-lg font-semibold">{en ? c.chapter.nameEn : c.chapter.name}</h2>
                   <p className="mt-1 text-sm text-muted">{en ? c.chapter.loreEn : c.chapter.lore}</p>
                 </div>
-                <span className={`flex shrink-0 items-center gap-1 text-sm tabular-nums ${c.done === c.total ? "text-[var(--success)]" : "text-muted"}`}>
-                  {c.done === c.total && <Check className="size-4" aria-hidden />}
-                  {fmt(H.count, { done: c.done, total: c.total })}
+                <span className={`flex shrink-0 flex-col items-end text-sm tabular-nums ${c.done === c.total ? "text-[var(--success)]" : "text-muted"}`}>
+                  <span className="flex items-center gap-1">
+                    {c.done === c.total && <Check className="size-4" aria-hidden />}
+                    {fmt(H.count, { done: c.done, total: c.total })}
+                  </span>
+                  <span className="text-xs">{c.done === c.total ? H.cleared : fmt(H.leftToClear, { n: c.total - c.done })}</span>
                 </span>
               </div>
+              {/* The hall being worked on says how it is cleared. */}
+              {c.chapter.id === nextId && c.done < c.total && <p className="mt-2 rounded-lg bg-white/5 px-3 py-2 text-xs text-text/85">{H.clearHow}</p>}
               <ul className="mt-3 grid gap-2 sm:grid-cols-2">
                 {c.points.map(({ point, mastery }) => (
                   <li key={point.id} className={`rounded-xl border bg-gradient-to-b from-[#1a212b] to-[#121820] px-3 py-2 ${mastery.attempts ? "border-white/15" : "border-dashed border-white/10"}`}>
@@ -99,7 +104,11 @@ export default function EnglishGrammarPage() {
                     {!en && <p className="text-xs text-muted">{point.title}</p>}
                     <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs">
                       {mastery.attempts ? <StageLabel level={mastery.level} /> : <span className="text-muted">{H.new}</span>}
-                      {due.has(point.id) && <span className="text-[var(--warning)]">· {t.learn.game.due}</span>}
+                      {due.has(point.id) ? (
+                        <span className="text-[var(--warning)]">· {t.learn.game.due}</span>
+                      ) : mastery.attempts > 0 && mastery.level < 7 ? (
+                        <span className="text-muted">· {fmt(H.canLevel, { when: whenLabel(mastery.nextDue, today, H) })}</span>
+                      ) : null}
                     </p>
                     <details className="mt-1 text-xs text-muted">
                       <summary className="cursor-pointer select-none py-1">{H.rule}</summary>
@@ -113,7 +122,7 @@ export default function EnglishGrammarPage() {
                 ))}
               </ul>
               {english && (
-                <Link href={`/english-grammar/play/?chapter=${c.chapter.id}`} className={`${realmSecondary} mt-3`}>
+                <Link href={`/english-grammar/play/?chapter=${c.chapter.id}`} className={`${c.chapter.id === nextId && c.done < c.total ? realmPrimary : realmSecondary} mt-3`}>
                   {c.done === c.total ? H.again : H.practise}
                 </Link>
               )}

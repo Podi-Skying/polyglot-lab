@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CardAttempt } from "@/types";
 import { EG_CHAPTERS, EG_POINTS } from "@/data/englishGrammar";
-import { chapterRound, checkEgItem, dueEnglishGrammar, egMastery, itemFor, itemQuestionId, normalizeEn, reviewRound } from "@/lib/english/grammar";
+import { chapterRound, checkEgItem, dueEnglishGrammar, egMastery, itemFor, itemQuestionId, nextOpenChapter, normalizeEn, reviewRound, roundReport } from "@/lib/english/grammar";
 
 const CJK = /[぀-ヿ一-鿿]/;
 
@@ -94,5 +94,32 @@ describe("Leitner progress for grammar points", () => {
     expect(round).toHaveLength(6);
     expect(new Set(round.map((r) => r.item.id)).size).toBe(6);
     expect(round[0].point.id).toBe(p.id);
+  });
+});
+
+describe("round report", () => {
+  const time = EG_POINTS.filter((p) => p.chapter === EG_CHAPTERS[0].id);
+  it("shows what each point missed this round and when it can level up next", () => {
+    const [a, b] = time;
+    const before = [at(a.id, a.items[0].id, true, "recognition", "2026-01-01", 1)];
+    const round = [
+      at(a.id, a.items[1].id, true, "application", "2026-01-02", 2),
+      at(b.id, b.items[0].id, false, "recognition", "2026-01-02", 3),
+    ];
+    const items = [a, b].map((point, i) => ({ point, item: point.items[i] }));
+    const report = roundReport(items, [...before, ...round], "2026-01-02T00:00:00.000Z", new Map([[a.id, 1]]));
+    expect(report.map((r) => [r.point.id, r.clean, r.total, r.missed.map((m) => m.id)])).toEqual([
+      [a.id, 1, 1, []],
+      [b.id, 0, 1, [b.items[0].id]],
+    ]);
+    // a was due on 01-02 and answered in a typed item: it climbs.
+    expect(report[0].after).toBe(2);
+    expect(report[0].nextDue > "2026-01-02").toBe(true);
+  });
+  it("points to the next hall that is not cleared yet", () => {
+    const clean = time.map((p, i) => at(p.id, p.items[0].id, true, "recognition", "2026-01-01", i));
+    expect(nextOpenChapter(clean, EG_CHAPTERS[0].id)).toBe(EG_CHAPTERS[1].id);
+    const all = EG_POINTS.map((p, i) => at(p.id, p.items[0].id, true, "recognition", "2026-01-01", i % 10));
+    expect(nextOpenChapter(all, EG_CHAPTERS[0].id)).toBeNull();
   });
 });

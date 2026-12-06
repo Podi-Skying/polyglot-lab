@@ -127,3 +127,53 @@ export function egChapterStates(attempts: CardAttempt[]): EgChapterState[] {
 export function nextChapter(attempts: CardAttempt[]): EgChapterId {
   return egChapterStates(attempts).find((c) => c.done < c.total)?.chapter.id ?? "time";
 }
+
+/** How one point did in a finished round: what was missed, and where it stands now. */
+export interface EgPointReport {
+  point: EgPoint;
+  /** Clean answers / answers this round. */
+  clean: number;
+  total: number;
+  /** Items answered wrong, revealed or with the rule shown this round (each once), to look at again. */
+  missed: EgItem[];
+  before: number;
+  after: number;
+  /** Next date a clean answer can raise the level. */
+  nextDue: string;
+}
+
+/**
+ * The round's report, per point in round order: built from the answers saved since the round started,
+ * so it shows exactly what happened. `before` is each point's level when the round started.
+ */
+export function roundReport(items: EgRoundItem[], attempts: CardAttempt[], startedAt: string, before: Map<string, number>): EgPointReport[] {
+  const m = egMastery(attempts);
+  const mine = attempts.filter((a) => isEnglishGrammarId(a.cardId) && a.attemptedAt >= startedAt);
+  const seen = new Set<string>();
+  const out: EgPointReport[] = [];
+  for (const { point } of items) {
+    if (seen.has(point.id)) continue;
+    seen.add(point.id);
+    const rows = mine.filter((a) => a.cardId === point.id);
+    const missedIds = new Set(rows.filter((a) => !isClean(a)).map((a) => a.questionId));
+    const now = m.get(point.id)!;
+    out.push({
+      point,
+      clean: rows.filter(isClean).length,
+      total: rows.length,
+      missed: point.items.filter((i) => missedIds.has(itemQuestionId(i))),
+      before: before.get(point.id) ?? 1,
+      after: now.level,
+      nextDue: now.nextDue,
+    });
+  }
+  return out;
+}
+
+/** The chapter after `chapter` that still has a point never answered cleanly, if any. */
+export function nextOpenChapter(attempts: CardAttempt[], chapter: EgChapterId): EgChapterId | null {
+  const states = egChapterStates(attempts);
+  const i = states.findIndex((c) => c.chapter.id === chapter);
+  const after = [...states.slice(i + 1), ...states.slice(0, i)];
+  return after.find((c) => c.done < c.total)?.chapter.id ?? null;
+}

@@ -17,7 +17,27 @@ const HALL = {
     again: "再練一次",
     hall: "第 {n} 廳",
     count: "{done} / {total}",
-    new: "未學",
+    new: "未開始",
+    cleared: "已通關",
+    clearHow: "每個文法點自己答對一次（不看規則、不看答案），這一廳就通關。",
+    leftToClear: "還差 {n} 個文法點通關",
+    canLevel: "{when}可升級",
+    reportTitle: "這一輪的成果",
+    reportMissed: "要再看一次",
+    reportUp: "升級",
+    reportDown: "答錯降一級，明天會再出現",
+    reportWait: "{when}答對可升 Lv.{next}",
+    reportMax: "已到最高級",
+    levelRule: "等級只在文法點「到期」那天答對才會升，間隔是 1、2、4、8… 天。今天多練不會升級，但能加深記憶。",
+    hallCleared: "{hall}通關！",
+    hallLeft: "{hall}：還差 {n} 個文法點通關",
+    nextHall: "前往下一廳：{hall}",
+    finishHall: "再練一輪，把這廳通關",
+    allCleared: "五個大廳都通關了。接下來每天複習到期的文法點，讓等級往上爬。",
+    reviewMore: "繼續複習（{n} 個到期）",
+    today: "今天",
+    tomorrow: "明天",
+    inDays: "{n} 天後",
     rule: "規則",
     back: "回到文法殿堂",
     world: "回到英文世界",
@@ -43,7 +63,27 @@ const HALL = {
     again: "Practise again",
     hall: "Hall {n}",
     count: "{done} / {total}",
-    new: "New",
+    new: "Not started",
+    cleared: "Cleared",
+    clearHow: "Answer each point correctly once on your own (no rule, no answer shown) to clear the hall.",
+    leftToClear: "{n} more to clear",
+    canLevel: "can level up {when}",
+    reportTitle: "This round",
+    reportMissed: "Look again",
+    reportUp: "Level up",
+    reportDown: "Dropped a level after a miss; it comes back tomorrow",
+    reportWait: "Right again {when} to reach Lv.{next}",
+    reportMax: "Top level",
+    levelRule: "A point levels up only when it's due and you get it right. The gaps are 1, 2, 4, 8… days. Extra practice today won't level it up, but it makes the rule stick.",
+    hallCleared: "{hall} cleared!",
+    hallLeft: "{hall}: {n} more to clear",
+    nextHall: "Next hall: {hall}",
+    finishHall: "Practise again to clear this hall",
+    allCleared: "All five halls are cleared. Now review due points each day to raise their levels.",
+    reviewMore: "Keep reviewing ({n} due)",
+    today: "today",
+    tomorrow: "tomorrow",
+    inDays: "in {n} days",
     rule: "Rule",
     back: "Back to the Grammar Hall",
     world: "Back to the English realm",
@@ -58,7 +98,17 @@ const HALL = {
   },
 } as const;
 
-export function useHallText() {
+export type HallText = (typeof HALL)[keyof typeof HALL];
+
+/** "today", "tomorrow" or "in 3 days" for a due date. */
+export function whenLabel(date: string, today: string, H: HallText): string {
+  const days = Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
+  if (days <= 0) return H.today;
+  if (days === 1) return H.tomorrow;
+  return H.inDays.replace("{n}", String(days));
+}
+
+export function useHallText(): HallText {
   const { locale } = useI18n();
   return HALL[locale === "en" ? "en" : "zh-Hant"];
 }

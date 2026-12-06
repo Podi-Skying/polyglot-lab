@@ -3,14 +3,14 @@
 import { Loading } from "@/components/ui/Loading";
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
-import { BookOpen, X } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, Check, X } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
 import { RealmFrame, StageLabel, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { useAppData } from "@/components/layout/AppProvider";
 import { SayButton } from "@/components/game/SayButton";
-import { EG_QUIZ, useHallText } from "@/components/english/text";
+import { EG_QUIZ, useHallText, whenLabel } from "@/components/english/text";
 import { StudyTimerBar } from "@/components/learning/StudyTimerBar";
 import { QuestHud, useQuestStreak } from "@/components/learning/QuestHud";
 import { RewardChest } from "@/components/fx/RewardChest";
@@ -23,8 +23,8 @@ import { computeExp } from "@/lib/game/progress";
 import { getDB } from "@/lib/db";
 import { saveMistake } from "@/lib/db/learning";
 import { recordCardAttempt } from "@/lib/db/cards";
-import { EG_CHAPTERS, EG_POINTS, EG_PREFIX, egPoint, type EgChapterId, type EgItem, type EgPoint } from "@/data/englishGrammar";
-import { EG_ACTIVITY, EG_SKILL, chapterRound, checkEgItem, egLearned, egMastery, itemQuestionId, nextChapter, reviewRound, type EgRoundItem } from "@/lib/english/grammar";
+import { EG_CHAPTERS, EG_POINTS, EG_PREFIX, type EgChapterId, type EgItem, type EgPoint } from "@/data/englishGrammar";
+import { EG_ACTIVITY, EG_SKILL, chapterRound, checkEgItem, dueEnglishGrammar, egChapterStates, egLearned, egMastery, itemQuestionId, nextChapter, nextOpenChapter, reviewRound, roundReport, type EgRoundItem } from "@/lib/english/grammar";
 import type { MasteryLevel } from "@/types";
 
 export default function EnglishGrammarPlayPage() {
@@ -36,7 +36,8 @@ export default function EnglishGrammarPlayPage() {
 }
 
 function Play() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const en = locale === "en";
   const H = useHallText();
   const FX = useFxText();
   const params = useSearchParams();
@@ -48,27 +49,30 @@ function Play() {
   const allAttempts = useLiveQuery(() => getDB().cardAttempts.toArray(), []);
 
   // The round is fixed when it starts, so live updates don't reshuffle it mid-way.
-  const [round, setRound] = useState<{ items: EgRoundItem[]; before: Map<string, MasteryLevel>; lesson: EgChapterId | null; startedAt: string } | null>(null);
+  const [round, setRound] = useState<{ items: EgRoundItem[]; before: Map<string, MasteryLevel>; lesson: EgChapterId | null; chapter: EgChapterId | null; startedAt: string } | null>(null);
   const [lessonDone, setLessonDone] = useState(false);
   const [roundKey, setRoundKey] = useState(0);
   // The cat, the streak and live EXP above each question (display only).
   const quest = useQuestStreak();
   const resetQuest = quest.reset;
   useEffect(() => resetQuest(), [roundKey, resetQuest]);
-  const built = useRef(-1);
+  // The round is rebuilt when "again" is pressed or the page moves to another hall or to review.
+  const built = useRef("");
+  const router = useRouter();
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState(0);
   const startedAt = useRef(Date.now());
 
   useEffect(() => {
-    if (!attempts || built.current === roundKey) return;
-    built.current = roundKey;
+    const key = `${roundKey}|${chapterParam ?? ""}|${review}`;
+    if (!attempts || built.current === key) return;
+    built.current = key;
     const chapter = chapterParam && EG_CHAPTERS.some((c) => c.id === chapterParam) ? chapterParam : nextChapter(attempts);
     const items = review ? reviewRound(attempts, today) : chapterRound(chapter, attempts, today);
     // A hall nobody has answered yet opens with its rules (teach, then practise).
     const learned = egLearned(attempts);
     const fresh = !review && EG_POINTS.filter((p) => p.chapter === chapter).every((p) => !learned.has(p.id));
-    setRound({ items, before: new Map([...egMastery(attempts)].map(([id, m]) => [id, m.level])), lesson: fresh ? chapter : null, startedAt: new Date().toISOString() });
+    setRound({ items, before: new Map([...egMastery(attempts)].map(([id, m]) => [id, m.level])), lesson: fresh ? chapter : null, chapter: review ? null : chapter, startedAt: new Date().toISOString() });
     setLessonDone(false);
     setIndex(0);
     setScore(0);
@@ -90,11 +94,33 @@ function Play() {
     );
 
   if (!active) {
-    const now = egMastery(attempts);
-    const ups = [...now].filter(([id, m]) => m.level > (round.before.get(id) ?? 1)).map(([id, m]) => ({ id, level: m.level }));
     // EXP is what the saved answers earned: all answers minus those before the round (same rules as home).
     const cardExp = (rows: typeof allAttempts) => computeExp({ sessions: [], reviewLogs: [], activities: [], cardAttempts: rows }).total;
     const earned = cardExp(allAttempts) - cardExp(allAttempts.filter((a) => a.attemptedAt < round.startedAt));
+    const report = roundReport(round.items, attempts, round.startedAt, round.before);
+    const hall = round.chapter ? egChapterStates(attempts).find((c) => c.chapter.id === round.chapter)! : null;
+    const hallName = hall ? (en ? hall.chapter.nameEn : hall.chapter.name) : "";
+    const cleared = !!hall && hall.done === hall.total;
+    const nextId = round.chapter ? nextOpenChapter(attempts, round.chapter) : null;
+    const nextHall = nextId ? EG_CHAPTERS.find((c) => c.id === nextId)! : null;
+    const dueLeft = dueEnglishGrammar(attempts, today).length;
+    const again = () => setRoundKey((k) => k + 1);
+    const go = (href: string) => {
+      router.push(href);
+      again();
+    };
+    // One clear next step: finish this hall, then the next hall, then the reviews.
+    const primary = review
+      ? dueLeft > 0
+        ? { label: fmt(H.reviewMore, { n: dueLeft }), run: again }
+        : null
+      : !cleared
+        ? { label: H.finishHall, run: again }
+        : nextHall
+          ? { label: fmt(H.nextHall, { hall: en ? nextHall.nameEn : nextHall.name }), run: () => go(`/english-grammar/play/?chapter=${nextHall.id}`) }
+          : dueLeft > 0
+            ? { label: fmt(H.reviewMore, { n: dueLeft }), run: () => go("/english-grammar/play/?review=1") }
+            : null;
     return (
       <RealmFrame>
         <div className="realm-rise mx-auto max-w-lg text-center">
@@ -111,20 +137,90 @@ function Play() {
               />
             </div>
           )}
-          {ups.length > 0 && (
-            <ul className="mt-5 space-y-2">
-              {ups.map((u) => (
-                <li key={u.id} className="realm-glow rounded-xl bg-black/30 px-4 py-3 text-sm">
-                  {fmt(H.levelUp, { point: egPoint(u.id)!.titleEn, level: u.level })}
-                </li>
-              ))}
-            </ul>
+
+          {/* Where the hall stands: cleared, or how many points are left to clear it. */}
+          {hall && (
+            <p className={`mt-5 rounded-xl px-4 py-3 text-sm ${cleared ? "realm-glow bg-[var(--success)]/10 text-[var(--success)]" : "bg-black/30"}`}>
+              {cleared ? fmt(H.hallCleared, { hall: hallName }) : fmt(H.hallLeft, { hall: hallName, n: hall.total - hall.done })}
+              {!cleared && <span className="mt-1 block text-xs text-muted">{H.clearHow}</span>}
+              {cleared && !nextHall && <span className="mt-1 block text-xs text-text/80">{H.allCleared}</span>}
+            </p>
           )}
-          <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
-            <button type="button" className={realmPrimary} onClick={() => setRoundKey((k) => k + 1)}>
-              {H.again}
-            </button>
-            <Link href="/english-grammar/" className={realmSecondary}>
+
+          {/* Each point: how it went, what to look at again, and when it can level up next. */}
+          {report.length > 0 && (
+            <section className="mt-5 text-left">
+              <h2 className="text-sm font-semibold">{H.reportTitle}</h2>
+              <ul className="mt-2 space-y-2">
+                {report.map((r) => {
+                  const up = r.after > r.before;
+                  const down = r.after < r.before;
+                  return (
+                    <li key={r.point.id} className={`rounded-xl border px-4 py-3 text-sm ${r.missed.length ? "border-[var(--error)]/30 bg-[var(--error)]/5" : "border-white/10 bg-black/30"}`}>
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="min-w-0">
+                          <span className="block font-medium">{r.point.titleEn}</span>
+                          {!en && <span className="block text-xs text-muted">{r.point.title}</span>}
+                        </span>
+                        <span className={`flex shrink-0 items-center gap-1 tabular-nums ${r.clean === r.total ? "text-[var(--success)]" : "text-[var(--error)]"}`}>
+                          {r.clean === r.total ? <Check className="size-4" aria-hidden /> : <X className="size-4" aria-hidden />}
+                          {r.clean} / {r.total}
+                        </span>
+                      </div>
+                      <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs">
+                        <StageLabel level={r.after as MasteryLevel} />
+                        {up ? (
+                          <span className="inline-flex items-center gap-0.5 text-[var(--success)]">
+                            <ArrowUp className="size-3.5" aria-hidden />
+                            {H.reportUp}
+                          </span>
+                        ) : down ? (
+                          <span className="inline-flex items-center gap-0.5 text-[var(--error)]">
+                            <ArrowDown className="size-3.5" aria-hidden />
+                            {H.reportDown}
+                          </span>
+                        ) : r.after >= 7 ? (
+                          <span className="text-muted">{H.reportMax}</span>
+                        ) : (
+                          <span className="text-muted">{fmt(H.reportWait, { when: whenLabel(r.nextDue, today, H), next: r.after + 1 })}</span>
+                        )}
+                      </p>
+                      {r.missed.length > 0 && (
+                        <div className="mt-2 border-t border-white/10 pt-2">
+                          <p className="text-xs font-semibold text-[var(--error)]">{H.reportMissed}</p>
+                          <ul className="mt-1 space-y-1.5" lang="en">
+                            {r.missed.map((it) => (
+                              <li key={it.id}>
+                                <span className="flex items-center gap-1">
+                                  <span className="flex-1">{fillAnswer(it)}</span>
+                                  <SayButton text={fillAnswer(it)} className="size-9" />
+                                </span>
+                                <span className="block text-xs text-muted">{it.explain}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="mt-3 text-xs text-muted">{H.levelRule}</p>
+            </section>
+          )}
+
+          <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center">
+            {primary && (
+              <button type="button" className={realmPrimary} onClick={primary.run}>
+                {primary.label}
+              </button>
+            )}
+            {cleared && !review && (
+              <button type="button" className={realmSecondary} onClick={again}>
+                {H.again}
+              </button>
+            )}
+            <Link href="/english-grammar/" className={primary ? realmSecondary : realmPrimary}>
               {H.back}
             </Link>
           </div>
