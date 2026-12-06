@@ -34,6 +34,7 @@ import { RewardChest } from "@/components/fx/RewardChest";
 import { useFxText } from "@/components/fx/text";
 import { computeExp } from "@/lib/game/progress";
 import { CatVerdict } from "@/components/learning/CatVerdict";
+import { WordStudyPanel } from "@/components/learning/WordStudyPanel";
 import { FixIntro, RoundReport, TodayNext, type ReportRow } from "@/components/learning/RoundReport";
 
 export default function TrainPage() {
@@ -595,10 +596,14 @@ function Training() {
                       <LangSay text={card.exampleSentence} lang={sayLang} className="size-9" />
                     </p>
                   )}
-                  {!!card.collocations?.length && <p className="mt-1 text-muted">Collocations: {card.collocations.join(" · ")}</p>}
                   {!!card.dictionary?.synonyms?.length && <p className="mt-1 text-muted">Synonyms: {card.dictionary.synonyms.join(" · ")}</p>}
                   {!!card.dictionary?.antonyms?.length && <p className="mt-1 text-muted">Antonyms: {card.dictionary.antonyms.join(" · ")}</p>}
                   {card.dictionary?.definition && <p className="mt-1 text-xs text-muted">{G.dictionarySource}</p>}
+                  {sayLang === "en" ? (
+                    <WordStudyPanel word={card.word} pos={card.partOfSpeech} own={card.collocations} className="mt-2 border-t border-white/10 pt-2" />
+                  ) : (
+                    !!card.collocations?.length && <p className="mt-1 text-muted">Collocations: {card.collocations.join(" · ")}</p>
+                  )}
                 </div>
               )}
               <button type="button" onClick={next} className={`${realmPrimary} mt-3 w-full`} autoFocus>

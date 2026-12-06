@@ -20,6 +20,7 @@ import { ImportSheet } from "@/components/game/ImportSheet";
 import { langIdOf, useActiveLang, WORLD_HOME } from "@/lib/activeLang";
 import { useAppData } from "@/components/layout/AppProvider";
 import { useModal } from "@/hooks/useModal";
+import { WordStudyPanel } from "@/components/learning/WordStudyPanel";
 import { CEFR_LEVELS, useCefr, type CefrLevel } from "@/lib/cefr";
 
 export default function CollectionPage() {
@@ -286,7 +287,10 @@ function CardDetail({ card, mastery, nextReview, onClose }: { card: Vocabulary; 
           {card.legacy && <span className="mt-1 block text-xs text-muted">{fmt(G.legacyLevel, { n: card.legacy.level })}{card.legacy.firstLearned ? ` · ${card.legacy.firstLearned}` : ""}{card.legacy.code ? ` · ${card.legacy.code}` : ""}</span>}
         </p>
 
-        {!!card.collocations?.length && (
+        {cardLang === "en" ? (
+          <WordStudyPanel word={card.word} pos={card.partOfSpeech} own={card.collocations} zh className="mt-4 rounded-xl bg-black/25 p-3 text-sm" />
+        ) : (
+          !!card.collocations?.length && (
           <div className="mt-4 rounded-xl bg-black/25 p-3 text-sm">
             <p className="text-xs text-muted">{G.collocations}</p>
             <ul className="mt-1 space-y-0.5">
@@ -298,6 +302,7 @@ function CardDetail({ card, mastery, nextReview, onClose }: { card: Vocabulary; 
               ))}
             </ul>
           </div>
+          )
         )}
 
         {card.exampleSentence && (

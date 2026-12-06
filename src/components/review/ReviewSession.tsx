@@ -30,6 +30,7 @@ import { recordCardAttempt } from "@/lib/db/cards";
 import { checkWord, wordTest, type WordTest } from "@/lib/review/wordTest";
 import { TodayNext } from "@/components/learning/RoundReport";
 import { CatVerdict } from "@/components/learning/CatVerdict";
+import { WordStudyPanel } from "@/components/learning/WordStudyPanel";
 
 /** Inside a word test: English only (quiz rule). */
 const WORD_QUIZ = {
@@ -562,8 +563,8 @@ function Back({ item, langCode }: { item: ReviewItem; langCode?: string }) {
             </p>
             {row("Pronunciation", item.item.pronunciation)}
             {row("Example", item.item.exampleSentence ?? dictionaryExampleOf(item.item), true)}
-            {row("Collocations", item.item.collocations?.join(" · "), true)}
             {row("Synonyms", item.item.dictionary?.synonyms?.join(" · "))}
+            <WordStudyPanel word={item.item.word} pos={item.item.partOfSpeech} own={item.item.collocations} className="mt-3" />
           </dl>
         );
       return (
