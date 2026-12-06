@@ -5,7 +5,7 @@ import { fx } from "@/lib/fx";
 import { SinAura, type SinElement } from "@/components/fx/SinAura";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
-import { BookMarked, Castle, Footprints, Home, Library, Lock, Sparkles, Swords, Tent, X } from "lucide-react";
+import { BookMarked, Gem, Home, Lock, ScrollText, Swords, Target, Tent, Trophy, X } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
 import { art, CatExplorer } from "@/components/game/Art";
 import { BOSSES, DISCOVERY_BATCH, REGIONS, SIN_GATE, sinById, themeById, type SinDef } from "@/data/realms";
@@ -32,6 +32,10 @@ const TEXT = {
     poolLeft: "單字池還剩 {n} 字", poolDone: "IELTS 單字池都找到了。之後新增的字會從這裡出現。",
     trainingBody: "挑最需要練的 6 張", trainingEmpty: "還沒有卡可以練，先去探索。", trainFor: "練{theme}",
     joins: "收進 {place}",
+    discover: "探索新字",
+    legend: "圖示說明",
+    lgBase: "據點：每天學習的地方", lgFight: "挑戰：可以攻略的島", lgCleared: "已攻略", lgLocked: "尚未開放",
+    lgNext: "金光＝推薦下一步", lgCount: "數字＝等你處理的題數", lgDot: "光點＝島上有卡在等你",
   },
   en: {
     hint: "Tap a place on the map", close: "Close", here: "You are here", mist: "The Misty Forest", town: "The starting town", townBody: "Today's main quest starts here.", townGo: "Back to today's quest", sea: "The Sea of Seven Sins", hollow: "A forest under thick fog. Nobody has gone in yet.",
@@ -40,6 +44,10 @@ const TEXT = {
     poolLeft: "{n} words left in the pool", poolDone: "You've found every IELTS word. New words will appear here.",
     trainingBody: "the 6 that need it most", trainingEmpty: "No cards to train yet. Discover some first.", trainFor: "Train {theme}",
     joins: "Joins {place}",
+    discover: "Find new words",
+    legend: "Map key",
+    lgBase: "Home base: everyday study", lgFight: "Challenge: an island to conquer", lgCleared: "Conquered", lgLocked: "Not open yet",
+    lgNext: "Gold glow = suggested next step", lgCount: "Number = items waiting", lgDot: "Ember = cards waiting on the island",
   },
 } as const;
 
@@ -209,7 +217,7 @@ export default function WorldPage() {
     id: "archive",
     ...place("archive"),
     label: A.title,
-    icon: <Library className="size-3.5 shrink-0" aria-hidden />,
+    icon: <ScrollText className="size-3.5 shrink-0" aria-hidden />,
     panel: (
       <Panel
         title={A.title}
@@ -254,7 +262,7 @@ export default function WorldPage() {
       id: "gate",
       ...place("gate"),
       label: N.boss(boss),
-      icon: cleared ? <Castle className="size-3.5 shrink-0" aria-hidden /> : <Swords className="size-3.5 shrink-0" aria-hidden />,
+      icon: cleared ? <Trophy className="size-3.5 shrink-0" aria-hidden /> : <Swords className="size-3.5 shrink-0" aria-hidden />,
       call: gateCall,
       panel: (
         <Panel
@@ -314,8 +322,8 @@ export default function WorldPage() {
   spots.push(
     baseSpot(
       "discovery",
-      <Sparkles className="size-3.5 shrink-0" aria-hidden />,
-      G.nodes.discovery,
+      <Gem className="size-3.5 shrink-0" aria-hidden />,
+      M.discover,
       `${M.base} · ${nextTier === 1 ? M.poolAwl : nextTier === 2 ? M.poolTopics : queue.length ? M.poolTutorial : M.poolIelts}`,
       queue.length > 0 ? `${fmt(G.nodes.discoveryBody, { n: Math.min(DISCOVERY_BATCH, queue.length) })} · ${fmt(M.poolLeft, { n: queue.length })}` : M.poolDone,
       queue.length > 0 ? (
@@ -326,7 +334,7 @@ export default function WorldPage() {
     ),
     baseSpot(
       "training",
-      <Footprints className="size-3.5 shrink-0" aria-hidden />,
+      <Target className="size-3.5 shrink-0" aria-hidden />,
       G.nodes.training,
       M.base,
       settled.length > 0 ? `${fmt(G.nodes.trainingBody, { n: settled.length })} · ${M.trainingBody}` : M.trainingEmpty,
@@ -375,7 +383,8 @@ export default function WorldPage() {
     id: "seven",
     ...place("seven"),
     label: G.sins.title,
-    icon: <Castle className="size-3.5 shrink-0" aria-hidden />,
+    // The sin guardians aren't open yet: the gate is sealed, so it carries the lock.
+    icon: <Lock className="size-3.5 shrink-0" aria-hidden />,
     panel: (
       <Panel title={G.sins.title} body={G.sins.subtitle}>
         {importLink}
@@ -510,7 +519,7 @@ export default function WorldPage() {
                   <img src={art(s.art)} alt="" aria-hidden draggable={false} decoding="async" className="wm__land" />
                 </span>
               )}
-              <span className="wm__label">
+              <span className={`wm__label ${s.base ? "" : "wm__label--fight"}`}>
                 {!s.isle && s.icon}
                 <span className="truncate">{s.label}</span>
                 {/* A sin island only says that something waits there; its card has the numbers. */}
@@ -543,6 +552,20 @@ export default function WorldPage() {
         </div>
       )}
       </div>
+
+      {/* The map key: one meaning per icon and colour, the same everywhere on the map. */}
+      <details className="wm-key">
+        <summary>{M.legend}</summary>
+        <ul>
+          <li><span className="wm__label wm-key__plate"><Home className="size-3.5" aria-hidden />{M.lgBase}</span></li>
+          <li><span className="wm__label wm__label--fight wm-key__plate"><Swords className="size-3.5" aria-hidden />{M.lgFight}</span></li>
+          <li><span className="wm__label wm__label--fight wm-key__plate"><Trophy className="size-3.5" aria-hidden />{M.lgCleared}</span></li>
+          <li><span className="wm__label wm-key__plate is-muted"><Lock className="size-3.5" aria-hidden />{M.lgLocked}</span></li>
+          <li><span className="wm-key__glow" aria-hidden />{M.lgNext}</li>
+          <li><span className="wm__badge" aria-hidden>3</span>{M.lgCount}</li>
+          <li><span className="wm__dot" aria-hidden />{M.lgDot}</li>
+        </ul>
+      </details>
 
       {found.length > 0 && (
         <div key={found[0]} ref={revealRef} className="realm-rise mt-5 scroll-mt-24 rounded-2xl border border-white/10 bg-black/30 p-4">

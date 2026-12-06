@@ -917,6 +917,18 @@ html[data-fx="reduced"] .sin-aura { display: none; }
 }
 .wm__label svg { color: var(--gold); }
 .wm__spot--isle .wm__label { top: 84%; font-size: 0.68rem; padding: 0.1rem 0.5rem; }
+/* A place to conquer wears an ember plate; a place to study wears the gold one. One colour, one meaning. */
+.wm__label--fight { border-color: rgba(232, 120, 96, 0.6); background: linear-gradient(180deg, rgba(48, 20, 22, 0.94), rgba(20, 10, 14, 0.94)); }
+.wm__label--fight svg { color: #f09a7e; }
+/* The map key under the map. */
+.wm-key { margin: -1.5rem auto 0; max-width: 42rem; font-size: 0.78rem; color: var(--muted); }
+.wm-key summary { cursor: pointer; width: max-content; padding: 0.25rem 0; }
+.wm-key ul { display: grid; gap: 0.5rem 1rem; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); margin-top: 0.5rem; }
+.wm-key li { display: flex; align-items: center; gap: 0.5rem; color: var(--text); }
+.wm-key__plate { position: relative; left: auto; top: auto; translate: none; max-width: none; }
+.wm-key__plate.is-muted { color: var(--muted); border-color: rgba(255, 255, 255, 0.18); }
+.wm-key__plate.is-muted svg { color: var(--muted); }
+.wm-key__glow { flex: none; width: 1.6rem; height: 0.9rem; border-radius: 9999px; border: 1px solid var(--gold); box-shadow: 0 0 10px 2px color-mix(in srgb, var(--gold) 60%, transparent); }
 .wm__badge {
   margin-left: 0.1rem; min-width: 1.1rem; height: 1.1rem; padding: 0 0.3rem; border-radius: 9999px;
   font-size: 0.64rem; font-weight: 700; line-height: 1.1rem; text-align: center; color: #1b1405; background: var(--gold);
