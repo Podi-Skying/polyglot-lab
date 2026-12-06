@@ -123,6 +123,8 @@ type Spot = {
   w: number;
   /** A landmark on the home base's mainland, not an island. */
   base?: boolean;
+  /** Not drawn on the map: it has its own fixed button (the Discovery cave in the corner). */
+  fixed?: boolean;
   /** One of the seven small sin islands. */
   isle?: boolean;
   locked?: boolean;
@@ -156,7 +158,7 @@ export default function WorldPage() {
     // A tap anywhere outside the card closes it; a tap on another place is that place's own click.
     const onDown = (e: PointerEvent) => {
       const el = e.target as Element | null;
-      if (!el || popRef.current?.contains(el) || el.closest(".wm__spot")) return;
+      if (!el || popRef.current?.contains(el) || el.closest(".wm__spot, .wm-cave")) return;
       setPicked(null);
     };
     document.addEventListener("keydown", onKey);
@@ -320,7 +322,7 @@ export default function WorldPage() {
     ),
   });
   spots.push(
-    baseSpot(
+    { ...baseSpot(
       "discovery",
       <Gem className="size-3.5 shrink-0" aria-hidden />,
       M.discover,
@@ -331,7 +333,7 @@ export default function WorldPage() {
           {G.discover}
         </button>
       ) : null,
-    ),
+    ), fixed: true },
     baseSpot(
       "training",
       <Target className="size-3.5 shrink-0" aria-hidden />,
@@ -462,6 +464,7 @@ export default function WorldPage() {
   }
 
   const current = picked ? spots.find((s) => s.id === picked) : undefined;
+  const cave = spots.find((s) => s.id === "discovery");
   // Where a found card goes: its sin island, or the tutorial region.
   const placeOf = (themeIds: string[] = []) => {
     for (const id of [...themeIds].reverse()) {
@@ -497,7 +500,7 @@ export default function WorldPage() {
           ))}
         </svg>
         <span className="wm__fog" style={{ left: `${AT.hollow[0]}%`, top: `${AT.hollow[1]}%`, width: `${AT.hollow[2] * 1.3}%` }} aria-hidden />
-        {spots.map((s, i) => {
+        {spots.filter((s) => !s.fixed).map((s, i) => {
           const on = s.id === current?.id;
           return (
             <button
@@ -542,8 +545,8 @@ export default function WorldPage() {
           ref={popRef}
           role="dialog"
           aria-label={current.label}
-          className={`wm-pop ${current.y < 50 ? "is-below" : "is-above"}`}
-          style={{ "--x": `${current.x}%`, "--y": `${current.y}%`, "--off": `${(current.w * 0.5) / STAGE_H}%` } as CSSProperties}
+          className={current.fixed ? "wm-pop wm-pop--cave" : `wm-pop ${current.y < 50 ? "is-below" : "is-above"}`}
+          style={current.fixed ? undefined : ({ "--x": `${current.x}%`, "--y": `${current.y}%`, "--off": `${(current.w * 0.5) / STAGE_H}%` } as CSSProperties)}
         >
           {current.panel}
           <button type="button" onClick={() => setPicked(null)} className="wm-pop__close" aria-label={M.close}>
@@ -552,6 +555,33 @@ export default function WorldPage() {
         </div>
       )}
       </div>
+
+      {/* Discovery lives in a cave fixed to the bottom-right corner: always in reach, and its floating word
+          cards say what it is for before you read the name. */}
+      {cave && (
+        <button
+          type="button"
+          onClick={() => pick("discovery")}
+          aria-expanded={picked === "discovery"}
+          aria-label={cave.label}
+          className={`wm-cave ${picked === "discovery" ? "is-on" : ""} ${cave.call ? "is-call" : ""} ${queue.length === 0 ? "is-dim" : ""}`}
+        >
+          <span className="wm-cave__float">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={art("cave-discovery")} alt="" aria-hidden draggable={false} decoding="async" />
+          </span>
+          <span className="wm__label wm-cave__label">
+            {cave.icon}
+            <span>{cave.label}</span>
+          </span>
+          {here === "discovery" && (
+            <span className="wm__cat" title={M.here} aria-hidden>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={art("avatar-cat")} alt="" draggable={false} />
+            </span>
+          )}
+        </button>
+      )}
 
       {/* The map key: one meaning per icon and colour, the same everywhere on the map. */}
       <details className="wm-key">
@@ -593,6 +623,8 @@ export default function WorldPage() {
           </Link>
         </div>
       )}
+      {/* Room at the end so the fixed cave never covers the last islands or cards. */}
+      <div className="h-28" aria-hidden />
     </RealmFrame>
   );
 }

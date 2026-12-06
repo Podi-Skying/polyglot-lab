@@ -920,6 +920,31 @@ html[data-fx="reduced"] .sin-aura { display: none; }
 /* A place to conquer wears an ember plate; a place to study wears the gold one. One colour, one meaning. */
 .wm__label--fight { border-color: rgba(232, 120, 96, 0.6); background: linear-gradient(180deg, rgba(48, 20, 22, 0.94), rgba(20, 10, 14, 0.94)); }
 .wm__label--fight svg { color: #f09a7e; }
+/* The Discovery cave: fixed to the bottom-right corner of the screen, above the phone's tab bar. */
+.wm-cave {
+  position: fixed; z-index: 20; right: max(1rem, env(safe-area-inset-right)); bottom: 1.25rem; width: 6.5rem;
+  display: block; padding: 0; background: none; border: 0; cursor: pointer; color: var(--text); -webkit-tap-highlight-color: transparent;
+}
+.wm-cave:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 1rem; }
+.wm-cave__float { display: block; will-change: transform; animation: wm-float 5s ease-in-out infinite; }
+.wm-cave img { display: block; width: 100%; height: auto; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.6)); transition: scale 160ms ease; }
+@media (hover: hover) { .wm-cave:hover img { scale: 1.06; } }
+.wm-cave:active img { scale: 0.95; transition-duration: 90ms; }
+.wm-cave.is-on img { scale: 1.06; }
+.wm-cave.is-dim img { filter: grayscale(0.7) brightness(0.6) drop-shadow(0 8px 12px rgba(0, 0, 0, 0.6)); }
+.wm-cave__label { top: auto; bottom: -0.35rem; }
+.wm-cave.is-on .wm-cave__label { border-color: var(--gold); color: var(--gold); }
+.wm-cave.is-call .wm-cave__label::before {
+  content: ""; position: absolute; inset: -3px; z-index: -1; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 12px 3px color-mix(in srgb, var(--gold) 60%, transparent); opacity: 0;
+  will-change: opacity; animation: wm-call 2.2s ease-in-out infinite;
+}
+.wm-pop.wm-pop--cave { position: fixed; z-index: 21; left: auto; right: max(1rem, env(safe-area-inset-right)); top: auto; bottom: 9rem; translate: none; transform-origin: 100% 100%; }
+@media (max-width: 767px) {
+  .wm-cave { bottom: calc(4.6rem + env(safe-area-inset-bottom)); width: 5.25rem; }
+}
+@media (prefers-reduced-motion: reduce) { .wm-cave__float, .wm-cave.is-call .wm-cave__label::before { animation: none; } }
+html[data-fx="reduced"] .wm-cave__float { animation: none; }
 /* The map key under the map. */
 .wm-key { margin: -1.5rem auto 0; max-width: 42rem; font-size: 0.78rem; color: var(--muted); }
 .wm-key summary { cursor: pointer; width: max-content; padding: 0.25rem 0; }
