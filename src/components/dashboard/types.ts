@@ -21,7 +21,7 @@ export interface RealmInfo {
 
 /** A side quest, shown in the starting town's panel on the world map. */
 export interface SideQuest {
-  kind: "grammar" | "sleep" | "boss";
+  kind: "core" | "grammar" | "sleep" | "boss";
   title: string;
   detail: string;
   href: string;

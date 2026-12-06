@@ -20,7 +20,7 @@ import { langOfPath, setActiveLang, useActiveLang, WORLD_HOME, type ActiveLang }
 // One list of places for the sidebar and the bottom bar, named as on the design board.
 const SIDE = [
   // Home is the world map (docs/SITE_MAP.md): every place in it counts as being on the map.
-  { href: "/", key: "worldMap", icon: MapIcon, match: ["/", "/world/", "/review/", "/train/", "/boss/", "/battle/", "/grammar/", "/english-grammar/", "/materials/", "/library/", "/restaurant/", "/animals/"] },
+  { href: "/", key: "worldMap", icon: MapIcon, match: ["/", "/world/", "/review/", "/train/", "/boss/", "/battle/", "/grammar/", "/english-grammar/", "/materials/", "/library/", "/restaurant/", "/animals/", "/core/"] },
   { href: "/collection/", key: "cardBook", icon: SquareLibrary, match: ["/collection/"] },
   { href: "/stats/", key: "growth", icon: BarChart3, match: ["/stats/"] },
 ] as const;

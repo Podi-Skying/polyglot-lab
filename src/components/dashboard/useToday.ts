@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
+import { loadCore, todaysQueue, todaysWords } from "@/lib/core30";
 import { useAppData } from "@/components/layout/AppProvider";
 import type { Quest } from "@/components/dashboard/quest";
 import type { LeitnerSummary, RealmInfo, SideQuest } from "@/components/dashboard/types";
@@ -41,6 +43,12 @@ export function useToday() {
   // Today shows only the language of the portal chosen in the sidebar.
   const lang = useActiveLang();
   const en = lang === "en";
+  // The Core 30's daily practice lives in this browser's storage: how many words are left today.
+  const [core, setCore] = useState<{ left: number; total: number } | null>(null);
+  useEffect(() => {
+    const p = loadCore();
+    setCore({ left: todaysQueue(p, today).length, total: todaysWords(p, today).ids.length });
+  }, [today]);
 
   const data = useLiveQuery(async () => {
     const db = getDB();
@@ -238,8 +246,15 @@ export function useToday() {
         : { label: fmt(H.nextTrain, { region: N.sin(sinNext.sin), have: sinNext.gate.atLevel, need: SIN_GATE.atLevel }), href: `/train/?theme=${sinNext.sin.id}` }
       : { label: H.nextDone, href: "/" };
 
-  // Side quests: up to two small ways in beside the main one (grammar, sleeping cards, the boss gate).
+  // Side quests: up to two small ways in beside the main one (the Core 30, grammar, sleeping cards, the boss gate).
   const side: SideQuest[] = [];
+  if (en && core && core.left > 0)
+    side.push({
+      kind: "core",
+      title: locale === "en" ? "The Core 30" : "英文核心 30 字",
+      detail: locale === "en" ? `${core.left} of today's ${core.total} words left` : `今天還有 ${core.left} / ${core.total} 字`,
+      href: "/core/",
+    });
   if (en) {
     const done = egLearned(egAttempts).size;
     if (egDue > 0) side.push({ kind: "grammar", title: HG.title, detail: fmt(H.sideGrammarDue, { n: egDue }), href: "/english-grammar/play/?review=1" });
