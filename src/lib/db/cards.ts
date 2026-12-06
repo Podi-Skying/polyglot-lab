@@ -7,6 +7,7 @@ import { bossById, DISCOVERY_BATCH, themeById, themeCardId, type BossDef } from 
 import { buildBattleQuestions, judge, skillForQuestion } from "@/lib/cards/battle";
 import { applyTurn, FREE_HINTS, maxHpFor, resolveTurn, type SkillId } from "@/lib/cards/combat";
 import { fillBlank } from "@/lib/cards/answer";
+import { discoveryQueue } from "@/lib/cards/discovery";
 
 
 /* -------------------------------- discovery -------------------------------- */
@@ -53,6 +54,46 @@ export async function discoverCards(themeId: string, languageId: string, today: 
     }
   });
   return added;
+}
+
+/**
+ * Reveal the next few words of the Discovery pool (lib/cards/discovery.ts): new words become cards in
+ * their collection; a word the learner already has only gains the collection's tag. Returns the ids of
+ * every card revealed, tagged ones included, in pool order.
+ */
+export async function discoverNext(languageId: string, today: string, n = DISCOVERY_BATCH, db: PolyglotDB = getDB()): Promise<string[]> {
+  const found: string[] = [];
+  await db.transaction("rw", db.vocabulary, db.reviewCards, async () => {
+    const queue = discoveryQueue(await db.vocabulary.toArray()).slice(0, n);
+    for (const item of queue) {
+      if (item.existingId) {
+        const have = await db.vocabulary.get(item.existingId);
+        if (!have) continue;
+        await db.vocabulary.update(have.id, { themeIds: [...(have.themeIds ?? []), item.themeId], updatedAt: nowIso() });
+        found.push(have.id);
+        continue;
+      }
+      const w = item.word;
+      const now = nowIso();
+      await db.vocabulary.add({
+        id: item.id,
+        languageId,
+        word: w.word,
+        translation: w.meaning,
+        partOfSpeech: w.partOfSpeech,
+        exampleSentence: w.example,
+        exampleTranslation: w.exampleTranslation,
+        category: item.tier ? "academic" : "everyday",
+        source: item.tier ? "IELTS core · Polyglot Lab" : "Polyglot Lab",
+        themeIds: [item.themeId],
+        createdAt: now,
+        updatedAt: now,
+      });
+      await ensureCard("vocabulary", item.id, languageId, today, db);
+      found.push(item.id);
+    }
+  });
+  return found;
 }
 
 /* --------------------------------- evidence -------------------------------- */

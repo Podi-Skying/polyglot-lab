@@ -13,6 +13,7 @@ import { bossById, DISCOVERY_BATCH, PLACEMENT_ROUND, REGIONS, SIN_GATE, themeByI
 import { placedToday, placementQuest, sinStates } from "@/lib/cards/sins";
 import { masteryMap } from "@/lib/cards/mastery";
 import { regionState } from "@/lib/cards/region";
+import { discoveryQueue } from "@/lib/cards/discovery";
 import { playerProgress } from "@/lib/game/progress";
 import { fmt, useI18n } from "@/i18n";
 import { useNames } from "@/lib/names";
@@ -126,6 +127,8 @@ export default function DashboardPage() {
   const boss = bossById(region.bossId!)!;
   const dueIds = new Set(data.cards.filter((c) => c.itemType === "vocabulary" && c.dueDate <= today && data.mastery.get(c.itemId)?.attempts).map((c) => c.itemId));
   const rs = regionState(theme, boss, data, dueIds, today);
+  const poolLeft = discoveryQueue(data.vocabulary).length;
+  const G_BASE = en ? "Home base" : "據點";
   const Q = t.learn.quest;
   const planNext = next && next.hint.kind !== "cards" ? { href: next.href, label: `${Q.otherQuest}：${hintText(next.hint, t)}` } : undefined;
   const eyebrow: Quest["eyebrow"] = questState === "recover" ? "recover" : questState === "new" ? "welcome" : "main";
@@ -174,6 +177,9 @@ export default function DashboardPage() {
     quest = { eyebrow, kind: "learn", count: Math.min(DISCOVERY_BATCH, rs.undiscovered), regionName, title: fmt(Q.questDiscover, { theme: N.theme(theme), n: Math.min(DISCOVERY_BATCH, rs.undiscovered) }), body: Q.questDiscoverBody, href: "/world/", minutes: 3, exp: Math.min(DISCOVERY_BATCH, rs.undiscovered) * 5, secondary: planNext };
   else if (en && rs.gate.open && !rs.cleared)
     quest = { eyebrow, kind: "boss", count: undefined, regionName, title: fmt(Q.questGate, { boss: N.boss(boss) }), body: Q.questGateBody, href: `/boss/?id=${boss.id}`, minutes: 8, exp: 20, secondary: planNext };
+  // The tutorial region is done: Discovery at the home base deals the IELTS pool next.
+  else if (en && poolLeft > 0)
+    quest = { eyebrow, kind: "learn", count: Math.min(DISCOVERY_BATCH, poolLeft), regionName: G_BASE, title: fmt(Q.questDiscover, { theme: "IELTS", n: Math.min(DISCOVERY_BATCH, poolLeft) }), body: Q.questDiscoverBody, href: "/world/", minutes: 3, exp: Math.min(DISCOVERY_BATCH, poolLeft) * 5, secondary: planNext };
   else if (grammarNext?.kind === "chapter")
     quest = { eyebrow, kind: "learn", count: undefined, regionName: t.grammar.region, title: fmt(t.grammar.questChapter, { chapter: N.en ? grammarNext.chapter.nameEn : grammarNext.chapter.name }), body: N.en ? grammarNext.chapter.loreEn : grammarNext.chapter.lore, href: `/grammar/play/?chapter=${grammarNext.chapter.id}`, minutes: 5, exp: 15, secondary: planNext };
   else if (next) quest = { eyebrow, kind: "learn", title: hintText(next.hint, t), body: Q.mainBody, href: next.href, minutes: 5, exp: 10 };

@@ -52,6 +52,8 @@ function Training() {
   // Training inside a sin's land happens in front of its painted scene.
   const scene = themeId && sinById(themeId) ? `scene-${themeId}` : undefined;
   const cardParam = params.get("card");
+  // ?ids=a,b,c: the cards just found by Discovery, trained together.
+  const idsParam = params.get("ids");
   // ?retest=1: a round of imported cards waiting for their re-test.
   const retest = params.get("retest") === "1";
   const { data, today, dueIds } = useGameData();
@@ -84,14 +86,19 @@ function Training() {
     built.current = roundKey;
     // Training is the English world: English cards only, asked in English.
     const englishCards = data.vocabulary.filter((v) => v.languageId === "lang-en");
+    const ids = idsParam ? new Set(idsParam.split(",")) : null;
     const pool = cardParam
       ? englishCards.filter((v) => v.id === cardParam)
-      : themeId
-        ? englishCards.filter((v) => v.themeIds?.includes(themeId))
-        : englishCards;
+      : ids
+        ? englishCards.filter((v) => ids.has(v.id))
+        : themeId
+          ? englishCards.filter((v) => v.themeIds?.includes(themeId))
+          : // The base's training ground: every card, except imported ones still waiting for their
+            // re-test, which have their own round on their sin island.
+            englishCards.filter((v) => !data.mastery.get(v.id)?.needsPlacement);
     const source = retest ? pool.filter((v) => data.mastery.get(v.id)?.needsPlacement) : pool;
     const picked = pickTrainingCards(source, data.mastery, cardParam ? 1 : retest ? PLACEMENT_ROUND : TRAINING_ROUND, dueIds);
-    const distractorPool = themeId ? pool : englishCards;
+    const distractorPool = themeId && !ids ? pool : englishCards;
     // Look the round's cards up in the dictionary first (definitions and synonyms for the question types),
     // waiting at most a moment; the next cards in line are looked up quietly for later rounds.
     const ahead = pickTrainingCards(source, data.mastery, 30, dueIds);
@@ -104,7 +111,7 @@ function Training() {
     });
     // buildRound reads the same render's values as this effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, roundKey, cardParam, themeId, retest, dueIds, canSpeak, today]);
+  }, [data, roundKey, cardParam, idsParam, themeId, retest, dueIds, canSpeak, today]);
 
   const buildRound = (cards: Vocabulary[], distractorPool: Vocabulary[]) => {
     if (!data) return;

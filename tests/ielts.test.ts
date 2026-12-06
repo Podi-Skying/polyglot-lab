@@ -113,7 +113,8 @@ describe("English training questions", () => {
   });
 
   it("uses the dictionary sense that matches the card's part of speech", () => {
-    const calm = card("calm", {
+    // Words outside the game's own lists, so the dictionary is the only source.
+    const calm = card("tranquil", {
       dictionary: dict("The state of being calm.", {
         example: "to calm a crying baby",
         senses: [
@@ -125,7 +126,7 @@ describe("English training questions", () => {
     });
     expect(definitionOf(calm)).toBe("Free from anxiety or strong emotion.");
     expect(dictionaryExampleOf(calm)).toBeUndefined();
-    const onlyVerb = card("relieved", { dictionary: dict("To ease.", { senses: [{ pos: "verb", definition: "To ease." }] }) });
+    const onlyVerb = card("soothed", { dictionary: dict("To ease.", { senses: [{ pos: "verb", definition: "To ease." }] }) });
     expect(definitionOf(onlyVerb)).toBeUndefined();
   });
 

@@ -1,5 +1,7 @@
 import type { CardActivity, CardSkill, Vocabulary } from "@/types";
 import { blankOut } from "./answer";
+import { THEMES } from "@/data/realms";
+import { IELTS_POOL } from "@/data/ieltsPool";
 import { shuffle } from "./battle";
 import { nextSkillFor, type CardMastery } from "./mastery";
 import { adverbOf, adverbRule, comparativeOf, ingForm, misspellings, PARTICLES, phrasalParts, posOf, SUFFIXES, suffixOf, verbForms, verbRule } from "./wordForms";
@@ -138,7 +140,18 @@ function senseOf(card: Vocabulary) {
 }
 
 /** The card's English definition, in the sense that matches its part of speech when the dictionary has one. */
+/** The game's own short English definitions (theme and IELTS pool words), written for the sense the card is in. */
+const OWN_DEFINITIONS = new Map(
+  [...THEMES.filter((t) => t.languageCode === "en").flatMap((t) => t.words), ...IELTS_POOL].map((w) => [w.word.toLowerCase(), { pos: w.partOfSpeech, definition: w.definition }] as const),
+);
+
 export function definitionOf(card: Vocabulary): string | undefined {
+  // A theme or pool word keeps its own definition: the dictionary's first sense is often another meaning.
+  if (card.languageId === "lang-en") {
+    const own = OWN_DEFINITIONS.get(card.word.trim().toLowerCase());
+    // Only in the same part of speech: an imported "calm" (verb) is another sense.
+    if (own && (!posOf(card.partOfSpeech) || posOf(card.partOfSpeech) === posOf(own.pos))) return own.definition;
+  }
   const s = senseOf(card);
   if (s) return s.definition;
   // Looked up with senses but none in the card's part of speech: the first definition would be another sense.

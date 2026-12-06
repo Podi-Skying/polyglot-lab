@@ -8,9 +8,11 @@ import Link from "next/link";
 import { BookMarked, Castle, Footprints, Home, Library, Lock, Sparkles, Swords, Tent, X } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
 import { art, CatExplorer } from "@/components/game/Art";
-import { BOSSES, DISCOVERY_BATCH, REGIONS, SIN_GATE, themeById, type SinDef } from "@/data/realms";
-import { discoverCards } from "@/lib/db/cards";
-import { regionState, type RegionNode } from "@/lib/cards/region";
+import { BOSSES, DISCOVERY_BATCH, REGIONS, SIN_GATE, sinById, themeById, type SinDef } from "@/data/realms";
+import { discoverNext } from "@/lib/db/cards";
+import { regionState } from "@/lib/cards/region";
+import { canFight } from "@/lib/cards/battle";
+import { discoveryQueue } from "@/lib/cards/discovery";
 import { sinStates } from "@/lib/cards/sins";
 import { SinMedallion } from "@/components/game/SinMedallion";
 import { CardTile, RealmFrame, realmPrimary } from "@/components/game/ui";
@@ -23,56 +25,73 @@ import { useArchiveInfo, useArchiveText } from "@/components/game/ArchiveLandmar
 
 /** The map's own words, in the interface language. */
 const TEXT = {
-  "zh-Hant": { hint: "點地圖上的地點看看", close: "關閉", here: "你在這裡", mist: "迷霧森林", town: "出發的小鎮", townBody: "今天的主要任務從這裡開始。", townGo: "回到今日探索", sea: "七宗罪之海", hollow: "被濃霧蓋住的森林，還沒有人走進去過。" },
-  en: { hint: "Tap a place on the map", close: "Close", here: "You are here", mist: "The Misty Forest", town: "The starting town", townBody: "Today's main quest starts here.", townGo: "Back to today's quest", sea: "The Sea of Seven Sins", hollow: "A forest under thick fog. Nobody has gone in yet." },
+  "zh-Hant": {
+    hint: "點地圖上的地點看看", close: "關閉", here: "你在這裡", mist: "迷霧森林", town: "出發的小鎮", townBody: "今天的主要任務從這裡開始。", townGo: "回到今日探索", sea: "七宗罪之海", hollow: "被濃霧蓋住的森林，還沒有人走進去過。",
+    base: "據點", baseTier: "據點：每天的學習", challenge: "挑戰", challengeTier: "挑戰之境：攻略島嶼",
+    poolAwl: "IELTS 學術核心字（AWL 第 1 組）", poolTopics: "IELTS 寫作常考主題字", poolTutorial: "新手洞窟的情緒字", poolIelts: "IELTS 常考字",
+    poolLeft: "單字池還剩 {n} 字", poolDone: "IELTS 單字池都找到了。之後新增的字會從這裡出現。",
+    trainingBody: "挑最需要練的 6 張", trainingEmpty: "還沒有卡可以練，先去探索。", trainFor: "練{theme}",
+    joins: "收進 {place}",
+  },
+  en: {
+    hint: "Tap a place on the map", close: "Close", here: "You are here", mist: "The Misty Forest", town: "The starting town", townBody: "Today's main quest starts here.", townGo: "Back to today's quest", sea: "The Sea of Seven Sins", hollow: "A forest under thick fog. Nobody has gone in yet.",
+    base: "Home base", baseTier: "Home base: everyday study", challenge: "Challenge", challengeTier: "Challenge realm: islands to conquer",
+    poolAwl: "IELTS core academic words (AWL sublist 1)", poolTopics: "IELTS Writing topic words", poolTutorial: "The cavern's feeling words", poolIelts: "IELTS words",
+    poolLeft: "{n} words left in the pool", poolDone: "You've found every IELTS word. New words will appear here.",
+    trainingBody: "the 6 that need it most", trainingEmpty: "No cards to train yet. Discover some first.", trainFor: "Train {theme}",
+    joins: "Joins {place}",
+  },
 } as const;
 
 /**
- * The world map is a night sky of separate floating islands, each its own painting, laid out on a tall
- * stage that has no frame of its own, so the islands float over the page's backdrop. Each place is
- * [x, y, width] in % of the stage's width and height (the stage is STAGE_H times as tall as wide):
- * the town at the top, the Grammar Hall and the Archive either side, the Forgotten Cavern's four places
- * in the middle (the guardian's cave, the crystal cave, the training grounds and the camp), the fogged
- * forest, and the sealed gate of the seven sins at the bottom.
+ * The world map has two tiers, so what each place is for reads at a glance:
+ * - The home base, at the top: one painted mainland (it runs off the top and sides, so it reads as
+ *   solid ground, not an island) with the town, the Grammar Hall, the Archive, the crystal grotto
+ *   (Discovery), the training ground and the camp. Everyday study happens here.
+ * - The challenge realm, below the base's cliff: floating islands, each a place to conquer — the
+ *   Forgotten Cavern's guardian, the fogged forest still to come, and the seven sin islands around
+ *   their sealed gate.
+ * Places are [x, y, width] in % of the stage's width and height (the stage is STAGE_H times as tall
+ * as wide). Base places mark a spot on the mainland painting; islands carry their own painting.
  */
-const STAGE_H = 1.6;
+const STAGE_H = 1.75;
+/** The mainland painting is 3:2 and spans the stage's width, so it covers this % of the stage's height. */
+const BASE_H = 100 / 1.5 / STAGE_H;
+/** Where each landmark sits on the mainland painting, in % of the painting. */
+const ON_BASE = {
+  town: [49, 21, 26],
+  hall: [17, 21, 26],
+  archive: [86, 20, 24],
+  discovery: [20, 51, 24],
+  training: [83, 54, 24],
+  rest: [48, 66, 24],
+} as const satisfies Record<string, readonly [number, number, number]>;
+type BaseKey = keyof typeof ON_BASE;
 const AT = {
-  town: [50, 12, 36, "land-town"],
-  hall: [18, 27, 31, "land-hall"],
-  archive: [82, 27, 31, "island-archive"],
-  gate: [50, 38, 30, "island-cavern"],
-  discovery: [17, 51, 28, "land-discovery"],
-  training: [83, 51, 28, "land-training"],
-  rest: [50, 58.5, 28, "land-rest"],
-  hollow: [16, 69, 26, "island-hollow"],
-  seven: [50, 82, 44, "land-seven"],
+  ...(Object.fromEntries(Object.entries(ON_BASE).map(([k, [x, y, w]]) => [k, [x, (y * BASE_H) / 100, w, ""] as const])) as unknown as Record<BaseKey, readonly [number, number, number, string]>),
+  gate: [27, 51, 30, "island-cavern"],
+  hollow: [75, 53, 26, "island-hollow"],
+  seven: [50, 77, 42, "land-seven"],
 } as const satisfies Record<string, readonly [number, number, number, string]>;
-const place = (k: keyof typeof AT) => ({ x: AT[k][0], y: AT[k][1], w: AT[k][2], art: AT[k][3] as string });
+const place = (k: keyof typeof AT) => ({ x: AT[k][0], y: AT[k][1], w: AT[k][2], art: AT[k][3] as string, base: k in ON_BASE });
 
 /** The seven sin islands float in the open sky around the sealed gate. */
 const ISLE_W = 17;
 const ISLES: Record<SinDef["id"], [number, number]> = {
-  lust: [86, 67],
+  lust: [87, 67],
   envy: [89, 81],
-  wrath: [11, 83],
-  pride: [10, 95],
+  wrath: [11, 68],
+  pride: [10, 83],
   sloth: [90, 95],
-  greed: [27, 98],
-  gluttony: [73, 98],
+  greed: [27, 97],
+  gluttony: [73, 97],
 };
 
-/** The glowing trails between places, drawn under the islands. */
+/** The glowing trails from the camp at the cliff's edge down to the challenge islands. */
 const TRAILS: [keyof typeof AT, keyof typeof AT, number, boolean?][] = [
-  ["town", "hall", -8],
-  ["town", "archive", 8],
-  ["hall", "gate", 5],
-  ["archive", "gate", -5],
-  ["gate", "discovery", 6],
-  ["gate", "training", -6],
-  ["discovery", "rest", -4],
-  ["training", "rest", 4],
-  ["discovery", "hollow", 3, true],
-  ["rest", "seven", 0],
+  ["rest", "gate", 6],
+  ["gate", "hollow", -4, true],
+  ["rest", "seven", -3],
 ];
 /** A soft curve from a to b in the stage's own units (width 100, height 100 * STAGE_H), bowed by `bend`. */
 function trail(a: keyof typeof AT, b: keyof typeof AT, bend: number) {
@@ -91,9 +110,11 @@ type Spot = {
   label: string;
   /** A small picture on the name plate. */
   icon?: ReactNode;
-  /** The island's painting and its width in % of the stage. */
+  /** The island's painting and its width in % of the stage. Base places have no painting of their own. */
   art: string;
   w: number;
+  /** A landmark on the home base's mainland, not an island. */
+  base?: boolean;
   /** One of the seven small sin islands. */
   isle?: boolean;
   locked?: boolean;
@@ -202,6 +223,17 @@ export default function WorldPage() {
     ),
   });
 
+  // The home base's Discovery, training ground and camp serve every collection, not one region.
+  const queue = discoveryQueue(data.vocabulary);
+  const englishCards = data.vocabulary.filter((v) => v.languageId === "lang-en");
+  // Imported cards still waiting for their re-test have their own round on their sin island.
+  const settled = englishCards.filter((v) => !data.mastery.get(v.id)?.needsPlacement);
+  const fresh = settled.filter((v) => !data.mastery.get(v.id)?.attempts).length;
+  const dueN = settled.filter((v) => dueIds.has(v.id)).length;
+  const mistakes = data.openMistakes.filter((m) => m.context === "boss").length;
+
+  // The challenge regions (the Forgotten Cavern): an island with a guardian.
+  let gateCall = false;
   for (const region of REGIONS) {
     if (!region.available || !region.themeId || !region.bossId) {
       spots.push({
@@ -214,91 +246,110 @@ export default function WorldPage() {
       });
       continue;
     }
-
     const theme = themeById(region.themeId)!;
     const boss = BOSSES.find((b) => b.id === region.bossId)!;
-    const { cards, undiscovered, due, mistakes, gate, cleared, recommended } = regionState(theme, boss, data, dueIds, today);
-    here = recommended;
-
-    const discover = async () => {
-      if (!english) return;
-      setBusy(true);
-      try {
-        const ids = await discoverCards(theme.id, english.id, today);
-        setFound(ids);
-        setPicked(null);
-        // Violet is for rare finds: each newly dealt card gets a short glyph and star motes as it lands.
-        ids.forEach((id, i) => window.setTimeout(() => fx.discover(document.querySelector(`[data-fx-card="${CSS.escape(id)}"]`)), 260 + i * 90));
-      } finally {
-        setBusy(false);
-      }
-    };
-
-    const where = `${N.region(region)} · ${N.theme(theme)} · ${fmt(G.cards, { n: `${cards.length}/${theme.words.length}` })}`;
-    const node = (key: RegionNode, icon: ReactNode, title: string, body: string, action: ReactNode, badge = 0): Spot => ({
-      id: key,
-      ...place(key),
-      label: title,
-      icon,
-      call: key === recommended,
-      badge,
+    const { cards, gate, cleared } = regionState(theme, boss, data, dueIds, today);
+    gateCall = canFight(gate) && !cleared;
+    spots.push({
+      id: "gate",
+      ...place("gate"),
+      label: N.boss(boss),
+      icon: cleared ? <Castle className="size-3.5 shrink-0" aria-hidden /> : <Swords className="size-3.5 shrink-0" aria-hidden />,
+      call: gateCall,
       panel: (
-        <Panel kicker={where} title={title} body={body} recommended={key === recommended ? G.recommended : undefined}>
-          {action}
+        <Panel
+          kicker={`${M.challenge} · ${N.region(region)} · ${fmt(G.cards, { n: `${cards.length}/${theme.words.length}` })}`}
+          title={`${G.nodes.gate} · ${N.boss(boss)}`}
+          body={
+            cleared
+              ? G.cleared
+              : `${G.reqCollect} ${gate.requirements[0].have}/${gate.requirements[0].need} · ${fmt(G.reqTrained, { l: gate.requirements[1].level ?? 0 })} ${gate.requirements[1].have}/${gate.requirements[1].need} · ${fmt(G.reqSkilled, { l: gate.requirements[2].level ?? 0 })} ${gate.requirements[2].have}/${gate.requirements[2].need}`
+          }
+        >
+          <Link href={`/boss/?id=${boss.id}`} className={gateCall ? realmPrimary : nodeLink}>
+            {G.toGate}
+          </Link>
+          {cards.length > 0 && !cleared && (
+            <Link href={`/train/?theme=${theme.id}`} className={nodeLink}>
+              {fmt(M.trainFor, { theme: N.theme(theme) })}
+            </Link>
+          )}
         </Panel>
       ),
     });
-
-    spots.push(
-      node(
-        "discovery",
-        <Sparkles className="size-3.5 shrink-0" aria-hidden />,
-        G.nodes.discovery,
-        undiscovered > 0 ? fmt(G.nodes.discoveryBody, { n: Math.min(DISCOVERY_BATCH, undiscovered) }) : G.nodes.discoveryDone,
-        undiscovered > 0 ? (
-          <button type="button" onClick={discover} disabled={busy} className={recommended === "discovery" ? realmPrimary : nodeLink}>
-            {G.discover}
-          </button>
-        ) : null,
-      ),
-      node(
-        "training",
-        <Footprints className="size-3.5 shrink-0" aria-hidden />,
-        G.nodes.training,
-        fmt(G.nodes.trainingBody, { n: cards.length }),
-        cards.length > 0 ? (
-          <Link href={`/train/?theme=${theme.id}`} className={recommended === "training" ? realmPrimary : nodeLink}>
-            {G.train}
-          </Link>
-        ) : null,
-      ),
-      node(
-        "rest",
-        <Tent className="size-3.5 shrink-0" aria-hidden />,
-        G.nodes.rest,
-        due + mistakes > 0 ? fmt(G.nodes.restBody, { n: due, m: mistakes }) : G.nodes.restEmpty,
-        due + mistakes > 0 ? (
-          <Link href="/review/?start=due" className={recommended === "rest" ? realmPrimary : nodeLink}>
-            {t.learn.today.startReview}
-          </Link>
-        ) : null,
-        due + mistakes,
-      ),
-      node(
-        "gate",
-        cleared ? <Castle className="size-3.5 shrink-0" aria-hidden /> : <Swords className="size-3.5 shrink-0" aria-hidden />,
-        `${G.nodes.gate} · ${N.boss(boss)}`,
-        cleared
-          ? G.cleared
-          : `${G.reqCollect} ${gate.requirements[0].have}/${gate.requirements[0].need} · ${fmt(G.reqTrained, { l: gate.requirements[1].level ?? 0 })} ${gate.requirements[1].have}/${gate.requirements[1].need} · ${fmt(G.reqSkilled, { l: gate.requirements[2].level ?? 0 })} ${gate.requirements[2].have}/${gate.requirements[2].need}`,
-        <Link href={`/boss/?id=${boss.id}`} className={recommended === "gate" ? realmPrimary : nodeLink}>
-          {G.toGate}
-        </Link>,
-      ),
-    );
-    // The boss marker reads better with the guardian's name short.
-    spots[spots.length - 1].label = N.boss(boss);
   }
+
+  // The one next step, for the cat marker and the gold call: new cards to train, then reviews,
+  // then a guardian that's ready, then new words to find.
+  const recommended: string = fresh > 0 ? "training" : dueN + mistakes > 0 ? "rest" : gateCall ? "gate" : queue.length > 0 ? "discovery" : "training";
+  here = recommended;
+
+  const discover = async () => {
+    if (!english) return;
+    setBusy(true);
+    try {
+      const ids = await discoverNext(english.id, today);
+      setFound(ids);
+      setPicked(null);
+      // Violet is for rare finds: each newly dealt card gets a short glyph and star motes as it lands.
+      ids.forEach((id, i) => window.setTimeout(() => fx.discover(document.querySelector(`[data-fx-card="${CSS.escape(id)}"]`)), 260 + i * 90));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const nextTier = queue[0]?.tier;
+  const baseSpot = (key: "discovery" | "training" | "rest", icon: ReactNode, title: string, kicker: string, body: string, action: ReactNode, badge = 0): Spot => ({
+    id: key,
+    ...place(key),
+    label: title,
+    icon,
+    call: key === recommended,
+    badge,
+    panel: (
+      <Panel kicker={kicker} title={title} body={body} recommended={key === recommended ? G.recommended : undefined}>
+        {action}
+      </Panel>
+    ),
+  });
+  spots.push(
+    baseSpot(
+      "discovery",
+      <Sparkles className="size-3.5 shrink-0" aria-hidden />,
+      G.nodes.discovery,
+      `${M.base} · ${nextTier === 1 ? M.poolAwl : nextTier === 2 ? M.poolTopics : queue.length ? M.poolTutorial : M.poolIelts}`,
+      queue.length > 0 ? `${fmt(G.nodes.discoveryBody, { n: Math.min(DISCOVERY_BATCH, queue.length) })} · ${fmt(M.poolLeft, { n: queue.length })}` : M.poolDone,
+      queue.length > 0 ? (
+        <button type="button" onClick={discover} disabled={busy} className={recommended === "discovery" ? realmPrimary : nodeLink}>
+          {G.discover}
+        </button>
+      ) : null,
+    ),
+    baseSpot(
+      "training",
+      <Footprints className="size-3.5 shrink-0" aria-hidden />,
+      G.nodes.training,
+      M.base,
+      settled.length > 0 ? `${fmt(G.nodes.trainingBody, { n: settled.length })} · ${M.trainingBody}` : M.trainingEmpty,
+      settled.length > 0 ? (
+        <Link href="/train/" className={recommended === "training" ? realmPrimary : nodeLink}>
+          {G.train}
+        </Link>
+      ) : null,
+    ),
+    baseSpot(
+      "rest",
+      <Tent className="size-3.5 shrink-0" aria-hidden />,
+      G.nodes.rest,
+      M.base,
+      dueN + mistakes > 0 ? fmt(G.nodes.restBody, { n: dueN, m: mistakes }) : G.nodes.restEmpty,
+      dueN + mistakes > 0 ? (
+        <Link href="/review/?start=due" className={recommended === "rest" ? realmPrimary : nodeLink}>
+          {t.learn.today.startReview}
+        </Link>
+      ) : null,
+      dueN + mistakes,
+    ),
+  );
 
   // The fogged forest: a region still to come, drawn so the map has somewhere left to explore.
   if (!spots.some((s) => s.locked))
@@ -402,7 +453,16 @@ export default function WorldPage() {
   }
 
   const current = picked ? spots.find((s) => s.id === picked) : undefined;
-  const theme = themeById(REGIONS.find((r) => r.available && r.themeId)?.themeId ?? "");
+  // Where a found card goes: its sin island, or the tutorial region.
+  const placeOf = (themeIds: string[] = []) => {
+    for (const id of [...themeIds].reverse()) {
+      const sin = sinById(id);
+      if (sin) return N.sin(sin);
+      const region = REGIONS.find((r) => r.themeId === id);
+      if (region) return N.region(region);
+    }
+    return undefined;
+  };
 
   return (
     <RealmFrame backdrop={false}>
@@ -411,10 +471,14 @@ export default function WorldPage() {
         <p className="text-xs text-muted">{M.hint}</p>
       </div>
 
-      {/* The map: separate painted islands floating over the page, joined by glowing trails. Each island
-          is a button; its card opens beside it, one at a time. */}
+      {/* The map: the home base's mainland on top, the challenge islands floating below its cliff. Each
+          place is a button; its card opens beside it, one at a time. */}
       <div className="wm-stage mt-3">
       <div className="wm" style={{ aspectRatio: `1 / ${STAGE_H}` }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={art("base-mainland")} alt="" aria-hidden draggable={false} decoding="async" className="wm__base" style={{ height: `${BASE_H}%` }} />
+        <p className="wm__tier" style={{ top: "0.5%" }}>{M.baseTier}</p>
+        <p className="wm__tier" style={{ top: `${BASE_H + 2.5}%` }}>{M.challengeTier}</p>
         <svg className="wm__trails" viewBox={`0 0 100 ${100 * STAGE_H}`} aria-hidden>
           {TRAILS.map(([a, b, bend, faint]) => (
             <g key={`${a}-${b}`} className={faint ? "is-faint" : undefined}>
@@ -433,14 +497,19 @@ export default function WorldPage() {
               onClick={() => pick(s.id)}
               aria-expanded={on}
               aria-label={s.label}
-              className={`wm__spot ${s.isle ? "wm__spot--isle" : ""} ${on ? "is-on" : ""} ${s.locked ? "is-locked" : ""} ${s.dim ? "is-dim" : ""} ${s.call ? "is-call" : ""}`}
+              className={`wm__spot ${s.isle ? "wm__spot--isle" : ""} ${s.base ? "wm__spot--base" : ""} ${on ? "is-on" : ""} ${s.locked ? "is-locked" : ""} ${s.dim ? "is-dim" : ""} ${s.call ? "is-call" : ""}`}
               style={{ left: `${s.x}%`, top: `${s.y}%`, width: `${s.w}%`, "--d": `${(i % 5) * -0.9}s` } as CSSProperties}
             >
-              {/* The island drifts on its own compositor layer; its shadow is painted once, not every frame. */}
-              <span className="wm__float">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={art(s.art)} alt="" aria-hidden draggable={false} decoding="async" className="wm__land" />
-              </span>
+              {s.base ? (
+                // A landmark on the mainland stays put: only a soft ring of light marks it when picked.
+                <span className="wm__mark" aria-hidden />
+              ) : (
+                // The island drifts on its own compositor layer; its shadow is painted once, not every frame.
+                <span className="wm__float">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={art(s.art)} alt="" aria-hidden draggable={false} decoding="async" className="wm__land" />
+                </span>
+              )}
               <span className="wm__label">
                 {!s.isle && s.icon}
                 <span className="truncate">{s.label}</span>
@@ -475,7 +544,7 @@ export default function WorldPage() {
       )}
       </div>
 
-      {found.length > 0 && theme && (
+      {found.length > 0 && (
         <div key={found[0]} ref={revealRef} className="realm-rise mt-5 scroll-mt-24 rounded-2xl border border-white/10 bg-black/30 p-4">
           <div className="mb-3 flex items-center gap-3">
             <CatExplorer pose="discover" className="-my-3 h-20 w-16 shrink-0" />
@@ -491,11 +560,12 @@ export default function WorldPage() {
                     <CardTile card={card} mastery={data.mastery.get(id)} />
                   </div>
                   {card.exampleSentence && <p className="mt-1.5 px-1 text-xs text-muted">{card.exampleSentence}</p>}
+                  {placeOf(card.themeIds) && <p className="mt-0.5 px-1 text-xs text-[var(--gold)]/80">{fmt(M.joins, { place: placeOf(card.themeIds)! })}</p>}
                 </div>
               );
             })}
           </div>
-          <Link href={`/train/?theme=${theme.id}`} className={`${realmPrimary} mt-4 w-full`}>
+          <Link href={`/train/?ids=${found.map(encodeURIComponent).join(",")}`} className={`${realmPrimary} mt-4 w-full`}>
             {G.train}
           </Link>
         </div>

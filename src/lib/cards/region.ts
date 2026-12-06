@@ -33,7 +33,10 @@ export function regionState(
 ): RegionState {
   const cards = data.vocabulary.filter((v) => v.themeIds?.includes(theme.id));
   const ids = new Set(cards.map((c) => c.id));
-  const undiscovered = theme.words.filter((w) => !ids.has(themeCardId(theme.id, w.key))).length;
+  // A word counts as found when a card with that word is in the theme, whatever its id: an imported
+  // card tagged into the theme is the same word, not a missing one.
+  const words = new Set(cards.map((c) => c.word.trim().toLowerCase()));
+  const undiscovered = theme.words.filter((w) => !ids.has(themeCardId(theme.id, w.key)) && !words.has(w.word.toLowerCase())).length;
   const m = (id: string) => data.mastery.get(id);
   // Training only helps a card that is new, waiting for a re-test, missed last time, or due to climb.
   // A card that isn't due yet can't move up, so it isn't sent back to training.
