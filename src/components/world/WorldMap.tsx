@@ -23,6 +23,7 @@ import { useHallText } from "@/components/english/text";
 import { EG_POINTS, isEnglishGrammarId } from "@/data/englishGrammar";
 import { dueEnglishGrammar, egLearned } from "@/lib/english/grammar";
 import { useArchiveInfo, useArchiveText } from "@/components/game/ArchiveLandmark";
+import { Mailbox } from "@/components/world/Mailbox";
 
 /** The map's own words, in the interface language. */
 const TEXT = {
@@ -33,7 +34,7 @@ const TEXT = {
     poolLeft: "單字池還剩 {n} 字", poolDone: "IELTS 單字池都找到了。之後新增的字會從這裡出現。",
     trainingBody: "挑最需要練的 6 張", trainingEmpty: "還沒有卡可以練，先去探索。", trainFor: "練{theme}",
     joins: "收進 {place}",
-    discover: "探索新字",
+    discover: "探索新字", mailbox: "投遞郵箱",
     restaurant: "港灣餐廳", restaurantKicker: "挑戰 · 英文情境", restaurantBody: "到 Kwan Ho 當一班服務生：招呼客人、處理過敏和特殊要求、推薦菜和酒。", restaurantGo: "去上班",
     animals: "塔州動物圖鑑",
     core: "英文核心 30 字（每日）",
@@ -49,7 +50,7 @@ const TEXT = {
     poolLeft: "{n} words left in the pool", poolDone: "You've found every IELTS word. New words will appear here.",
     trainingBody: "the 6 that need it most", trainingEmpty: "No cards to train yet. Discover some first.", trainFor: "Train {theme}",
     joins: "Joins {place}",
-    discover: "Find new words",
+    discover: "Find new words", mailbox: "Word mailbox",
     restaurant: "Harbour Restaurant", restaurantKicker: "Challenge · English in real life", restaurantBody: "Work a shift as a waiter at Kwan Ho: greet guests, handle allergies and special requests, recommend dishes and wine.", restaurantGo: "Start a shift",
     animals: "Tasmanian animals",
     core: "The Core 30 (daily)",
@@ -172,7 +173,7 @@ export function WorldMap() {
     // A tap anywhere outside the card closes it; a tap on another place is that place's own click.
     const onDown = (e: PointerEvent) => {
       const el = e.target as Element | null;
-      if (!el || popRef.current?.contains(el) || el.closest(".wm__spot, .wm-cave, .wm-bounty")) return;
+      if (!el || popRef.current?.contains(el) || el.closest(".wm__spot, .wm-cave, .wm-bounty, .wm-mail")) return;
       setPicked(null);
     };
     document.addEventListener("keydown", onKey);
@@ -708,6 +709,29 @@ export function WorldMap() {
             </span>
           )}
         </button>
+      )}
+
+      {/* The word mailbox stands beside the cave: post a word to check it and learn it first. */}
+      <button
+        type="button"
+        onClick={() => pick("mailbox")}
+        aria-expanded={picked === "mailbox"}
+        aria-label={M.mailbox}
+        className={`wm-mail ${picked === "mailbox" ? "is-on" : ""}`}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={art("mailbox")} alt="" aria-hidden draggable={false} decoding="async" />
+        <span className="wm__label wm-mail__label">
+          <span>{M.mailbox}</span>
+        </span>
+      </button>
+      {picked === "mailbox" && (
+        <div ref={popRef} role="dialog" aria-label={M.mailbox} className="wm-pop wm-pop--cave">
+          <Mailbox vocabulary={data.vocabulary} mastery={data.mastery} languageId={english?.id} today={today} />
+          <button type="button" onClick={() => setPicked(null)} className="wm-pop__close" aria-label={M.close}>
+            <X className="size-4" aria-hidden />
+          </button>
+        </div>
       )}
 
       {/* The map key: one meaning per icon and colour, the same everywhere on the map. */}

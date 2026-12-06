@@ -1,0 +1,219 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { LoaderCircle } from "lucide-react";
+import { fmt, useI18n } from "@/i18n";
+import type { Vocabulary } from "@/types";
+import type { CardMastery } from "@/lib/cards/mastery";
+import { CardTile, realmPrimary } from "@/components/game/ui";
+import { LangSay } from "@/components/game/SayButton";
+import { discoverItem } from "@/lib/db/cards";
+import { saveVocabulary } from "@/lib/db/learning";
+import { lookupWord } from "@/lib/dictionary";
+import { cefrLevel, loadCefr } from "@/lib/cefr";
+import { baseForms, judgeWord, loadPriority, pendingPriority, savePriority, withPriority } from "@/lib/mailbox";
+
+/**
+ * The word mailbox's card (lib/mailbox.ts): type a word, post it, and hear back whether you've learned
+ * it. A word that is new to you becomes a card and joins the priority list shown underneath.
+ */
+
+const TEXT = {
+  en: {
+    title: "Word mailbox",
+    body: "Post a word you want to learn. I'll check whether you've met it; if it's new to you, it goes to the front of the line.",
+    placeholder: "e.g. scheme",
+    post: "Post",
+    learned: "You've learned this one. Here's your card.",
+    waiting: "It's already in your card book, but you haven't practised it yet. It's at the front of your priority list now.",
+    bank: "It's in the game's word bank, waiting to be discovered. I've dealt it to you and put it first in line.",
+    added: "A brand-new word! I looked it up, made a card and put it first in line.",
+    notFound: "I couldn't find \"{w}\" in the dictionary. Check the spelling?",
+    offline: "I couldn't reach the dictionary. Try again when you're online.",
+    invalid: "Type one English word or phrase.",
+    list: "Priority list",
+    listEmpty: "Nothing waiting. Post a word to add one.",
+    train: "Learn these {n} now",
+  },
+  "zh-Hant": {
+    title: "投遞郵箱",
+    body: "投進一個想學的字，我幫你查有沒有學過；如果是新字，就排到最前面優先學。",
+    placeholder: "例如 scheme",
+    post: "投遞",
+    learned: "這個字你學過了，這是你的卡。",
+    waiting: "這個字已經在你的單字卡冊裡，但還沒練過。已經排到優先學習清單最前面。",
+    bank: "這個字在遊戲的單字庫裡，還沒被探索到。已經發給你，並排到最前面。",
+    added: "完全新的字！我查了字典、做成卡片，排到最前面。",
+    notFound: "字典裡查不到「{w}」，檢查一下拼字？",
+    offline: "連不到字典，連上網路後再試一次。",
+    invalid: "請輸入一個英文單字或片語。",
+    list: "優先學習清單",
+    listEmpty: "目前沒有待學的字，投一個進來吧。",
+    train: "現在學這 {n} 個字",
+  },
+} as const;
+
+type Outcome = { tone: "learned" | "added" | "warn"; text: string; cardId?: string };
+
+export function Mailbox({ vocabulary, mastery, languageId, today }: { vocabulary: Vocabulary[]; mastery: Map<string, CardMastery>; languageId?: string; today: string }) {
+  const { locale } = useI18n();
+  const T = TEXT[locale === "en" ? "en" : "zh-Hant"];
+  const [word, setWord] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [out, setOut] = useState<Outcome | null>(null);
+  const [ids, setIds] = useState<string[]>([]);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    setIds(loadPriority());
+    input.current?.focus();
+  }, []);
+
+  const prioritise = (id: string) => {
+    const next = withPriority(loadPriority(), id);
+    savePriority(next);
+    setIds(next);
+  };
+
+  const post = async () => {
+    const w = word.trim();
+    if (!w || busy) return;
+    const v = judgeWord(w, vocabulary, mastery);
+    if (v.kind === "invalid") return setOut({ tone: "warn", text: T.invalid });
+    if (v.kind === "learned") {
+      setWord("");
+      return setOut({ tone: "learned", text: T.learned, cardId: v.card.id });
+    }
+    if (v.kind === "waiting") {
+      setWord("");
+      prioritise(v.card.id);
+      return setOut({ tone: "added", text: T.waiting, cardId: v.card.id });
+    }
+    if (!languageId) return;
+    setBusy(true);
+    try {
+      if (v.kind === "bank") {
+        const id = await discoverItem(v.item, languageId, today);
+        prioritise(id);
+        setOut({ tone: "added", text: T.bank, cardId: id });
+      } else {
+        // The card is made for the dictionary form (schemes → scheme): the CEFR list knows it for common
+        // words; otherwise the first shorter form the dictionary knows, else the word as posted.
+        const table = await loadCefr();
+        const m = table ? cefrLevel(table, v.word) : null;
+        let head = m?.base ?? v.word;
+        let e = await lookupWord(head);
+        if (!m) {
+          for (const f of baseForms(v.word).slice(1)) {
+            const fe = await lookupWord(f);
+            if (fe?.definition) {
+              head = f;
+              e = fe;
+              break;
+            }
+          }
+          if (head === v.word && !e) e = await lookupWord(v.word);
+        }
+        if (!e?.definition) {
+          setOut({ tone: "warn", text: e === null && typeof navigator !== "undefined" && !navigator.onLine ? T.offline : fmt(T.notFound, { w: v.word }) });
+          return;
+        }
+        const id = await saveVocabulary(
+          {
+            languageId,
+            word: head,
+            translation: e.definition,
+            definitionSource: "auto",
+            partOfSpeech: e.partOfSpeech,
+            pronunciation: e.phonetic ?? "",
+            exampleSentence: e.example,
+            category: "everyday",
+            source: "Word mailbox",
+            dictionary: {
+              checkedAt: new Date().toISOString(),
+              definition: e.definition,
+              ...(e.synonyms ? { synonyms: e.synonyms } : {}),
+              ...(e.antonyms ? { antonyms: e.antonyms } : {}),
+              ...(e.example ? { example: e.example } : {}),
+              senses: e.senses ?? [],
+            },
+          },
+          today,
+        );
+        prioritise(id);
+        setOut({ tone: "added", text: T.added, cardId: id });
+      }
+      setWord("");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const shown = out?.cardId ? vocabulary.find((c) => c.id === out.cardId) : undefined;
+  const pending = pendingPriority(ids, vocabulary, mastery);
+
+  return (
+    <section className="rune-panel rounded-2xl border border-[var(--gold)]/25 p-4 sm:p-5">
+      <h2 className="font-display text-lg">{T.title}</h2>
+      <p className="mt-1 text-sm text-text/85">{T.body}</p>
+      <form
+        className="mt-3 flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void post();
+        }}
+      >
+        <input
+          ref={input}
+          value={word}
+          onChange={(e) => setWord(e.target.value)}
+          lang="en"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          enterKeyHint="send"
+          placeholder={T.placeholder}
+          aria-label={T.title}
+          className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black/30 px-3 text-base outline-none focus:border-[var(--gold)]"
+        />
+        <button type="submit" className={realmPrimary} disabled={!word.trim() || busy}>
+          {busy ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> : T.post}
+        </button>
+      </form>
+
+      {out && (
+        <div role="status" className="mt-3 space-y-2">
+          <p className={`text-sm ${out.tone === "warn" ? "text-[var(--warning)]" : out.tone === "learned" ? "text-emerald-300" : "text-[var(--gold)]"}`}>{out.text}</p>
+          {shown && (
+            <div className="flex items-start gap-2">
+              <div className="min-w-0 flex-1">
+                <CardTile card={shown} mastery={mastery.get(shown.id)} />
+              </div>
+              <LangSay text={shown.word} lang="en" className="size-10" />
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="mt-4 border-t border-white/10 pt-3">
+        <p className="text-xs text-muted">{T.list}</p>
+        {pending.length ? (
+          <>
+            <ul className="mt-1 flex flex-wrap gap-1.5" lang="en">
+              {pending.map((c) => (
+                <li key={c.id} className="rounded-lg border border-[var(--gold)]/30 bg-[var(--gold)]/10 px-2 py-0.5 text-sm">
+                  {c.word}
+                </li>
+              ))}
+            </ul>
+            <Link href={`/train/?ids=${pending.map((c) => encodeURIComponent(c.id)).join(",")}`} className={`${realmPrimary} mt-3 w-full`}>
+              {fmt(T.train, { n: pending.length })}
+            </Link>
+          </>
+        ) : (
+          <p className="mt-1 text-sm text-text/70">{T.listEmpty}</p>
+        )}
+      </div>
+    </section>
+  );
+}

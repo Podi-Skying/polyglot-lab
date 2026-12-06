@@ -7,7 +7,7 @@ import { bossById, DISCOVERY_BATCH, themeById, themeCardId, type BossDef } from 
 import { buildBattleQuestions, judge, skillForQuestion } from "@/lib/cards/battle";
 import { applyTurn, FREE_HINTS, maxHpFor, resolveTurn, type SkillId } from "@/lib/cards/combat";
 import { fillBlank } from "@/lib/cards/answer";
-import { discoveryQueue } from "@/lib/cards/discovery";
+import { discoveryQueue, type DiscoveryItem } from "@/lib/cards/discovery";
 
 
 /* -------------------------------- discovery -------------------------------- */
@@ -94,6 +94,41 @@ export async function discoverNext(languageId: string, today: string, n = DISCOV
     }
   });
   return found;
+}
+
+/**
+ * Deal one word from the Discovery pool now (the word mailbox): a new card in its collection, or the
+ * collection's tag on a card the learner already has. Returns the card id.
+ */
+export async function discoverItem(item: DiscoveryItem, languageId: string, today: string, db: PolyglotDB = getDB()): Promise<string> {
+  return db.transaction("rw", db.vocabulary, db.reviewCards, async () => {
+    if (item.existingId) {
+      const have = await db.vocabulary.get(item.existingId);
+      if (have) {
+        if (!have.themeIds?.includes(item.themeId)) await db.vocabulary.update(have.id, { themeIds: [...(have.themeIds ?? []), item.themeId], updatedAt: nowIso() });
+        return have.id;
+      }
+    }
+    if (await db.vocabulary.get(item.id)) return item.id;
+    const w = item.word;
+    const now = nowIso();
+    await db.vocabulary.add({
+      id: item.id,
+      languageId,
+      word: w.word,
+      translation: w.meaning,
+      partOfSpeech: w.partOfSpeech,
+      exampleSentence: w.example,
+      exampleTranslation: w.exampleTranslation,
+      category: item.tier ? "academic" : "everyday",
+      source: item.tier ? "IELTS core · Polyglot Lab" : "Polyglot Lab",
+      themeIds: [item.themeId],
+      createdAt: now,
+      updatedAt: now,
+    });
+    await ensureCard("vocabulary", item.id, languageId, today, db);
+    return item.id;
+  });
 }
 
 /* --------------------------------- evidence -------------------------------- */

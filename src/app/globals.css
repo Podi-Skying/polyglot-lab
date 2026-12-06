@@ -945,6 +945,21 @@ html[data-fx="reduced"] .sin-aura { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .wm-cave__float, .wm-cave.is-call .wm-cave__label::before { animation: none; } }
 html[data-fx="reduced"] .wm-cave__float { animation: none; }
+/* The word mailbox: beside the Discovery cave, a little smaller, the same lift on hover and press. */
+.wm-mail {
+  position: fixed; z-index: 20; right: calc(max(1rem, env(safe-area-inset-right)) + 7rem); bottom: 1.25rem; width: 4.5rem;
+  display: block; padding: 0; background: none; border: 0; cursor: pointer; color: var(--text); -webkit-tap-highlight-color: transparent;
+}
+.wm-mail:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 1rem; }
+.wm-mail img { display: block; width: 100%; height: auto; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.6)); transition: scale 160ms ease; transform-origin: 50% 100%; }
+@media (hover: hover) { .wm-mail:hover img { scale: 1.06; } }
+.wm-mail:active img { scale: 0.95; transition-duration: 90ms; }
+.wm-mail.is-on img { scale: 1.06; }
+.wm-mail__label { top: auto; bottom: -0.35rem; white-space: nowrap; }
+.wm-mail.is-on .wm-mail__label { border-color: var(--gold); color: var(--gold); }
+@media (max-width: 767px) {
+  .wm-mail { bottom: calc(4.6rem + env(safe-area-inset-bottom)); right: calc(max(1rem, env(safe-area-inset-right)) + 5.75rem); width: 3.75rem; }
+}
 /* Today's quest: a bounty poster nailed to the top-right corner. It sways a little on its nail. */
 .wm-bounty {
   position: fixed; z-index: 20; right: max(1rem, env(safe-area-inset-right)); top: 1rem; width: 5.75rem;
