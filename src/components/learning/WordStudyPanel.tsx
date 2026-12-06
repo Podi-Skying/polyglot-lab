@@ -7,7 +7,7 @@ import { useWordStudy } from "@/lib/wordStudy";
 
 /**
  * How a word is built and what it goes with: the parts as chips (prefix, root, suffix) with what each
- * part means, and the word's common collocations to read aloud. Shown after an answer, in review and
+ * part means, and the word's common collocations, each with an example sentence, to read aloud. Shown after an answer, in review and
  * in the card book. In practice it stays in English (no Chinese inside quizzes); `zh` adds the
  * Traditional Chinese meaning of each part where that's allowed (the card book).
  */
@@ -19,6 +19,7 @@ const TEXT = {
     origin: "Word origin",
     srcLookup:
       "Word parts: Wiktionary (CC BY-SA) · collocations: Datamuse (Google Books n-grams)",
+    srcEx: "Example sentences: Tatoeba (CC BY 2.0 FR)",
   },
   "zh-Hant": {
     parts: "字根拆解",
@@ -26,6 +27,7 @@ const TEXT = {
     origin: "字源",
     srcLookup:
       "字根：Wiktionary（CC BY-SA）· 搭配詞：Datamuse（Google Books 語料統計）",
+    srcEx: "例句：Tatoeba（CC BY 2.0 FR）",
   },
 } as const;
 
@@ -99,22 +101,38 @@ export function WordStudyPanel({
       {col.length > 0 && (
         <div>
           <p className="text-xs text-muted">{T.col}</p>
-          <ul className="mt-0.5" lang="en">
+          <ul className="mt-0.5 space-y-1.5" lang="en">
             {col.map((c) => (
-              <li key={c} className="flex items-center gap-1">
-                <span className="flex-1">{c}</span>
-                <LangSay
-                  text={c.replace(/…/g, "")}
-                  lang="en"
-                  className="-my-1.5 size-9"
-                />
+              <li key={c.text}>
+                <div className="flex items-center gap-1">
+                  <span className="flex-1 font-medium">{c.text}</span>
+                  <LangSay
+                    text={c.text.replace(/…/g, "")}
+                    lang="en"
+                    className="-my-1.5 size-9"
+                  />
+                </div>
+                {c.ex && (
+                  <div className="flex items-start gap-1 border-l-2 border-white/10 pl-2 text-[0.92em] text-text/75">
+                    <span className="flex-1 italic">{c.ex}</span>
+                    <LangSay
+                      text={c.ex}
+                      lang="en"
+                      className="-my-1.5 size-9"
+                    />
+                  </div>
+                )}
               </li>
             ))}
           </ul>
         </div>
       )}
-      {study.source === "lookup" && (
-        <p className="text-[11px] text-muted/80">{T.srcLookup}</p>
+      {(study.source === "lookup" || col.some((c) => c.exSrc)) && (
+        <p className="text-[11px] text-muted/80">
+          {study.source === "lookup" && T.srcLookup}
+          {study.source === "lookup" && col.some((c) => c.exSrc) && " · "}
+          {col.some((c) => c.exSrc) && T.srcEx}
+        </p>
       )}
     </div>
   );

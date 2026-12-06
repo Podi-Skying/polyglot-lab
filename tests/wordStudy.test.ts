@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MORPHEMES, WORD_STUDY, shownParts, wordStudyOf } from "@/data/wordStudy";
-import { partsFromWikitext } from "@/lib/wordStudy";
+import { WORD_STUDY_EXAMPLES } from "@/data/wordStudyExamples";
+import { partsFromWikitext, pickExample, searchPhrase, usesPhrase } from "@/lib/wordStudy";
 
 describe("word study data", () => {
   it("every part of every built-in word is a known morpheme, a linking letter or a plain base", () => {
@@ -39,5 +40,36 @@ describe("Wiktionary affix templates", () => {
   it("ignores named arguments and pages without a template", () => {
     expect(partsFromWikitext(page("{{af|en|in-|credible|t2=believable}}"))).toEqual(["in-", "credible"]);
     expect(partsFromWikitext(page("From Latin."))).toBeUndefined();
+  });
+});
+
+describe("collocation examples", () => {
+  it("every built-in collocation has an example sentence that uses it", () => {
+    for (const [word, e] of Object.entries(WORD_STUDY)) {
+      const ex = WORD_STUDY_EXAMPLES[word];
+      expect(ex?.length, word).toBe(e.col.length);
+      e.col.forEach((c, i) => {
+        // The head word must appear in the sentence (any form); placeholders and fillers are skipped.
+        const stem = word.replace(/(e|y)$/, "").slice(0, 5);
+        expect(ex[i].toLowerCase(), `${word}: ${c}`).toContain(stem);
+        expect(ex[i], `${word}: ${c}`).toMatch(/^[A-Z0-9].*[.!?]$/);
+      });
+    }
+    expect(Object.keys(WORD_STUDY_EXAMPLES).sort()).toEqual(Object.keys(WORD_STUDY).sort());
+  });
+
+  it("finds a looked-up example that uses the phrase and suits all ages", () => {
+    expect(searchPhrase("deter someone from")).toBe("deter from");
+    expect(usesPhrase("Ziri adopted a cat.", "adopt a")).toBe(true);
+    expect(usesPhrase("I like cats.", "adopt a")).toBe(false);
+    const hits = [
+      { text: "They adopted a policy that killed the plan.", owner: "x" },
+      { text: "Adopt.", owner: "CK" },
+      { text: "I adopted a kitten from the shelter near my house last year after a long search.", owner: "CK" },
+      { text: "Tom adopted a puppy.", owner: "y" },
+      { text: "I adopted a kitten last year.", owner: "CK" },
+    ];
+    expect(pickExample(hits, "adopt a")).toBe("I adopted a kitten last year.");
+    expect(pickExample([{ text: "Nothing to see here at all." }], "adopt a")).toBeUndefined();
   });
 });

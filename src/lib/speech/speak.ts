@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { BASE_PATH } from "@/lib/basePath";
 import { audioKey } from "@/lib/japanese/audio";
 import { JA_AUDIO_LINES } from "@/data/japaneseAudio";
+import { EN_AUDIO_LINES } from "@/data/englishAudio";
 import { deviceSupported, speakDevice, stopDevice, type DeviceFailure, type SpeechLang } from "./device";
 import { naturalActive, naturalCached, naturalReady, prefetchNatural, preloadNatural, speakNatural, stopNatural, unlockAudio } from "./natural";
 
@@ -14,6 +15,7 @@ import { naturalActive, naturalCached, naturalReady, prefetchNatural, preloadNat
  *
  * English: the natural on-device voice (Kokoro) once its model is ready, the device's English voice meanwhile
  *   and as the fallback.
+ * English lines with a pre-recorded clip (public/audio/en, the restaurant's dialogue) play the clip first.
  * Japanese: a pre-recorded clip when the line has one (public/audio/ja), else the device's Japanese voice.
  */
 
@@ -70,6 +72,14 @@ export function useSpeechLog() {
 
 export const clipCount = () => JA_AUDIO_LINES.size;
 export const hasJaClip = (text: string) => JA_AUDIO_LINES.has(text);
+export const hasEnClip = (text: string) => EN_AUDIO_LINES.has(text);
+const clipUrl = (text: string, lang: SpeechLang) => `${BASE_PATH}/audio/${lang}/${audioKey(text)}.mp3`;
+
+/** Fetches the clips for these lines ahead of time, so the taps that play them start at once. */
+export function preloadClips(texts: string[], lang: SpeechLang = "en") {
+  const has = lang === "en" ? hasEnClip : hasJaClip;
+  for (const t of new Set(texts.map((x) => x.trim()))) if (has(t)) void fetch(clipUrl(t, lang)).catch(() => {});
+}
 
 let clip: HTMLAudioElement | null = null;
 function stopClip() {
@@ -77,10 +87,12 @@ function stopClip() {
   clip = null;
 }
 
-function playClip(text: string, onEnd?: () => void): Promise<boolean> {
+function playClip(text: string, onEnd?: () => void, lang: SpeechLang = "ja"): Promise<boolean> {
   stopClip();
+  stopNatural();
+  stopDevice();
   // Created and played inside the tap, so iOS Safari allows it.
-  const a = new Audio(`${BASE_PATH}/audio/ja/${audioKey(text)}.mp3`);
+  const a = new Audio(clipUrl(text, lang));
   clip = a;
   if (onEnd) a.addEventListener("ended", onEnd, { once: true });
   return a.play().then(
@@ -130,6 +142,12 @@ export async function speak(req: SpeakRequest): Promise<SpeakResult> {
         () => device(text, "ja", req.onEnd),
       );
     } else result = await device(text, "ja", req.onEnd);
+  } else if (hasEnClip(req.text.trim())) {
+    // Clip first; the device voice if the clip can't play (missing file, blocked, offline).
+    result = await chain(
+      async () => ((await playClip(req.text.trim(), req.onEnd, "en")) ? { ok: true, engine: "clip", tried: ["clip"] } : { ok: false, reason: "clip", tried: ["clip"] }),
+      () => device(text, "en", req.onEnd),
+    );
   } else {
     if (!req.auto) unlockAudio();
     const nat = naturalActive();
@@ -161,5 +179,5 @@ export function canSpeak(lang: SpeechLang) {
 
 /** Starts making the natural English clip ahead of a likely tap (hover, focus), so the tap plays it at once. */
 export function warmUp(text: string, lang: SpeechLang) {
-  if (lang === "en") prefetchNatural(spoken(text, "en"));
+  if (lang === "en" && !hasEnClip(text.trim())) prefetchNatural(spoken(text, "en"));
 }

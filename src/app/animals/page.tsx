@@ -10,6 +10,7 @@ import { AnimalTurnaround, animalArt } from "@/components/learning/AnimalTurnaro
 import { shuffle } from "@/lib/cards/battle";
 import { TAS_ANIMALS, type TasAnimal } from "@/data/tasAnimals";
 import { ANIMALS_WITH_ART } from "@/data/tasAnimalArt";
+import { TAS_ANIMAL_TRAITS } from "@/data/tasAnimalTraits";
 
 /**
  * Tasmanian animals: word cards that turn. Pick an animal to see it from every side and hear its name,
@@ -22,13 +23,13 @@ const TEXT = {
     back: "World map", title: "Tasmanian Animals", lore: "Learn the English names of the animals you'll meet in Tasmania. Watch each one turn, drag it to turn it yourself, and tap it to hear its name.",
     ready: "{n} of {total} ready", painting: "Being painted", quiz: "Name that animal", learn: "Back to the cards",
     front: "Front", side: "Side", back3: "Back", pause: "Pause", turn: "Turn", hint: "Drag to turn · tap to hear",
-    look: "Look for", fact: "Did you know?", aka: "Also called", extinct: "Extinct", next: "Next animal", score: "{n} / {total} right",
+    look: "Look for", fact: "Did you know?", traits: "What makes it special", aka: "Also called", extinct: "Extinct", next: "Next animal", score: "{n} / {total} right",
   },
   "zh-Hant": {
     back: "世界地圖", title: "塔斯馬尼亞動物", lore: "學會在塔斯馬尼亞會遇到的動物英文名字。看牠轉一圈、自己拖著轉，點一下聽牠的名字。",
     ready: "已完成 {n}／{total} 隻", painting: "繪製中", quiz: "考考你：這是誰？", learn: "回到卡片",
     front: "正面", side: "側面", back3: "背面", pause: "暫停", turn: "轉動", hint: "拖曳轉動 · 點一下聽發音",
-    look: "怎麼認", fact: "你知道嗎", aka: "也叫", extinct: "已滅絕", next: "下一隻", score: "答對 {n}／{total}",
+    look: "怎麼認", fact: "你知道嗎", traits: "牠的特色", aka: "也叫", extinct: "已滅絕", next: "下一隻", score: "答對 {n}／{total}",
   },
 } as const;
 
@@ -94,6 +95,22 @@ export default function AnimalsPage() {
                   <dd>{animal.fact}</dd>
                 </div>
               </dl>
+              {TAS_ANIMAL_TRAITS[animal.id] && (
+                <div className="mt-3 rounded-2xl bg-black/25 p-3 text-sm">
+                  <h3 className="text-xs text-[var(--gold)]">{T.traits}</h3>
+                  <ul className="mt-1 space-y-2">
+                    {TAS_ANIMAL_TRAITS[animal.id].map(([en, zhLine]) => (
+                      <li key={en} className="flex items-start gap-1">
+                        <span className="flex-1">
+                          <span lang="en">{en}</span>
+                          {zh && <span className="block text-xs text-muted">{zhLine}</span>}
+                        </span>
+                        <LangSay text={en} lang="en" className="-my-1.5 size-9" />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </section>
           )}
           <ul className="grid grid-cols-3 gap-2 self-start sm:grid-cols-5 xl:grid-cols-4">

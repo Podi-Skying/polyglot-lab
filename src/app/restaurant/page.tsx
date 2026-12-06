@@ -9,6 +9,8 @@ import { art } from "@/components/game/Art";
 import { LangSay } from "@/components/game/SayButton";
 import { CatVerdict } from "@/components/learning/CatVerdict";
 import { shuffle } from "@/lib/cards/battle";
+import { preloadClips } from "@/lib/speech/speak";
+import { spoken, tableLines } from "@/data/restaurant/audio";
 import { BANQUETS, DRINKS, HOUSE_RULES, MENU, dishById } from "@/data/restaurant/menu";
 import { RANKS, SHIFTS_TO_RANK_UP, TABLES, TABLES_PER_SHIFT, type Choice, type Step, type Table } from "@/data/restaurant/tables";
 
@@ -17,7 +19,8 @@ import { RANKS, SHIFTS_TO_RANK_UP, TABLES, TABLES_PER_SHIFT, type Choice, type S
  * A shift is four tables; each table is a short conversation. Three stars per shift (safety, service,
  * recommendations); a safety mistake (allergy, coeliac, alcohol) is a red card. Three clean shifts move
  * the player up a rank. The dialogue and the menu stay in English; the page around them follows the
- * app's language. Progress lives in localStorage.
+ * app's language. Progress lives in localStorage. Every line has a pre-recorded clip
+ * (data/restaurant/audio), fetched when the shift starts so each read-aloud tap plays at once.
  */
 
 const KEY = "polyglot.restaurant.v1";
@@ -40,7 +43,7 @@ const TEXT = {
     tables: "tables", stars: "Stars", safety: "Safety", service: "Service", upsell: "Recommendations",
     red: "Red card: a safety mistake. This shift doesn't count towards your next rank.",
     clean: "Clean shift! It counts towards your next rank.", notClean: "Get at least two stars and no red card for a clean shift.",
-    rankUp: "Promoted!", again: "Another shift", lobby: "Back to the lobby", next: "Next", check: "Check", show: "Show answer",
+    rankUp: "Promoted!", again: "Another shift", lobby: "Back to the lobby", next: "Next", check: "Check", show: "Show answer", model: "Model answer:",
     table: "Table", of: "of", type: "Type your answer", pickAll: "Pick every dish that fits, then check.",
     rules: ["Ask about allergies, never guess, and check with the chef.", "Mark allergies and coeliac orders on the ticket and tell the kitchen.", "Give the price before guests order seafood sold by weight.", "Ask for ID if a guest looks under 25. Never serve an intoxicated guest.", "Apologise, act, and come back with an update. Never argue or blame."],
     house: "House rules", banquets: "Banquets", drinks: "Drinks (selection)", gfMark: "(g) can be made gluten free", best: "Best shift",
@@ -52,7 +55,7 @@ const TEXT = {
     tables: "桌", stars: "星星", safety: "安全", service: "服務", upsell: "推薦",
     red: "紅牌：出了安全錯誤，這一班不算升級。",
     clean: "完美班次！算進升級。", notClean: "至少兩顆星、沒有紅牌，才算完美班次。",
-    rankUp: "升職了！", again: "再上一班", lobby: "回大廳", next: "下一步", check: "確認", show: "看答案",
+    rankUp: "升職了！", again: "再上一班", lobby: "回大廳", next: "下一步", check: "確認", show: "看答案", model: "標準答案：",
     table: "桌次", of: "/", type: "輸入你的回答", pickAll: "選出所有符合的菜，再按確認。",
     rules: ["問清楚過敏，不要猜，跟廚師確認。", "過敏和乳糜瀉的單要寫在點單上，並告訴廚房。", "按重量賣的海鮮，點之前先說價錢。", "看起來未滿 25 歲要看證件；客人喝醉就不能再賣酒。", "道歉、處理、回報進度；不要爭辯、不要怪別人。"],
     house: "店規", banquets: "套餐", drinks: "飲品（部分）", gfMark: "(g) 可做無麩質", best: "最佳班次",
@@ -202,6 +205,7 @@ function MenuView({ T, zh }: { T: Txt; zh: boolean }) {
                   {d.name}
                   {d.gf && " (g)"} {"🌶".repeat(d.spice)}
                 </span>
+                <LangSay text={d.name} lang="en" className="-my-2 size-9 align-middle" />
                 {zh && <span className="ml-2 text-muted">{d.zh}</span>}
                 <span className="float-right tabular-nums">${d.price}</span>
                 <span className="block text-muted">{d.desc}</span>
@@ -215,7 +219,8 @@ function MenuView({ T, zh }: { T: Txt; zh: boolean }) {
         <ul className="mt-1 space-y-1 text-sm">
           {BANQUETS.map((b) => (
             <li key={b.id}>
-              <span className="font-medium">{b.name}</span> <span className="text-muted">${b.price}</span>
+              <span className="font-medium">{b.name}</span>
+              <LangSay text={b.name} lang="en" className="-my-2 size-9 align-middle" /> <span className="text-muted">${b.price}</span>
             </li>
           ))}
         </ul>
@@ -225,7 +230,8 @@ function MenuView({ T, zh }: { T: Txt; zh: boolean }) {
         <ul className="mt-1 space-y-1 text-sm">
           {DRINKS.map((d) => (
             <li key={d.name}>
-              <span className="font-medium">{d.name}</span> <span className="text-muted">{d.note}</span> <span className="float-right tabular-nums">${d.price}</span>
+              <span className="font-medium">{d.name}</span>
+              <LangSay text={d.name} lang="en" className="-my-2 size-9 align-middle" /> <span className="text-muted">{d.note}</span> <span className="float-right tabular-nums">${d.price}</span>
             </li>
           ))}
         </ul>
@@ -240,6 +246,7 @@ function Shift({ tables, T, onDone, onAgain, onLobby }: { tables: Table[]; T: Tx
   const [results, setResults] = useState<Result[]>([]);
   const [answer, setAnswer] = useState<{ grade: Choice["grade"]; why: string; revealed?: boolean } | null>(null);
   const [final, setFinal] = useState<{ s: ReturnType<typeof score>; up: string | null } | null>(null);
+  useEffect(() => preloadClips(tables.flatMap(tableLines).map((l) => l.text)), [tables]);
 
   if (final) {
     const { s, up } = final;
@@ -307,7 +314,7 @@ function Shift({ tables, T, onDone, onAgain, onLobby }: { tables: Table[]; T: Tx
       </p>
       <div className="mt-4 flex items-start gap-2 rounded-2xl bg-white/5 p-3" lang="en">
         <p className="flex-1 text-base">{step.guest}</p>
-        {!step.guest.startsWith("(") && <LangSay text={step.guest} lang="en" className="size-9 shrink-0" />}
+        {spoken(step.guest) && <LangSay text={step.guest} lang="en" className="size-9 shrink-0" />}
       </div>
       <div className="mt-3" key={`${ti}-${si}`}>
         {step.kind === "choose" && <ChooseStep step={step} done={!!answer} onAnswer={(c) => commit(c.grade, c.why)} />}
@@ -337,7 +344,7 @@ function ChooseStep({ step, done, onAnswer }: { step: Extract<Step, { kind: "cho
   return (
     <ul className="space-y-2" lang="en">
       {order.map((o) => (
-        <li key={o.text}>
+        <li key={o.text} className="flex items-center gap-1">
           <button
             type="button"
             disabled={done}
@@ -345,10 +352,11 @@ function ChooseStep({ step, done, onAnswer }: { step: Extract<Step, { kind: "cho
               setPicked(o);
               onAnswer(o);
             }}
-            className={`w-full rounded-2xl border border-white/10 p-3 text-left text-sm transition ${done ? (o === picked || o.grade === "best" ? `ring-2 ${GRADE_RING[o.grade]}` : "opacity-50") : "hover:bg-white/5 active:scale-[0.99]"}`}
+            className={`min-w-0 flex-1 rounded-2xl border border-white/10 p-3 text-left text-sm transition ${done ? (o === picked || o.grade === "best" ? `ring-2 ${GRADE_RING[o.grade]}` : "opacity-50") : "hover:bg-white/5 active:scale-[0.99]"}`}
           >
             {o.text}
           </button>
+          <LangSay text={o.text} lang="en" className="size-10" />
         </li>
       ))}
     </ul>
@@ -375,13 +383,13 @@ function MenuStep({ step, T, done, onAnswer }: { step: Extract<Step, { kind: "me
           const on = sel.has(id);
           const ring = done ? (fits.has(id) ? "ring-2 ring-emerald-300/70" : on ? "ring-2 ring-red-300/70" : "opacity-60") : on ? "ring-2 ring-[var(--primary)]" : "";
           return (
-            <li key={id}>
+            <li key={id} className="flex items-start gap-1">
               <button
                 type="button"
                 aria-pressed={on}
                 disabled={done}
                 onClick={() => setSel((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])))}
-                className={`w-full rounded-2xl border border-white/10 p-2.5 text-left text-sm ${ring}`}
+                className={`min-w-0 flex-1 rounded-2xl border border-white/10 p-2.5 text-left text-sm ${ring}`}
               >
                 <span className="font-medium">
                   {d.name}
@@ -389,6 +397,7 @@ function MenuStep({ step, T, done, onAnswer }: { step: Extract<Step, { kind: "me
                 </span>
                 <span className="block text-xs text-muted">{d.desc}</span>
               </button>
+              <LangSay text={d.name} lang="en" className="size-10" />
             </li>
           );
         })}
@@ -427,6 +436,12 @@ function TypeStep({ step, T, done, onAnswer }: { step: Extract<Step, { kind: "ty
         placeholder={T.type}
         className={`mt-2 w-full rounded-2xl border bg-black/30 p-3 text-base outline-none focus:border-[var(--primary)] ${ok === false ? "border-red-300/60" : ok ? "border-emerald-300/60" : "border-white/15"}`}
       />
+      {done && (
+        <p className="mt-2 flex items-center gap-1 text-sm" lang="en">
+          <span className="text-muted">{T.model}</span> {step.answer}
+          <LangSay text={step.answer} lang="en" className="size-10" />
+        </p>
+      )}
       {!done && (
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="submit" className={realmPrimary} disabled={!text.trim()}>
