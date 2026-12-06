@@ -5,7 +5,8 @@ import { fx } from "@/lib/fx";
 import { SinAura, type SinElement } from "@/components/fx/SinAura";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
-import { BookMarked, Gem, Home, Lock, ScrollText, Swords, Target, Tent, Trophy, X } from "lucide-react";
+import { BookMarked, Clock, Gem, Home, Lock, ScrollText, Swords, Target, Tent, Trophy, X, Zap } from "lucide-react";
+import { useToday } from "@/components/dashboard/useToday";
 import { fmt, useI18n } from "@/i18n";
 import { art, CatExplorer } from "@/components/game/Art";
 import { BOSSES, DISCOVERY_BATCH, REGIONS, SIN_GATE, sinById, themeById, type SinDef } from "@/data/realms";
@@ -33,6 +34,7 @@ const TEXT = {
     trainingBody: "挑最需要練的 6 張", trainingEmpty: "還沒有卡可以練，先去探索。", trainFor: "練{theme}",
     joins: "收進 {place}",
     discover: "探索新字",
+    bounty: "每日任務", bountyGo: "接下任務", bountyNone: "今天的懸賞都完成了，明天再來看看。",
     legend: "圖示說明",
     lgBase: "據點：每天學習的地方", lgFight: "挑戰：可以攻略的島", lgCleared: "已攻略", lgLocked: "尚未開放",
     lgNext: "金光＝推薦下一步", lgCount: "數字＝等你處理的題數", lgDot: "光點＝島上有卡在等你",
@@ -45,6 +47,7 @@ const TEXT = {
     trainingBody: "the 6 that need it most", trainingEmpty: "No cards to train yet. Discover some first.", trainFor: "Train {theme}",
     joins: "Joins {place}",
     discover: "Find new words",
+    bounty: "Daily quest", bountyGo: "Take the quest", bountyNone: "Every bounty is done for today. Come back tomorrow.",
     legend: "Map key",
     lgBase: "Home base: everyday study", lgFight: "Challenge: an island to conquer", lgCleared: "Conquered", lgLocked: "Not open yet",
     lgNext: "Gold glow = suggested next step", lgCount: "Number = items waiting", lgDot: "Ember = cards waiting on the island",
@@ -144,6 +147,9 @@ export default function WorldPage() {
   const A = useArchiveText();
   const archive = useArchiveInfo();
   const { data, today, english, dueIds } = useGameData();
+  // Today's main quest, the same one the home page shows, pinned up as a bounty poster.
+  const todayModel = useToday();
+  const bounty = todayModel && !todayModel.rest ? todayModel.quest : null;
   const [found, setFound] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
@@ -158,7 +164,7 @@ export default function WorldPage() {
     // A tap anywhere outside the card closes it; a tap on another place is that place's own click.
     const onDown = (e: PointerEvent) => {
       const el = e.target as Element | null;
-      if (!el || popRef.current?.contains(el) || el.closest(".wm__spot, .wm-cave")) return;
+      if (!el || popRef.current?.contains(el) || el.closest(".wm__spot, .wm-cave, .wm-bounty")) return;
       setPicked(null);
     };
     document.addEventListener("keydown", onKey);
@@ -478,7 +484,8 @@ export default function WorldPage() {
 
   return (
     <RealmFrame backdrop={false}>
-      <div className="flex items-baseline justify-between gap-3">
+      {/* Right padding keeps the hint clear of the bounty poster pinned in the corner. */}
+      <div className="flex items-baseline justify-between gap-3 pr-20 sm:pr-24 2xl:pr-0">
         <h1 className="font-display text-2xl">{G.worldTitle}</h1>
         <p className="text-xs text-muted">{M.hint}</p>
       </div>
@@ -555,6 +562,67 @@ export default function WorldPage() {
         </div>
       )}
       </div>
+
+      {/* Today's main quest is a bounty poster pinned to the top-right corner: what to do today, one tap away. */}
+      {todayModel && (
+        <button
+          type="button"
+          onClick={() => pick("bounty")}
+          aria-expanded={picked === "bounty"}
+          aria-label={`${M.bounty}${bounty ? `：${bounty.title}` : ""}`}
+          className={`wm-bounty ${picked === "bounty" ? "is-on" : ""} ${bounty ? "is-call" : "is-dim"}`}
+        >
+          <span className="wm-bounty__swing">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={art("bounty-poster")} alt="" aria-hidden draggable={false} decoding="async" />
+          </span>
+          <span className="wm__label wm-bounty__label">
+            <span>{M.bounty}</span>
+            {bounty?.count ? <span className="wm__badge tabular-nums">{bounty.count > 99 ? "99+" : bounty.count}</span> : null}
+          </span>
+        </button>
+      )}
+      {picked === "bounty" && todayModel && (
+        <div ref={popRef} role="dialog" aria-label={M.bounty} className="wm-pop wm-pop--bounty">
+          <section className="rune-panel rounded-2xl border border-[var(--gold)]/25 p-4 sm:p-5">
+            <p className="text-xs text-muted">
+              {M.bounty}
+              {bounty?.regionName && <span className="text-text/70"> · {bounty.regionName}</span>}
+            </p>
+            {bounty ? (
+              <>
+                <h2 className="mt-0.5 font-display text-lg">{bounty.title}</h2>
+                <p className="mt-1 text-sm text-text/85">{bounty.body}</p>
+                <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-text/85">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Clock className="size-4 text-text/70" aria-hidden />
+                    {fmt(t.learn.quest.aboutMinutes, { n: bounty.minutes })}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 tabular-nums">
+                    <Zap className="size-4 fill-[var(--gold)] text-[var(--gold)]" aria-hidden />
+                    {fmt(t.learn.quest.expAbout, { n: bounty.exp })}
+                  </span>
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Link href={bounty.href} className={realmPrimary}>
+                    {M.bountyGo}
+                  </Link>
+                  {bounty.secondary && (
+                    <Link href={bounty.secondary.href} className={nodeLink}>
+                      {bounty.secondary.label}
+                    </Link>
+                  )}
+                </div>
+              </>
+            ) : (
+              <p className="mt-1 text-sm text-text/85">{M.bountyNone}</p>
+            )}
+          </section>
+          <button type="button" onClick={() => setPicked(null)} className="wm-pop__close" aria-label={M.close}>
+            <X className="size-4" aria-hidden />
+          </button>
+        </div>
+      )}
 
       {/* Discovery lives in a cave fixed to the bottom-right corner: always in reach, and its floating word
           cards say what it is for before you read the name. */}

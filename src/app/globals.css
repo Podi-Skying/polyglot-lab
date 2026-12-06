@@ -945,6 +945,33 @@ html[data-fx="reduced"] .sin-aura { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .wm-cave__float, .wm-cave.is-call .wm-cave__label::before { animation: none; } }
 html[data-fx="reduced"] .wm-cave__float { animation: none; }
+/* Today's quest: a bounty poster nailed to the top-right corner. It sways a little on its nail. */
+.wm-bounty {
+  position: fixed; z-index: 20; right: max(1rem, env(safe-area-inset-right)); top: 1rem; width: 5.75rem;
+  display: block; padding: 0; background: none; border: 0; cursor: pointer; color: var(--text); -webkit-tap-highlight-color: transparent;
+}
+.wm-bounty:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 1rem; }
+.wm-bounty__swing { display: block; transform-origin: 54% 6%; will-change: transform; animation: wm-sway 6s ease-in-out infinite; }
+.wm-bounty img { display: block; width: 100%; height: auto; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.6)); transition: scale 160ms ease; }
+@media (hover: hover) { .wm-bounty:hover img { scale: 1.06; } }
+.wm-bounty:active img { scale: 0.95; transition-duration: 90ms; }
+.wm-bounty.is-on img { scale: 1.06; }
+.wm-bounty.is-dim img { filter: grayscale(0.7) brightness(0.6) drop-shadow(0 8px 12px rgba(0, 0, 0, 0.6)); }
+.wm-bounty__label { top: auto; bottom: -0.35rem; }
+.wm-bounty.is-on .wm-bounty__label { border-color: var(--gold); color: var(--gold); }
+.wm-bounty.is-call .wm-bounty__label::before {
+  content: ""; position: absolute; inset: -3px; z-index: -1; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 12px 3px color-mix(in srgb, var(--gold) 60%, transparent); opacity: 0;
+  will-change: opacity; animation: wm-call 2.2s ease-in-out infinite;
+}
+@keyframes wm-sway { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
+.wm-pop.wm-pop--bounty { position: fixed; z-index: 21; left: auto; right: max(1rem, env(safe-area-inset-right)); top: 9.5rem; bottom: auto; translate: none; transform-origin: 100% 0; }
+@media (max-width: 767px) {
+  .wm-bounty { top: calc(4rem + env(safe-area-inset-top)); width: 4rem; }
+  .wm-pop.wm-pop--bounty { top: calc(10rem + env(safe-area-inset-top)); }
+}
+@media (prefers-reduced-motion: reduce) { .wm-bounty__swing, .wm-bounty.is-call .wm-bounty__label::before { animation: none; } }
+html[data-fx="reduced"] .wm-bounty__swing { animation: none; }
 /* The map key under the map. */
 .wm-key { margin: -1.5rem auto 0; max-width: 42rem; font-size: 0.78rem; color: var(--muted); }
 .wm-key summary { cursor: pointer; width: max-content; padding: 0.25rem 0; }
