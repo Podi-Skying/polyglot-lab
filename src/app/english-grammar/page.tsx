@@ -7,7 +7,8 @@ import { BookOpen, Check, Tent } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
 import { RealmFrame, StageLabel, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { useAppData } from "@/components/layout/AppProvider";
-import { useHallText, whenLabel } from "@/components/english/text";
+import { useHallText } from "@/components/english/text";
+import { useWhen } from "@/components/learning/RoundReport";
 import { getDB } from "@/lib/db";
 import { EG_POINTS, EG_PREFIX } from "@/data/englishGrammar";
 import { SayButton } from "@/components/game/SayButton";
@@ -18,6 +19,7 @@ export default function EnglishGrammarPage() {
   const H = useHallText();
   const en = locale === "en";
   const { languages, today } = useAppData();
+  const when = useWhen(today);
   const english = languages.find((l) => l.code === "en");
   const attempts = useLiveQuery(() => getDB().cardAttempts.where("cardId").startsWith(EG_PREFIX).toArray(), []);
 
@@ -107,7 +109,7 @@ export default function EnglishGrammarPage() {
                       {due.has(point.id) ? (
                         <span className="text-[var(--warning)]">· {t.learn.game.due}</span>
                       ) : mastery.attempts > 0 && mastery.level < 7 ? (
-                        <span className="text-muted">· {fmt(H.canLevel, { when: whenLabel(mastery.nextDue, today, H) })}</span>
+                        <span className="text-muted">· {fmt(H.canLevel, { when: when(mastery.nextDue) })}</span>
                       ) : null}
                     </p>
                     <details className="mt-1 text-xs text-muted">

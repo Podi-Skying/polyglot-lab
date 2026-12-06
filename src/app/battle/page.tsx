@@ -17,6 +17,7 @@ import { abandonBattle, answerBattle, retryBattle, type BattleAnswerResult } fro
 import { comboMultiplier, intentFor, playerHpOf, playerMaxHpOf } from "@/lib/cards/combat";
 import { BossHpBar, CombatStage, ComboBadge, Hearts, IntentChip, SkillChip, useCombatText, type Beat } from "@/components/battle/CombatHud";
 import { useAppData } from "@/components/layout/AppProvider";
+import { TodayNext } from "@/components/learning/RoundReport";
 import { CardTile, Meter, RealmFrame, realmGhost, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { CatExplorer } from "@/components/game/Art";
 import { SayButton } from "@/components/game/SayButton";
@@ -421,6 +422,7 @@ function Battle() {
     // Words answered right in this fight and never missed in it: the learning this victory stands on.
     const missedIds = new Set(events.filter((e) => !e.answerCorrect).map((e) => e.cardId));
     const strengthened = new Set(events.filter((e) => e.answerCorrect && !missedIds.has(e.cardId)).map((e) => e.cardId)).size;
+    const trainMissed = `/train/?ids=${missed.map((v) => v.id).join(",")}`;
     const outOfHearts = run!.status === "defeat" && playerHpOf(run!) <= 0;
     const fightAgain = async () => {
       setRetrying(true);
@@ -469,9 +471,15 @@ function Battle() {
           )}
         </div>
 
+        {/* After a defeat the way forward is the words that slipped: train exactly those first (PRACTICE_FLOW §6). */}
+        {!won && missed.length > 0 && (
+          <Link href={trainMissed} className={`${realmPrimary} mx-auto mt-6 flex max-w-lg`}>
+            {G.trainWeak}
+          </Link>
+        )}
         {!won && (
-          <div className="mx-auto mt-6 grid max-w-lg grid-cols-2 gap-2">
-            <button type="button" disabled={retrying} onClick={() => void fightAgain()} className={realmPrimary}>
+          <div className="mx-auto mt-2 grid max-w-lg grid-cols-2 gap-2">
+            <button type="button" disabled={retrying} onClick={() => void fightAgain()} className={missed.length > 0 ? realmSecondary : realmPrimary}>
               <Swords className="size-5" aria-hidden />
               {C.retryNow}
             </button>
@@ -504,15 +512,13 @@ function Battle() {
 
         <div className={`mx-auto flex max-w-lg flex-col gap-2 mt-6`}>
           {missed.length > 0 ? (
-            <Link href={`/train/?theme=${theme!.id}`} className={won ? realmPrimary : realmSecondary}>
-              {G.trainWeak}
-            </Link>
-          ) : (
             won && (
-              <Link href="/world/" className={realmPrimary}>
-                {G.backWorld}
+              <Link href={trainMissed} className={realmPrimary}>
+                {G.trainWeak}
               </Link>
             )
+          ) : (
+            won && <TodayNext />
           )}
           <div className="grid grid-cols-2 gap-2">
             {missed.length > 0 ? (

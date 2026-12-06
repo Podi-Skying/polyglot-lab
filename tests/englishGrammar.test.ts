@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CardAttempt } from "@/types";
 import { EG_CHAPTERS, EG_POINTS } from "@/data/englishGrammar";
-import { chapterRound, checkEgItem, dueEnglishGrammar, egMastery, itemFor, itemQuestionId, nextOpenChapter, normalizeEn, reviewRound, roundReport } from "@/lib/english/grammar";
+import { chapterRound, checkEgItem, dueEnglishGrammar, egMastery, itemFor, itemQuestionId, nextOpenChapter, normalizeEn, reviewRound, roundReport, fixUpItems } from "@/lib/english/grammar";
 
 const CJK = /[぀-ヿ一-鿿]/;
 
@@ -121,5 +121,43 @@ describe("round report", () => {
     expect(nextOpenChapter(clean, EG_CHAPTERS[0].id)).toBe(EG_CHAPTERS[1].id);
     const all = EG_POINTS.map((p, i) => at(p.id, p.items[0].id, true, "recognition", "2026-01-01", i % 10));
     expect(nextOpenChapter(all, EG_CHAPTERS[0].id)).toBeNull();
+  });
+});
+
+describe("fix-up pass", () => {
+  const [a, b] = EG_POINTS;
+  it("asks each missed point once more with a typed item the round didn't use", () => {
+    const round = [
+      { point: a, item: a.items[0] },
+      { point: b, item: b.items[1] },
+    ];
+    const fix = fixUpItems(round, [a.id, a.id, b.id]);
+    expect(fix.map((f) => f.point.id)).toEqual([a.id, b.id]);
+    for (const f of fix) {
+      expect(f.item.kind).not.toBe("choose");
+      expect(round.some((r) => r.item.id === f.item.id)).toBe(false);
+    }
+  });
+  it("never moves the level: a right fix-up doesn't climb, a wrong one costs no second level", () => {
+    const due = at(a.id, a.items[1].id, true, "application", "2026-01-01", 1);
+    const miss = at(a.id, a.items[2].id, false, "application", "2026-01-02", 2);
+    const fixWrong = { ...at(a.id, a.items[1].id, false, "application", "2026-01-02", 3), fixUp: true };
+    const lvl = (rows: CardAttempt[]) => egMastery(rows).get(a.id)!.level;
+    expect(lvl([due, miss, fixWrong])).toBe(lvl([due, miss]));
+    // Climb to Lv.3, miss (Lv.2): a wrong fix-up keeps Lv.2, where a plain second miss would drop to Lv.1.
+    const climb = [
+      at(a.id, a.items[1].id, true, "application", "2026-01-01", 1),
+      at(a.id, a.items[2].id, true, "application", "2026-01-02", 2),
+      at(a.id, a.items[1].id, true, "application", "2026-01-04", 3),
+      at(a.id, a.items[2].id, false, "application", "2026-01-08", 4),
+    ];
+    expect(lvl(climb)).toBe(2);
+    const again = at(a.id, a.items[1].id, false, "application", "2026-01-08", 5);
+    expect(lvl([...climb, again])).toBe(1);
+    expect(lvl([...climb, { ...again, fixUp: true }])).toBe(2);
+    const fixRight = { ...fixWrong, isCorrect: true };
+    expect(lvl([due, fixRight])).toBe(lvl([due]));
+    const report = roundReport([{ point: a, item: a.items[2] }], [due, miss, fixRight], "2026-01-02T00:00:00.000Z", new Map());
+    expect(report[0]).toMatchObject({ clean: 0, total: 1, fix: "fixed" });
   });
 });

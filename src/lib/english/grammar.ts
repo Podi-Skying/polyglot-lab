@@ -140,6 +140,8 @@ export interface EgPointReport {
   after: number;
   /** Next date a clean answer can raise the level. */
   nextDue: string;
+  /** The fix-up pass for this point, if it had one: answered right ("fixed") or not ("again"). */
+  fix?: "fixed" | "again";
 }
 
 /**
@@ -154,7 +156,9 @@ export function roundReport(items: EgRoundItem[], attempts: CardAttempt[], start
   for (const { point } of items) {
     if (seen.has(point.id)) continue;
     seen.add(point.id);
-    const rows = mine.filter((a) => a.cardId === point.id);
+    const all = mine.filter((a) => a.cardId === point.id);
+    const rows = all.filter((a) => !a.fixUp);
+    const fixes = all.filter((a) => a.fixUp);
     const missedIds = new Set(rows.filter((a) => !isClean(a)).map((a) => a.questionId));
     const now = m.get(point.id)!;
     out.push({
@@ -165,9 +169,25 @@ export function roundReport(items: EgRoundItem[], attempts: CardAttempt[], start
       before: before.get(point.id) ?? 1,
       after: now.level,
       nextDue: now.nextDue,
+      ...(fixes.length ? { fix: fixes.some(isClean) ? ("fixed" as const) : ("again" as const) } : {}),
     });
   }
   return out;
+}
+
+/**
+ * The fix-up pass (docs/PRACTICE_FLOW.md §4): each point missed in the round once more, asked with a
+ * typed item the round didn't use if there is one, else the same item again.
+ */
+export function fixUpItems(round: EgRoundItem[], missed: string[]): EgRoundItem[] {
+  const used = new Set(round.map((r) => r.item.id));
+  return [...new Set(missed)].flatMap((id) => {
+    const r = round.find((x) => x.point.id === id);
+    if (!r) return [];
+    const typed = r.point.items.filter((i) => i.kind !== "choose");
+    const item = typed.find((i) => !used.has(i.id)) ?? typed.find((i) => i.id !== r.item.id) ?? r.item;
+    return [{ point: r.point, item }];
+  });
 }
 
 /** The chapter after `chapter` that still has a point never answered cleanly, if any. */

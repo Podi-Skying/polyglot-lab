@@ -443,6 +443,11 @@ export interface CardAttempt {
   answer?: string;
   responseDurationMs?: number;
   battleRunId?: string;
+  /**
+   * Answered in a round's fix-up pass (a missed item asked again another way, docs/PRACTICE_FLOW.md §4).
+   * It never moves the level: right is shown as "fixed", wrong costs no second level.
+   */
+  fixUp?: boolean;
   attemptedAt: string;
 }
 

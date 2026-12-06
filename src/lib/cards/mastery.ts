@@ -17,6 +17,7 @@ import { addDays } from "@/lib/dates";
  * - a wrong answer drops the card one level (never below 1) and brings it back the next day. Correct
  *   then, it returns to the level it had before the miss and that level's interval; wrong again, it
  *   drops one more;
+ * - a fix-up answer (asked again in the same round after a miss) never moves the level either way;
  * - an imported card keeps its old level as history only. Its first answer
  *   places it: correct → Level 4, wrong → Level 1.
  */
@@ -76,13 +77,16 @@ interface Evidence {
   choice?: boolean;
   /** A self-rated review ("I remembered it"): never moves a card up or places it; only "again" counts, as a miss. */
   self?: boolean;
+  /** Answered in a fix-up pass: right counts as help (no promotion), wrong costs no level. */
+  fix?: boolean;
 }
 
 function evidenceOf(attempts: CardAttempt[], logs: ReviewLog[]): Evidence[] {
   const list: Evidence[] = attempts.map((a) => ({
     at: a.attemptedAt,
     date: a.date,
-    kind: isClean(a) ? "clean" : a.isCorrect ? "assisted" : "wrong",
+    kind: a.fixUp ? (a.isCorrect ? "assisted" : "wrong") : isClean(a) ? "clean" : a.isCorrect ? "assisted" : "wrong",
+    fix: a.fixUp,
     context: a.skill === "application" && isClean(a) ? (a.questionId ?? a.id) : undefined,
     choice: a.skill === "recognition" || a.skill === "listening",
   }));
@@ -108,7 +112,7 @@ export function masteryFor(attempts: CardAttempt[], logs: ReviewLog[] = [], meta
   let restore: MasteryLevel | undefined;
 
   for (const e of live) {
-    if (e.kind === "assisted") continue;
+    if (e.kind === "assisted" || e.fix) continue;
     // Only a passed test moves a card up: a self-rated "remembered" changes nothing.
     if (e.self && e.kind === "clean") continue;
     if (needsPlacement) {

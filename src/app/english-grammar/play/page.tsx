@@ -5,12 +5,13 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ArrowDown, ArrowUp, BookOpen, Check, X } from "lucide-react";
+import { BookOpen, X } from "lucide-react";
+import { FixIntro, RoundReport, TodayNext } from "@/components/learning/RoundReport";
 import { fmt, useI18n } from "@/i18n";
 import { RealmFrame, StageLabel, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { useAppData } from "@/components/layout/AppProvider";
 import { SayButton } from "@/components/game/SayButton";
-import { EG_QUIZ, useHallText, whenLabel } from "@/components/english/text";
+import { EG_QUIZ, useHallText } from "@/components/english/text";
 import { StudyTimerBar } from "@/components/learning/StudyTimerBar";
 import { QuestHud, useQuestStreak } from "@/components/learning/QuestHud";
 import { RewardChest } from "@/components/fx/RewardChest";
@@ -24,7 +25,7 @@ import { getDB } from "@/lib/db";
 import { saveMistake } from "@/lib/db/learning";
 import { recordCardAttempt } from "@/lib/db/cards";
 import { EG_CHAPTERS, EG_POINTS, EG_PREFIX, type EgChapterId, type EgItem, type EgPoint } from "@/data/englishGrammar";
-import { EG_ACTIVITY, EG_SKILL, chapterRound, checkEgItem, dueEnglishGrammar, egChapterStates, egLearned, egMastery, itemQuestionId, nextChapter, nextOpenChapter, reviewRound, roundReport, type EgRoundItem } from "@/lib/english/grammar";
+import { EG_ACTIVITY, EG_SKILL, chapterRound, checkEgItem, dueEnglishGrammar, egChapterStates, egLearned, egMastery, fixUpItems, itemQuestionId, nextChapter, nextOpenChapter, reviewRound, roundReport, type EgRoundItem } from "@/lib/english/grammar";
 import type { MasteryLevel } from "@/types";
 
 export default function EnglishGrammarPlayPage() {
@@ -49,7 +50,11 @@ function Play() {
   const allAttempts = useLiveQuery(() => getDB().cardAttempts.toArray(), []);
 
   // The round is fixed when it starts, so live updates don't reshuffle it mid-way.
-  const [round, setRound] = useState<{ items: EgRoundItem[]; before: Map<string, MasteryLevel>; lesson: EgChapterId | null; chapter: EgChapterId | null; startedAt: string } | null>(null);
+  // `main` is how many items the round started with; the fix-up pass is added after them once.
+  const [round, setRound] = useState<{ items: EgRoundItem[]; main: number; fixAdded: boolean; before: Map<string, MasteryLevel>; lesson: EgChapterId | null; chapter: EgChapterId | null; startedAt: string } | null>(null);
+  // Points missed in the round's main part, and whether the fix-up intro is showing.
+  const [missed, setMissed] = useState<string[]>([]);
+  const [fixIntro, setFixIntro] = useState(false);
   const [lessonDone, setLessonDone] = useState(false);
   const [roundKey, setRoundKey] = useState(0);
   // The cat, the streak and live EXP above each question (display only).
@@ -72,8 +77,10 @@ function Play() {
     // A hall nobody has answered yet opens with its rules (teach, then practise).
     const learned = egLearned(attempts);
     const fresh = !review && EG_POINTS.filter((p) => p.chapter === chapter).every((p) => !learned.has(p.id));
-    setRound({ items, before: new Map([...egMastery(attempts)].map(([id, m]) => [id, m.level])), lesson: fresh ? chapter : null, chapter: review ? null : chapter, startedAt: new Date().toISOString() });
+    setRound({ items, main: items.length, fixAdded: false, before: new Map([...egMastery(attempts)].map(([id, m]) => [id, m.level])), lesson: fresh ? chapter : null, chapter: review ? null : chapter, startedAt: new Date().toISOString() });
     setLessonDone(false);
+    setMissed([]);
+    setFixIntro(false);
     setIndex(0);
     setScore(0);
     startedAt.current = Date.now();
@@ -97,7 +104,19 @@ function Play() {
     // EXP is what the saved answers earned: all answers minus those before the round (same rules as home).
     const cardExp = (rows: typeof allAttempts) => computeExp({ sessions: [], reviewLogs: [], activities: [], cardAttempts: rows }).total;
     const earned = cardExp(allAttempts) - cardExp(allAttempts.filter((a) => a.attemptedAt < round.startedAt));
-    const report = roundReport(round.items, attempts, round.startedAt, round.before);
+    const report = roundReport(round.items, attempts, round.startedAt, round.before).map((r) => ({
+      id: r.point.id,
+      title: r.point.titleEn,
+      subtitle: en ? undefined : r.point.title,
+      clean: r.clean,
+      total: r.total,
+      before: r.before,
+      after: r.after,
+      nextDue: r.nextDue,
+      fix: r.fix,
+      lang: "en" as const,
+      missed: r.missed.map((it) => ({ key: it.id, text: fillAnswer(it), note: it.explain })),
+    }));
     const hall = round.chapter ? egChapterStates(attempts).find((c) => c.chapter.id === round.chapter)! : null;
     const hallName = hall ? (en ? hall.chapter.nameEn : hall.chapter.name) : "";
     const cleared = !!hall && hall.done === hall.total;
@@ -125,7 +144,7 @@ function Play() {
       <RealmFrame>
         <div className="realm-rise mx-auto max-w-lg text-center">
           <h1 className="text-2xl font-semibold">{H.roundDone}</h1>
-          {round.items.length > 0 && <p className="mt-2 text-muted">{fmt(H.roundSummary, { c: score, n: round.items.length })}</p>}
+          {round.items.length > 0 && <p className="mt-2 text-muted">{fmt(H.roundSummary, { c: score, n: round.main })}</p>}
           {round.items.length > 0 && (
             <div className="mt-5">
               <RewardChest
@@ -147,69 +166,25 @@ function Play() {
             </p>
           )}
 
-          {/* Each point: how it went, what to look at again, and when it can level up next. */}
-          {report.length > 0 && (
-            <section className="mt-5 text-left">
-              <h2 className="text-sm font-semibold">{H.reportTitle}</h2>
-              <ul className="mt-2 space-y-2">
-                {report.map((r) => {
-                  const up = r.after > r.before;
-                  const down = r.after < r.before;
-                  return (
-                    <li key={r.point.id} className={`rounded-xl border px-4 py-3 text-sm ${r.missed.length ? "border-[var(--error)]/30 bg-[var(--error)]/5" : "border-white/10 bg-black/30"}`}>
-                      <div className="flex items-start justify-between gap-3">
-                        <span className="min-w-0">
-                          <span className="block font-medium">{r.point.titleEn}</span>
-                          {!en && <span className="block text-xs text-muted">{r.point.title}</span>}
-                        </span>
-                        <span className={`flex shrink-0 items-center gap-1 tabular-nums ${r.clean === r.total ? "text-[var(--success)]" : "text-[var(--error)]"}`}>
-                          {r.clean === r.total ? <Check className="size-4" aria-hidden /> : <X className="size-4" aria-hidden />}
-                          {r.clean} / {r.total}
-                        </span>
-                      </div>
-                      <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs">
-                        <StageLabel level={r.after as MasteryLevel} />
-                        {up ? (
-                          <span className="inline-flex items-center gap-0.5 text-[var(--success)]">
-                            <ArrowUp className="size-3.5" aria-hidden />
-                            {H.reportUp}
-                          </span>
-                        ) : down ? (
-                          <span className="inline-flex items-center gap-0.5 text-[var(--error)]">
-                            <ArrowDown className="size-3.5" aria-hidden />
-                            {H.reportDown}
-                          </span>
-                        ) : r.after >= 7 ? (
-                          <span className="text-muted">{H.reportMax}</span>
-                        ) : (
-                          <span className="text-muted">{fmt(H.reportWait, { when: whenLabel(r.nextDue, today, H), next: r.after + 1 })}</span>
-                        )}
-                      </p>
-                      {r.missed.length > 0 && (
-                        <div className="mt-2 border-t border-white/10 pt-2">
-                          <p className="text-xs font-semibold text-[var(--error)]">{H.reportMissed}</p>
-                          <ul className="mt-1 space-y-1.5" lang="en">
-                            {r.missed.map((it) => (
-                              <li key={it.id}>
-                                <span className="flex items-center gap-1">
-                                  <span className="flex-1">{fillAnswer(it)}</span>
-                                  <SayButton text={fillAnswer(it)} className="size-9" />
-                                </span>
-                                <span className="block text-xs text-muted">{it.explain}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-              <p className="mt-3 text-xs text-muted">{H.levelRule}</p>
-            </section>
-          )}
+          <RoundReport rows={report} today={today} />
 
-          <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center">
+          {/* Nothing left in the hall: today's next step from the bounty poster, or "done for today". */}
+          {!primary && (
+            <TodayNext
+              onSame={again}
+              secondary={
+                <>
+                  <button type="button" className={realmSecondary} onClick={again}>
+                    {H.again}
+                  </button>
+                  <Link href="/english-grammar/" className={realmSecondary}>
+                    {H.back}
+                  </Link>
+                </>
+              }
+            />
+          )}
+          {primary && <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center">
             {primary && (
               <button type="button" className={realmPrimary} onClick={primary.run}>
                 {primary.label}
@@ -220,10 +195,10 @@ function Play() {
                 {H.again}
               </button>
             )}
-            <Link href="/english-grammar/" className={primary ? realmSecondary : realmPrimary}>
+            <Link href="/english-grammar/" className={realmSecondary}>
               {H.back}
             </Link>
-          </div>
+          </div>}
         </div>
       </RealmFrame>
     );
@@ -233,7 +208,9 @@ function Play() {
   const chapterName = review ? t.nav.review : (EG_CHAPTERS.find((c) => c.id === cur.point.chapter)?.nameEn ?? "");
   const mastery = egMastery(attempts).get(cur.point.id);
 
+  const fixing = index >= round.main;
   const onAnswered = async (isCorrect: boolean, answer: string, hintUsed: boolean, revealed: boolean): Promise<number> => {
+    if (!fixing && !(isCorrect && !hintUsed && !revealed)) setMissed((m) => (m.includes(cur.point.id) ? m : [...m, cur.point.id]));
     await recordCardAttempt({
       cardId: cur.point.id,
       languageId: english.id,
@@ -246,6 +223,7 @@ function Play() {
       questionId: itemQuestionId(cur.item),
       answer,
       responseDurationMs: Date.now() - startedAt.current,
+      ...(fixing ? { fixUp: true } : {}),
     });
     if (!isCorrect) {
       // One Mistake Bank entry per question, updated in place, so retrying never piles up duplicates.
@@ -262,7 +240,7 @@ function Play() {
         today,
       );
     }
-    if (isCorrect && !hintUsed && !revealed) setScore((s) => s + 1);
+    if (!fixing && isCorrect && !hintUsed && !revealed) setScore((s) => s + 1);
     return quest.react(revealed ? "revealed" : isCorrect ? (hintUsed ? "assisted" : "correct") : "wrong");
   };
 
@@ -285,17 +263,24 @@ function Play() {
         </div>
         <QuestHud mood={quest.mood} streak={quest.streak} resetKey={roundKey} />
         <StudyTimerBar activeMs={timer.activeMs} status={timer.status} onPause={timer.pause} />
-        <section key={`${roundKey}-${index}-${lessonDone}`} className="realm-rise mt-3 rune-panel rounded-3xl p-5 sm:p-6">
+        <section key={`${roundKey}-${index}-${lessonDone}-${fixIntro}`} className="realm-rise mt-3 rune-panel rounded-3xl p-5 sm:p-6">
           {round.lesson && !lessonDone && index === 0 ? (
             <Lesson chapter={round.lesson} onStart={() => setLessonDone(true)} />
+          ) : fixIntro ? (
+            <FixIntro n={round.items.length - round.main} onStart={() => setFixIntro(false)} />
           ) : (
             <Question
               point={cur.point}
               item={cur.item}
               level={mastery?.attempts ? mastery.level : null}
               onAnswered={onAnswered}
-              last={index + 1 >= round.items.length}
+              last={index + 1 >= round.items.length && (round.fixAdded || missed.length === 0)}
               onNext={() => {
+                // The main part is over and something was missed: add the fix-up pass, once.
+                if (index + 1 === round.main && !round.fixAdded && missed.length > 0) {
+                  setRound({ ...round, items: [...round.items, ...fixUpItems(round.items, missed)], fixAdded: true });
+                  setFixIntro(true);
+                }
                 setIndex((i) => i + 1);
                 quest.settle();
                 startedAt.current = Date.now();

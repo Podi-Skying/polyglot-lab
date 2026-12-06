@@ -33,6 +33,7 @@ import { fx } from "@/lib/fx";
 import { RewardChest } from "@/components/fx/RewardChest";
 import { useFxText } from "@/components/fx/text";
 import { computeExp } from "@/lib/game/progress";
+import { FixIntro, RoundReport, TodayNext, type ReportRow } from "@/components/learning/RoundReport";
 
 export default function TrainPage() {
   return (
@@ -40,6 +41,24 @@ export default function TrainPage() {
       <Training />
     </Suspense>
   );
+}
+
+/** A missed answer in the round's main part: the right sentence or word, and why. */
+type Miss = { cardId: string; key: string; text: string; note?: string; type?: TrainingQuestion["type"] };
+
+/** The question's sentence with the right answer in place, or the answer itself. */
+function missOf(q: TrainingQuestion, card: Vocabulary): Miss {
+  const fill = q.type === "collocation" || q.type === "phrasal-particle" ? (q.options?.find((o) => o.key === q.answerKey)?.label ?? q.answerText) : card.word;
+  // A sentence with a gap gets the answer in it; one with a marked mistake gets the mistake replaced.
+  const text = !q.sentence
+    ? q.answerText
+    : q.sentence.includes("______")
+      ? fillBlank(q.sentence, fill)
+      : q.highlight && q.highlight !== card.word && q.sentence.includes(q.highlight)
+        ? q.sentence.replace(q.highlight, q.answerText)
+        : q.sentence;
+  const note = q.explain ?? (text !== q.answerText ? `→ ${q.answerText}` : definitionOf(card));
+  return { cardId: card.id, key: q.id, text, note, type: q.type };
 }
 
 type Feedback = { verdict: "correct" | "assisted" | "typo" | "wrong" | "revealed"; word: string; picked?: string; levelBefore?: MasteryLevel; cardId?: string };
@@ -60,7 +79,11 @@ function Training() {
   const { canSpeak } = useSpeech();
 
   // The round is fixed when it starts, so live updates don't reshuffle the questions mid-way.
-  const [round, setRound] = useState<{ questions: TrainingQuestion[]; startStages: Map<string, MasteryLevel>; startedAt: string; gateWasOpen: boolean | null } | null>(null);
+  // `main` is how many questions the round started with; the fix-up pass is added after them once.
+  const [round, setRound] = useState<{ questions: TrainingQuestion[]; main: number; fixAdded: boolean; pool: Vocabulary[]; startStages: Map<string, MasteryLevel>; startedAt: string; gateWasOpen: boolean | null } | null>(null);
+  // What the main part missed, for the report and the fix-up pass; and whether the fix-up intro shows.
+  const [misses, setMisses] = useState<Miss[]>([]);
+  const [fixIntro, setFixIntro] = useState(false);
   const N = useNames();
   // The boss gate of this round's region, read from the same rule the world map uses. null when the
   // round isn't in a region with a boss (sin lands have no boss yet), so no unlock can be claimed.
@@ -134,9 +157,11 @@ function Training() {
     // A full round ends with a short passage that brings several of its words back together.
     const passage = !cardParam && !retest && cards.length >= 4 ? passageQuestion(cards) : null;
     if (passage) questions.push(passage);
-    setRound({ questions, startStages: new Map(cards.map((c) => [c.id, data.mastery.get(c.id)?.level ?? 1])), startedAt: new Date().toISOString(), gateWasOpen: gateNow ? gateNow.gate.open : null });
+    setRound({ questions, main: questions.length, fixAdded: false, pool: distractorPool.length >= 4 ? distractorPool : englishCards, startStages: new Map(cards.map((c) => [c.id, data.mastery.get(c.id)?.level ?? 1])), startedAt: new Date().toISOString(), gateWasOpen: gateNow ? gateNow.gate.open : null });
     setIndex(0);
     setScore(0);
+    setMisses([]);
+    setFixIntro(false);
     quest.reset();
     setFeedback(null);
     setAnswer("");
@@ -173,6 +198,7 @@ function Training() {
 
   const done = index >= round.questions.length;
 
+  const fixing = index >= round.main;
   const submit = async (value: string, revealed = false) => {
     if (!q || !card || feedback) return;
     const levelBefore = data.mastery.get(card.id)?.level ?? 1;
@@ -190,8 +216,10 @@ function Training() {
       questionId: q.id,
       answer: q.kind === "choose" ? (q.options?.find((o) => o.key === value)?.label ?? value) : value,
       responseDurationMs: Date.now() - startedAt.current,
+      ...(fixing ? { fixUp: true } : {}),
     });
-    if (isCorrect && !hint) setScore((s) => s + 1);
+    if (!fixing && isCorrect && !hint) setScore((s) => s + 1);
+    if (!fixing && !(isCorrect && !hint)) setMisses((m) => [...m, missOf(q, card)]);
     const shown = revealed ? "revealed" : isCorrect ? (hint ? "assisted" : "correct") : verdict === "typo" ? "typo" : "wrong";
     setFeedback({ verdict: shown, word: q.answerText, picked: q.kind === "choose" ? value : undefined, levelBefore: levelBefore, cardId: card.id });
     // The effect follows the graded, saved answer; it decides nothing.
@@ -239,6 +267,9 @@ function Training() {
       });
     }
     if (right === q.blanks.length) setScore((s) => s + 1);
+    const wrongBlanks = q.blanks.filter((b, i) => (picks[i] ?? "").toLowerCase() !== b.answer.toLowerCase());
+    if (wrongBlanks.length)
+      setMisses((m) => [...m, ...wrongBlanks.map((b) => ({ cardId: b.cardId, key: `${q.id}-${b.cardId}`, text: fillBlank(b.sentence, b.answer), note: `→ ${b.answer}` }))]);
     const shown = right === q.blanks.length ? "correct" : "wrong";
     setFeedback({ verdict: shown, word: "", picked: picks.join("|") });
     const combo = react(shown);
@@ -246,6 +277,18 @@ function Training() {
   };
 
   const next = () => {
+    // The main part is over and something was missed: add the fix-up pass, once, one new question per card.
+    if (index + 1 === round.main && !round.fixAdded && misses.length > 0) {
+      const fix = [...new Set(misses.map((x) => x.cardId))].flatMap((id) => {
+        const c = data.vocabulary.find((v) => v.id === id);
+        if (!c) return [];
+        return [trainingQuestion(c, data.mastery.get(id), round.pool, { canSpeak, delayed: false, avoid: misses.find((x) => x.cardId === id)?.type, used: [] })];
+      });
+      if (fix.length) {
+        setRound({ ...round, questions: [...round.questions, ...fix], fixAdded: true });
+        setFixIntro(true);
+      }
+    }
     setIndex((i) => i + 1);
     setFeedback(null);
     setAnswer("");
@@ -255,16 +298,36 @@ function Training() {
   };
 
   if (done) {
-    const ups = [...round.startStages].flatMap(([id, before]) => {
-      const now = data.mastery.get(id)?.level ?? 1;
+    // One row per card of the round, from the answers saved since it started.
+    const since = data.cardAttempts.filter((a) => a.attemptedAt >= round.startedAt);
+    const rows: ReportRow[] = [...round.startStages].flatMap(([id, before]) => {
       const v = data.vocabulary.find((x) => x.id === id);
-      return v && now > before ? [{ word: v.word, stage: now }] : [];
+      const m = data.mastery.get(id);
+      if (!v || !m) return [];
+      const mine = since.filter((a) => a.cardId === id);
+      const main = mine.filter((a) => !a.fixUp);
+      const fixes = mine.filter((a) => a.fixUp);
+      return [
+        {
+          id,
+          title: v.word,
+          clean: main.filter(isClean).length,
+          total: main.length,
+          before,
+          after: m.level,
+          nextDue: m.nextDue,
+          lang: "en" as const,
+          // The same sentence missed twice (a question and the passage) is listed once.
+          missed: misses.filter((x, i, all) => x.cardId === id && all.findIndex((y) => y.cardId === id && y.text === x.text) === i).map(({ key, text, note }) => ({ key, text, note })),
+          ...(fixes.length ? { fix: fixes.some(isClean) ? ("fixed" as const) : ("again" as const) } : {}),
+        },
+      ];
     });
     return (
       <RealmFrame scene={scene}>
         <div className="realm-rise mx-auto max-w-lg text-center">
           <h1 className="text-2xl font-semibold">{G.roundDone}</h1>
-          <p className="mt-2 text-muted">{fmt(G.roundSummary, { c: score, n: round.questions.length })}</p>
+          <p className="mt-2 text-muted">{fmt(G.roundSummary, { c: score, n: round.main })}</p>
           {/* The round is a finished quest. Its EXP is what the saved answers earned: all answers minus those
               before the round, by the same rules as the home page (one award per card, skill and day). */}
           {(() => {
@@ -287,29 +350,35 @@ function Training() {
               </div>
             );
           })()}
-          {ups.length > 0 && (
-            <ul className="mt-5 space-y-2">
-              {ups.map((u) => (
-                <li key={u.word} className="realm-glow rounded-xl bg-black/30 px-4 py-3 text-sm">
-                  {fmt(G.stageUp, { word: u.word, level: u.stage, stage: G.stages[u.stage] })}
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
-            <button type="button" className={realmPrimary} onClick={() => setRoundKey((k) => k + 1)}>
-              {G.trainAgain}
-            </button>
-            <Link href="/world/" className={realmSecondary}>
-              {G.backWorld}
-            </Link>
-          </div>
+          <RoundReport rows={rows} today={today} />
+          {/* The next step is today's bounty (or "done for today"); another round is always one tap away. */}
+          <TodayNext
+            onSame={() => setRoundKey((k) => k + 1)}
+            secondary={
+              <>
+                <button type="button" className={realmSecondary} onClick={() => setRoundKey((k) => k + 1)}>
+                  {G.trainAgain}
+                </button>
+                <Link href="/world/" className={realmSecondary}>
+                  {G.backWorld}
+                </Link>
+              </>
+            }
+          />
         </div>
       </RealmFrame>
     );
   }
 
   if (!q || !card) return null;
+  if (fixIntro)
+    return (
+      <RealmFrame backdrop={false} scene={scene}>
+        <section className="realm-rise mx-auto mt-6 max-w-lg rune-panel rounded-3xl p-5 sm:p-6">
+          <FixIntro n={round.questions.length - round.main} onStart={() => setFixIntro(false)} />
+        </section>
+      </RealmFrame>
+    );
   const mastery = data.mastery.get(card.id);
   const meta = QUESTION_TYPES[q.type];
   const title = q.instruction ?? meta.instruction;
@@ -539,7 +608,7 @@ function Training() {
                 </div>
               )}
               <button type="button" onClick={next} className={`${realmPrimary} mt-3 w-full`} autoFocus>
-                {index + 1 >= round.questions.length ? G.finish : G.next}
+                {index + 1 >= round.questions.length && (round.fixAdded || misses.length === 0) ? G.finish : G.next}
               </button>
             </div>
           )}

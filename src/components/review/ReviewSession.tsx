@@ -28,6 +28,7 @@ import { masteryMap, type CardMastery } from "@/lib/cards/mastery";
 import { CardEvolution } from "@/components/fx/CardEvolution";
 import { recordCardAttempt } from "@/lib/db/cards";
 import { checkWord, wordTest, type WordTest } from "@/lib/review/wordTest";
+import { TodayNext } from "@/components/learning/RoundReport";
 
 /** Inside a word test: English only (quiz rule). */
 const WORD_QUIZ = {
@@ -243,11 +244,14 @@ export function ReviewSession({
             {fmt(L.review.timedLogged, { n: minutes })}
           </p>
         )}
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <Button variant="secondary" onClick={onExit}>
-            {L.review.backToReview}
-          </Button>
-        </div>
+        {/* The next step: today's bounty, or "done for today" with what comes due tomorrow. */}
+        <TodayNext
+          secondary={
+            <Button variant="secondary" onClick={onExit}>
+              {L.review.backToReview}
+            </Button>
+          }
+        />
       </Card>
     );
   }
