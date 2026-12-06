@@ -102,7 +102,7 @@ function BossGate() {
 
   return (
     <RealmFrame>
-      <Link href="/world/" className={`${realmGhost} -ml-4 mb-2`}>
+      <Link href="/" className={`${realmGhost} -ml-4 mb-2`}>
         ← {G.backWorld}
       </Link>
 
@@ -166,12 +166,12 @@ function BossGate() {
             {G.trainCards}
           </Link>
         ) : (
-          <Link href="/world/" className={`${realmPrimary} shrink-0 sm:flex-1`}>
+          <Link href="/" className={`${realmPrimary} shrink-0 sm:flex-1`}>
             {G.learnMissing}
           </Link>
         )}
         {!canFight(gate) && req("collect").met && (
-          <Link href="/world/" className={realmSecondary}>
+          <Link href="/" className={realmSecondary}>
             {G.learnMissing}
           </Link>
         )}

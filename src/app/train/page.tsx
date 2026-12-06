@@ -190,7 +190,7 @@ function Training() {
       <RealmFrame scene={scene}>
         <h1 className="text-2xl font-semibold">{G.trainingTitle}</h1>
         <p className="mt-3 text-sm text-muted">{G.nothingToTrain}</p>
-        <Link href="/world/" className={`${realmPrimary} mt-5`}>
+        <Link href="/" className={`${realmPrimary} mt-5`}>
           {G.goWorld}
         </Link>
       </RealmFrame>
@@ -359,7 +359,7 @@ function Training() {
                 <button type="button" className={realmSecondary} onClick={() => setRoundKey((k) => k + 1)}>
                   {G.trainAgain}
                 </button>
-                <Link href="/world/" className={realmSecondary}>
+                <Link href="/" className={realmSecondary}>
                   {G.backWorld}
                 </Link>
               </>
@@ -390,7 +390,7 @@ function Training() {
       <div className="mx-auto max-w-lg">
         <div className="mb-4 flex items-center justify-between gap-3 text-sm text-muted">
           <span className="flex items-center gap-1">
-            <Link href="/world/" aria-label={G.backWorld} title={G.backWorld} className="-ml-2 inline-flex size-11 items-center justify-center rounded-full hover:bg-white/5 hover:text-text">
+            <Link href="/" aria-label={G.backWorld} title={G.backWorld} className="-ml-2 inline-flex size-11 items-center justify-center rounded-full hover:bg-white/5 hover:text-text">
               <X className="size-5" aria-hidden />
             </Link>
             <h1 className="text-sm font-normal">{G.trainingTitle}</h1>

@@ -5,7 +5,7 @@ import { fx } from "@/lib/fx";
 import { SinAura, type SinElement } from "@/components/fx/SinAura";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
-import { BookMarked, Clock, Gem, Home, Lock, ScrollText, Swords, Target, Tent, Trophy, X, Zap } from "lucide-react";
+import { BookMarked, Clock, Flame, Gem, Home, Lock, ScrollText, Swords, Target, Tent, Trophy, X, Zap } from "lucide-react";
 import { useToday } from "@/components/dashboard/useToday";
 import { fmt, useI18n } from "@/i18n";
 import { art, CatExplorer } from "@/components/game/Art";
@@ -27,7 +27,7 @@ import { useArchiveInfo, useArchiveText } from "@/components/game/ArchiveLandmar
 /** The map's own words, in the interface language. */
 const TEXT = {
   "zh-Hant": {
-    hint: "點地圖上的地點看看", close: "關閉", here: "你在這裡", mist: "迷霧森林", town: "出發的小鎮", townBody: "今天的主要任務從這裡開始。", townGo: "回到今日探索", sea: "七宗罪之海", hollow: "被濃霧蓋住的森林，還沒有人走進去過。",
+    hint: "點地圖上的地點看看", close: "關閉", here: "你在這裡", mist: "迷霧森林", town: "出發的小鎮", townBody: "冒險者休息的地方：看看今天的進度和支線任務。今天的主要任務在右上角的懸賞令。", townStats: "成長紀錄", streak: "連續 {n} 天", todayExp: "今天 +{n} EXP", side: "支線任務", sea: "七宗罪之海", hollow: "被濃霧蓋住的森林，還沒有人走進去過。",
     base: "據點", baseTier: "據點：每天的學習", challenge: "挑戰", challengeTier: "挑戰之境：攻略島嶼",
     poolAwl: "IELTS 學術核心字（AWL 第 1 組）", poolTopics: "IELTS 寫作常考主題字", poolTutorial: "新手洞窟的情緒字", poolIelts: "IELTS 常考字",
     poolLeft: "單字池還剩 {n} 字", poolDone: "IELTS 單字池都找到了。之後新增的字會從這裡出現。",
@@ -40,7 +40,7 @@ const TEXT = {
     lgNext: "金光＝推薦下一步", lgCount: "數字＝等你處理的題數", lgDot: "光點＝島上有卡在等你",
   },
   en: {
-    hint: "Tap a place on the map", close: "Close", here: "You are here", mist: "The Misty Forest", town: "The starting town", townBody: "Today's main quest starts here.", townGo: "Back to today's quest", sea: "The Sea of Seven Sins", hollow: "A forest under thick fog. Nobody has gone in yet.",
+    hint: "Tap a place on the map", close: "Close", here: "You are here", mist: "The Misty Forest", town: "The starting town", townBody: "Where explorers rest: today's progress and side quests. Today's main quest is the bounty poster, top right.", townStats: "Growth log", streak: "{n}-day streak", todayExp: "+{n} EXP today", side: "Side quests", sea: "The Sea of Seven Sins", hollow: "A forest under thick fog. Nobody has gone in yet.",
     base: "Home base", baseTier: "Home base: everyday study", challenge: "Challenge", challengeTier: "Challenge realm: islands to conquer",
     poolAwl: "IELTS core academic words (AWL sublist 1)", poolTopics: "IELTS Writing topic words", poolTutorial: "The cavern's feeling words", poolIelts: "IELTS words",
     poolLeft: "{n} words left in the pool", poolDone: "You've found every IELTS word. New words will appear here.",
@@ -138,7 +138,7 @@ type Spot = {
   panel: ReactNode;
 };
 
-export default function WorldPage() {
+export function WorldMap() {
   const { t, locale } = useI18n();
   const M = TEXT[locale === "en" ? "en" : "zh-Hant"];
   const N = useNames();
@@ -147,7 +147,7 @@ export default function WorldPage() {
   const A = useArchiveText();
   const archive = useArchiveInfo();
   const { data, today, english, dueIds } = useGameData();
-  // Today's main quest, the same one the home page shows, pinned up as a bounty poster.
+  // Today's main quest (useToday), pinned up as a bounty poster.
   const todayModel = useToday();
   const bounty = todayModel && !todayModel.rest ? todayModel.quest : null;
   const [found, setFound] = useState<string[]>([]);
@@ -193,8 +193,38 @@ export default function WorldPage() {
     icon: <Home className="size-3.5 shrink-0" aria-hidden />,
     panel: (
       <Panel title={M.town} body={M.townBody}>
-        <Link href="/" className={nodeLink}>
-          {M.townGo}
+        {/* What the old "today" page held: the streak, today's EXP and the side quests. */}
+        {todayModel && (
+          <div className="w-full space-y-2">
+            <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              <span className="inline-flex items-center gap-1.5">
+                <Flame className="size-4 text-[var(--warning)]" aria-hidden />
+                {fmt(M.streak, { n: todayModel.player.streak.days })}
+              </span>
+              <span className="inline-flex items-center gap-1.5 tabular-nums">
+                <Zap className="size-4 fill-[var(--gold)] text-[var(--gold)]" aria-hidden />
+                {fmt(M.todayExp, { n: todayModel.player.today.total })}
+              </span>
+            </p>
+            {todayModel.sideQuests.length > 0 && (
+              <div>
+                <p className="text-xs text-muted">{M.side}</p>
+                <ul className="mt-1 space-y-1.5">
+                  {todayModel.sideQuests.map((x) => (
+                    <li key={x.href}>
+                      <Link href={x.href} className="block rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-sm hover:border-[var(--gold)]/40">
+                        <span className="block font-medium">{x.title}</span>
+                        <span className="block text-xs text-muted">{x.detail}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+        <Link href="/stats/" className={nodeLink}>
+          {M.townStats}
         </Link>
       </Panel>
     ),

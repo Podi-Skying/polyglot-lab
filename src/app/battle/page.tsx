@@ -124,7 +124,7 @@ function Battle() {
     return (
       <RealmFrame>
         <p>{G.noRun}</p>
-        <Link href="/world/" className={`${realmPrimary} mt-4`}>
+        <Link href="/" className={`${realmPrimary} mt-4`}>
           {G.backWorld}
         </Link>
       </RealmFrame>
@@ -483,7 +483,7 @@ function Battle() {
               <Swords className="size-5" aria-hidden />
               {C.retryNow}
             </button>
-            <Link href="/world/" className={realmSecondary}>
+            <Link href="/" className={realmSecondary}>
               {C.retreat}
             </Link>
           </div>

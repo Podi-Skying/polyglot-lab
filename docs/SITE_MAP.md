@@ -2,7 +2,7 @@
 
 Kai 的需求（2026-12-06）：「重新規劃一下選單，首頁是 world map 的介面才對，因為可以透過地圖去開啟不同頁面，請規劃出完整的 site map 流程圖。」
 
-狀態：**規劃中，等 Kai 確認後實作。**
+狀態：**已上線**（Kai 2026-12-06 確認）。
 
 ## 核心想法
 
@@ -17,7 +17,8 @@ Kai 的需求（2026-12-06）：「重新規劃一下選單，首頁是 world ma
 | 首頁 `/` | 今日探索（任務卡、支線、記憶塔） | **世界地圖** |
 | 選單 | 今日探索 · 世界地圖 · 單字卡冊 · 成長紀錄 · ⚙ 設定 | **世界地圖 · 單字卡冊 · 成長紀錄 · ⚙ 設定** |
 | 今天的主要任務 | 今日探索的任務卡＋地圖懸賞令 | 只在**懸賞令**（地圖右上角） |
-| 支線任務、連續天數、記憶塔 | 今日探索 | 地圖上的**出發的小鎮**（點開看） |
+| 支線任務、連續天數、今天的 EXP | 今日探索 | 地圖上的**出發的小鎮**（點開看） |
+| 記憶塔（各等級卡片數） | 今日探索 | **單字卡冊**（依等級篩選） |
 | 切換英文／日文 | 側欄的傳送門 | 不變；日文傳送門的首頁是日文工坊 |
 | `/world/` | 世界地圖 | 自動轉到 `/`，舊連結和書籤都還能用 |
 
@@ -47,7 +48,7 @@ flowchart LR
   MAP --> CAVE
 
   subgraph BASE[據點：每天的學習]
-    TOWN[出發的小鎮<br/>支線任務 · 連續天數 · 記憶塔]
+    TOWN[出發的小鎮<br/>支線任務 · 連續天數 · 今天 EXP]
     HALL[文法殿堂 /english-grammar/]
     ARCHIVE[書庫 /materials/]
     TRAINING[訓練場 /train/]
@@ -120,12 +121,11 @@ flowchart TD
   E --> F[訓練新字 → 結算 → 下一步]
 ```
 
-## 改版要動的地方
+## 程式在哪裡
 
-- `src/app/page.tsx`：從今日探索改成世界地圖。地圖的程式從 `src/app/world/page.tsx` 搬成共用元件，`/` 和 `/world/` 共用。
-- `/world/`：轉到 `/`。
-- `src/components/layout/AppShell.tsx`：選單拿掉「今日探索」，「世界地圖」指向 `/`；日文傳送門的首頁維持 `/grammar/`。
-- 出發的小鎮的面板：放支線任務、連續天數和記憶塔，取代今日探索頁。
-- 所有指向 `/world/` 的連結（約 10 處）改成 `/`；地圖上「回到今日探索」拿掉。
-- `src/components/dashboard/Realms.tsx` 裡今日探索專用的元件：搬進小鎮面板後，沒用到的就刪掉。
-- `useToday()` 保留：懸賞令、小鎮和結算頁的「下一步」都用它。
+- `src/app/page.tsx`：首頁。英文傳送門顯示世界地圖；日文傳送門轉到 `/grammar/`；還沒加語言時顯示選語言的歡迎卡。
+- `src/components/world/WorldMap.tsx`：世界地圖（原本的 `src/app/world/page.tsx`），包含出發的小鎮面板。
+- `src/app/world/page.tsx`：只負責把 `/world/` 轉到 `/`，網址參數保留。
+- `src/components/layout/AppShell.tsx`：選單 3 項加設定；手機底部列 4 格。
+- `src/lib/activeLang.ts`：`WORLD_HOME.en` 改成 `/`。
+- 今日探索專用的 `src/components/dashboard/Realms.tsx` 已刪除；`useToday()` 用到的型別搬到 `src/components/dashboard/types.ts`。

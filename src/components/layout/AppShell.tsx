@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Map as MapIcon, Settings, Sparkles, SquareLibrary } from "lucide-react";
+import { BarChart3, Map as MapIcon, Settings, SquareLibrary } from "lucide-react";
 import { useI18n } from "@/i18n";
 import { BASE_PATH } from "@/lib/basePath";
 import { Divider, PlantSilhouette } from "@/components/game/Ornament";
@@ -19,8 +19,8 @@ import { langOfPath, setActiveLang, useActiveLang, WORLD_HOME, type ActiveLang }
 
 // One list of places for the sidebar and the bottom bar, named as on the design board.
 const SIDE = [
-  { href: "/", key: "explore", icon: Sparkles, match: ["/", "/review/"] },
-  { href: "/world/", key: "worldMap", icon: MapIcon, match: ["/world/", "/train/", "/boss/", "/battle/", "/grammar/", "/english-grammar/", "/materials/", "/library/"] },
+  // Home is the world map (docs/SITE_MAP.md): every place in it counts as being on the map.
+  { href: "/", key: "worldMap", icon: MapIcon, match: ["/", "/world/", "/review/", "/train/", "/boss/", "/battle/", "/grammar/", "/english-grammar/", "/materials/", "/library/"] },
   { href: "/collection/", key: "cardBook", icon: SquareLibrary, match: ["/collection/"] },
   { href: "/stats/", key: "growth", icon: BarChart3, match: ["/stats/"] },
 ] as const;
@@ -34,13 +34,11 @@ function isActive(pathname: string, match: readonly string[]) {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
   const { t } = useI18n();
-  // The home screen is a wide game board; reading and form pages keep a comfortable measure.
-  const wide = pathname === "/" || pathname === "";
   // Training and battles are focus screens: no tab bar to tap by mistake, the screen has its own way out.
   const focus = ["/train", "/battle", "/grammar/play", "/english-grammar/play"].some((p) => pathname.startsWith(p));
   // Walking through a language portal changes the whole page's backdrop to that world.
   // Drifting dust only where you look around (home, world map, workshop hub), never behind a question.
-  const ambient = !focus && (wide || pathname.startsWith("/world") || pathname === "/grammar/" || pathname === "/grammar");
+  const ambient = !focus && (pathname === "/" || pathname.startsWith("/world") || pathname === "/grammar/" || pathname === "/grammar");
   useEffect(() => applyFxAttribute(), []);
   // The portal picked in the sidebar decides which language every shared page shows.
   const lang = useActiveLang();
@@ -144,7 +142,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       <main id="main" tabIndex={-1} className={`min-w-0 outline-none flex-1 md:pb-0 ${focus ? "pb-[env(safe-area-inset-bottom)]" : "pb-24"}`}>
-        <div className={`mx-auto w-full px-4 py-6 sm:px-6 lg:py-8 ${wide ? "max-w-[96rem] lg:px-8" : "max-w-5xl lg:px-10 lg:py-10"}`}>{children}</div>
+        <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 lg:px-10 lg:py-10">{children}</div>
       </main>
       <SpeechCheck />
 
@@ -152,9 +150,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {!focus && (
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-[var(--gold)]/20 bg-[#0b111c]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-[var(--gold)]/20 bg-[#0b111c]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
       >
-        {nav.map(({ href, key, icon: Icon, match }) => {
+        {/* The phone's bar: the map, the card book, growth, and settings (docs/SITE_MAP.md). */}
+        {[...nav, { ...GEAR, icon: Settings }].map(({ href, key, icon: Icon, match }) => {
           const active = isActive(pathname, match);
           return (
             <Link

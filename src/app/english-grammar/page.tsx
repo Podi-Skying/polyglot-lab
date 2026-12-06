@@ -38,7 +38,7 @@ export default function EnglishGrammarPage() {
 
   return (
     <RealmFrame backdrop={false}>
-      <Link href="/world/" className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-sm text-muted hover:text-text">
+      <Link href="/" className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-sm text-muted hover:text-text">
         ← {H.world}
       </Link>
       <section className="mt-2 rounded-3xl border border-[var(--primary)]/30 bg-black/30 p-5 sm:p-7">

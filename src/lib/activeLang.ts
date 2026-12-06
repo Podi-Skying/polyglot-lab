@@ -69,4 +69,4 @@ export function langOfPath(pathname: string): ActiveLang | null {
 }
 
 /** Each portal's own world map: the English realm, or the Word Workshop. */
-export const WORLD_HOME: Record<ActiveLang, string> = { en: "/world/", ja: "/grammar/" };
+export const WORLD_HOME: Record<ActiveLang, string> = { en: "/", ja: "/grammar/" };

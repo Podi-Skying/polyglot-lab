@@ -3,7 +3,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useAppData } from "@/components/layout/AppProvider";
 import type { Quest } from "@/components/dashboard/quest";
-import type { LeitnerSummary, RealmInfo, SideQuest } from "@/components/dashboard/Realms";
+import type { LeitnerSummary, RealmInfo, SideQuest } from "@/components/dashboard/types";
 import { hintText } from "@/components/dashboard/hintText";
 import { bossById, DISCOVERY_BATCH, PLACEMENT_ROUND, REGIONS, SIN_GATE, themeById, TRAINING_ROUND } from "@/data/realms";
 import { placedToday, placementQuest, sinStates } from "@/lib/cards/sins";
@@ -169,12 +169,12 @@ export function useToday() {
       secondary: planNext,
     };
   else if (en && rs.recommended === "discovery" && rs.undiscovered > 0)
-    quest = { eyebrow, kind: "learn", count: Math.min(DISCOVERY_BATCH, rs.undiscovered), regionName, title: fmt(Q.questDiscover, { theme: N.theme(theme), n: Math.min(DISCOVERY_BATCH, rs.undiscovered) }), body: Q.questDiscoverBody, href: "/world/", minutes: 3, exp: Math.min(DISCOVERY_BATCH, rs.undiscovered) * 5, secondary: planNext };
+    quest = { eyebrow, kind: "learn", count: Math.min(DISCOVERY_BATCH, rs.undiscovered), regionName, title: fmt(Q.questDiscover, { theme: N.theme(theme), n: Math.min(DISCOVERY_BATCH, rs.undiscovered) }), body: Q.questDiscoverBody, href: "/", minutes: 3, exp: Math.min(DISCOVERY_BATCH, rs.undiscovered) * 5, secondary: planNext };
   else if (en && rs.gate.open && !rs.cleared)
     quest = { eyebrow, kind: "boss", count: undefined, regionName, title: fmt(Q.questGate, { boss: N.boss(boss) }), body: Q.questGateBody, href: `/boss/?id=${boss.id}`, minutes: 8, exp: 20, secondary: planNext };
   // The tutorial region is done: Discovery at the home base deals the IELTS pool next.
   else if (en && poolLeft > 0)
-    quest = { eyebrow, kind: "learn", count: Math.min(DISCOVERY_BATCH, poolLeft), regionName: G_BASE, title: fmt(Q.questDiscover, { theme: "IELTS", n: Math.min(DISCOVERY_BATCH, poolLeft) }), body: Q.questDiscoverBody, href: "/world/", minutes: 3, exp: Math.min(DISCOVERY_BATCH, poolLeft) * 5, secondary: planNext };
+    quest = { eyebrow, kind: "learn", count: Math.min(DISCOVERY_BATCH, poolLeft), regionName: G_BASE, title: fmt(Q.questDiscover, { theme: "IELTS", n: Math.min(DISCOVERY_BATCH, poolLeft) }), body: Q.questDiscoverBody, href: "/", minutes: 3, exp: Math.min(DISCOVERY_BATCH, poolLeft) * 5, secondary: planNext };
   else if (grammarNext?.kind === "chapter")
     quest = { eyebrow, kind: "learn", count: undefined, regionName: t.grammar.region, title: fmt(t.grammar.questChapter, { chapter: N.en ? grammarNext.chapter.nameEn : grammarNext.chapter.name }), body: N.en ? grammarNext.chapter.loreEn : grammarNext.chapter.lore, href: `/grammar/play/?chapter=${grammarNext.chapter.id}`, minutes: 5, exp: 15, secondary: planNext };
   else if (next) quest = { eyebrow, kind: "learn", title: hintText(next.hint, t), body: Q.mainBody, href: next.href, minutes: 5, exp: 10 };
@@ -197,7 +197,7 @@ export function useToday() {
   const realms: RealmInfo[] = [
     {
       lang: "en",
-      href: "/world/",
+      href: "/",
       self: recordsFor(settings, "lang-en", "self").at(-1),
       exams: recordsFor(settings, "lang-en", "official"),
       placement: placementEstimate(data.vocabulary.filter((v) => v.languageId === "lang-en"), data.cardAttempts, cefr),
@@ -230,13 +230,13 @@ export function useToday() {
     ? rs.gate.open
       ? { label: fmt(H.nextBoss, { boss: N.boss(boss) }), href: `/boss/?id=${boss.id}` }
       : collectReq && !collectReq.met
-        ? { label: fmt(H.nextCollect, { region: regionName, have: collectReq.have, need: collectReq.need }), href: "/world/" }
+        ? { label: fmt(H.nextCollect, { region: regionName, have: collectReq.have, need: collectReq.need }), href: "/" }
         : { label: fmt(H.nextTrain, { region: regionName, have: trainedReq?.have ?? 0, need: trainedReq?.need ?? 0 }), href: `/train/?theme=${theme.id}` }
     : sinNext
       ? sinNext.gate.collect < SIN_GATE.collect
-        ? { label: fmt(H.nextCollect, { region: N.sin(sinNext.sin), have: sinNext.gate.collect, need: SIN_GATE.collect }), href: "/world/" }
+        ? { label: fmt(H.nextCollect, { region: N.sin(sinNext.sin), have: sinNext.gate.collect, need: SIN_GATE.collect }), href: "/" }
         : { label: fmt(H.nextTrain, { region: N.sin(sinNext.sin), have: sinNext.gate.atLevel, need: SIN_GATE.atLevel }), href: `/train/?theme=${sinNext.sin.id}` }
-      : { label: H.nextDone, href: "/world/" };
+      : { label: H.nextDone, href: "/" };
 
   // Side quests: up to two small ways in beside the main one (grammar, sleeping cards, the boss gate).
   const side: SideQuest[] = [];

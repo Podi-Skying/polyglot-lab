@@ -223,7 +223,7 @@ export function TodayNext({ onSame, secondary }: { onSame?: () => void; secondar
           </span>
         </p>
         <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center">
-          <Link href="/world/" className={realmPrimary}>
+          <Link href="/" className={realmPrimary}>
             {T.world}
           </Link>
           {secondary}
