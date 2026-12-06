@@ -80,6 +80,7 @@ export function QuestHud({ mood, streak, resetKey = 0 }: { mood: Mood; streak: n
   // The reaction poses swap in on the first answer, so fetch them now.
   preload(art("cat-cheer"), { as: "image" });
   preload(art("cat-oops"), { as: "image" });
+  preload(art("cat-teacher"), { as: "image" });
 
   if (!hero) return <div className="qh" aria-hidden />;
   const { level, into, need } = hero.level;
@@ -92,7 +93,7 @@ export function QuestHud({ mood, streak, resetKey = 0 }: { mood: Mood; streak: n
       <span
         ref={catRef}
         key={`m${mood?.key ?? 0}`}
-        className={`qh__cat ${!still && mood ? (mood.kind === "happy" ? "qh__cat--happy" : "qh__cat--oops") : ""} ${mood?.kind === "oops" ? "qh__cat--sad" : ""}`}
+        className={`qh__cat ${!still && mood ? (mood.kind === "happy" ? "qh__cat--happy" : "qh__cat--oops") : ""} ${mood ? (mood.kind === "happy" ? "qh__cat--glad" : "qh__cat--sad") : ""}`}
         aria-hidden
       >
         {/* The cat's face for the last answer: its cheer or its "oops" pose, framed to the face. */}

@@ -29,6 +29,7 @@ import { CardEvolution } from "@/components/fx/CardEvolution";
 import { recordCardAttempt } from "@/lib/db/cards";
 import { checkWord, wordTest, type WordTest } from "@/lib/review/wordTest";
 import { TodayNext } from "@/components/learning/RoundReport";
+import { CatVerdict } from "@/components/learning/CatVerdict";
 
 /** Inside a word test: English only (quiz rule). */
 const WORD_QUIZ = {
@@ -364,9 +365,11 @@ export function ReviewSession({
                 </div>
               ) : (
                 <>
-                  <p role="status" className={`mt-3 text-sm font-medium ${verdict === "right" ? "text-success" : "text-error"}`}>
-                    {verdict === "right" ? WORD_QUIZ.correct : fmt(verdict === "revealed" ? WORD_QUIZ.revealed : WORD_QUIZ.wrong, { a: current.item.word })}
-                  </p>
+                  <div className="mt-3">
+                    <CatVerdict tone={verdict === "right" ? "correct" : (verdict ?? "wrong")}>
+                      {verdict === "right" ? WORD_QUIZ.correct : fmt(verdict === "revealed" ? WORD_QUIZ.revealed : WORD_QUIZ.wrong, { a: current.item.word })}
+                    </CatVerdict>
+                  </div>
                   <div className="mt-4 border-t border-border pt-4">
                     <p className="flex items-center gap-1 text-2xl font-semibold" lang={lang?.code}>
                       <span className="min-w-0 break-words">

@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { BookOpen, X } from "lucide-react";
 import { FixIntro, RoundReport, TodayNext } from "@/components/learning/RoundReport";
+import { CatVerdict } from "@/components/learning/CatVerdict";
 import { fmt, useI18n } from "@/i18n";
 import { RealmFrame, StageLabel, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { useAppData } from "@/components/layout/AppProvider";
@@ -502,12 +503,9 @@ function Question({
 
       {verdict && (
         <div className="realm-rise mt-5 space-y-3" aria-live="polite">
-          <p role="status" className={`rounded-xl px-4 py-3 text-sm ${verdict === "correct" ? "bg-[var(--success)]/15 text-[var(--success)]" : verdict === "assisted" ? "bg-white/5" : "bg-[var(--error)]/10"}`}>
-            <span data-fx-mark className="mr-1 inline-block" aria-hidden>
-              {verdict === "correct" || verdict === "assisted" ? "✓" : "✕"}
-            </span>
+          <CatVerdict tone={verdict}>
             {verdict === "correct" || verdict === "assisted" ? Q.correct : fmt(verdict === "revealed" ? Q.revealed : Q.wrong, { a: item.answer })}
-          </p>
+          </CatVerdict>
           <div className="rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm">
             <p className="flex items-center gap-1 text-base font-medium">
               {filled}

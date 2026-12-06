@@ -33,6 +33,7 @@ import { fx } from "@/lib/fx";
 import { RewardChest } from "@/components/fx/RewardChest";
 import { useFxText } from "@/components/fx/text";
 import { computeExp } from "@/lib/game/progress";
+import { CatVerdict } from "@/components/learning/CatVerdict";
 import { FixIntro, RoundReport, TodayNext, type ReportRow } from "@/components/learning/RoundReport";
 
 export default function TrainPage() {
@@ -543,32 +544,25 @@ function Training() {
 
           {feedback && (
             <div className="realm-rise mt-5" aria-live="polite">
-              {q.kind !== "passage" && (
-                <p
-                  className={`flex items-start gap-2 rounded-xl px-4 py-3 text-sm font-medium ${
-                    feedback.verdict === "correct" ? "bg-[var(--success)]/15 text-[var(--success)]" : feedback.verdict === "assisted" ? "bg-white/5 text-text" : "bg-[var(--error)]/10 text-text"
-                  }`}
-                >
-                  <span data-fx-mark className="mt-0.5 shrink-0">
-                    {feedback.verdict === "correct" || feedback.verdict === "assisted" ? (
-                      <Check className="size-4 text-[var(--success)]" aria-hidden />
-                    ) : (
-                      <X className="size-4 text-[var(--error)]" aria-hidden />
-                    )}
-                  </span>
-                  <span lang={feedback.verdict === "correct" || feedback.verdict === "assisted" ? undefined : "en"}>
-                    {feedback.verdict === "correct"
-                      ? G.correct
-                      : feedback.verdict === "assisted"
-                        ? G.correctAssisted
-                        : feedback.verdict === "typo"
-                          ? fmt(G.typo, { w: feedback.word })
-                          : feedback.verdict === "revealed"
-                            ? fmt(G.revealed, { w: feedback.word })
-                            : fmt(G.wrong, { w: feedback.word })}
-                  </span>
-                </p>
-              )}
+              {/* The cat answers beside the verdict: cheer, "oops", or the teacher showing the answer. */}
+              <CatVerdict
+                tone={feedback.verdict === "typo" ? "wrong" : feedback.verdict}
+                lang={feedback.verdict === "correct" || feedback.verdict === "assisted" ? undefined : "en"}
+              >
+                {q.kind === "passage"
+                  ? feedback.verdict === "correct"
+                    ? G.correct
+                    : G.passageMissed
+                  : feedback.verdict === "correct"
+                    ? G.correct
+                    : feedback.verdict === "assisted"
+                      ? G.correctAssisted
+                      : feedback.verdict === "typo"
+                        ? fmt(G.typo, { w: feedback.word })
+                        : feedback.verdict === "revealed"
+                          ? fmt(G.revealed, { w: feedback.word })
+                          : fmt(G.wrong, { w: feedback.word })}
+              </CatVerdict>
               {/* Only when the saved answers, replayed, put the card on a higher Box than before this answer. */}
               {(() => {
                 const after = feedback.cardId ? data.mastery.get(feedback.cardId) : undefined;

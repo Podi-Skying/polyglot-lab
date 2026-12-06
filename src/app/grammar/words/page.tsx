@@ -1,5 +1,6 @@
 "use client";
 
+import { CatVerdict } from "@/components/learning/CatVerdict";
 import { useSpeechTarget } from "@/lib/speech/check";
 import { SpeakButton } from "@/components/game/SayButton";
 import { Loading } from "@/components/ui/Loading";
@@ -439,12 +440,9 @@ function Question({
 
       {verdict && (
         <div className="realm-rise mt-5 space-y-3" aria-live="polite">
-          <p role="status" className={`rounded-xl px-4 py-3 text-sm ${verdict === "correct" ? "bg-[var(--success)]/15 text-[var(--success)]" : verdict === "assisted" ? "bg-white/5" : "bg-[var(--error)]/10"}`}>
-            <span data-fx-mark className="mr-1 inline-block" aria-hidden>
-              {verdict === "correct" || verdict === "assisted" ? "✓" : "✕"}
-            </span>
+          <CatVerdict tone={verdict}>
             {verdict === "correct" || verdict === "assisted" ? Q.correct : fmt(verdict === "revealed" ? Q.revealed : Q.wrong, { a: q.type === "meaning-choice" ? q.answer : `${shown}（${shownKana}）` })}
-          </p>
+          </CatVerdict>
           <div className="rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm">
             <p className="flex flex-wrap items-baseline gap-x-2">
               <b lang="ja" className="text-lg">{w.surface}</b>
