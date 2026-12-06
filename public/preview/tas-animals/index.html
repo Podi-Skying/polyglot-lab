@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tasmanian animals: turnaround card preview</title>
+<style>
+  :root { --bg:#120e1c; --panel:#1d1730; --gold:#e8c878; --text:#f2ead8; --muted:#a99fbf; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:radial-gradient(circle at 50% 30%, #2a2140, var(--bg) 70%); color:var(--text); font:16px/1.5 system-ui, sans-serif; }
+  .card { width:min(92vw, 420px); background:linear-gradient(180deg, #241c3a, var(--panel)); border:1px solid rgba(232,200,120,.35); border-radius:24px; padding:20px 20px 18px; box-shadow:0 20px 60px rgba(0,0,0,.5); }
+  .tag { font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--gold); }
+  .stage { position:relative; height:250px; margin:8px 0 4px; perspective:700px; touch-action:pan-y; cursor:grab; user-select:none; }
+  .stage::after { content:""; position:absolute; left:15%; right:15%; bottom:14px; height:18px; border-radius:50%; background:radial-gradient(closest-side, rgba(0,0,0,.55), transparent); }
+  .turn { position:absolute; inset:0 0 22px; display:flex; align-items:flex-end; justify-content:center; transition:transform .16s ease-in; z-index:1; }
+  .turn.squash { transform:scaleX(.06); }
+  .breath { transform-origin:50% 100%; animation:breath 2.6s ease-in-out infinite; display:flex; align-items:flex-end; }
+  .stage[data-view="side"] .breath, .stage[data-view="side-r"] .breath { animation:breath 2.6s ease-in-out infinite, pad 1.3s ease-in-out infinite; }
+  .animal { display:block; max-height:200px; max-width:100%; pointer-events:none; filter:drop-shadow(0 0 14px rgba(255,170,90,.18)); }
+  .stage[data-view="side-r"] .animal { transform:scaleX(-1); }
+  .breath.hop { animation:hop .45s cubic-bezier(.3,.7,.4,1); }
+  @keyframes breath { 0%,100% { transform:scale(1,1); } 50% { transform:scale(1.012,1.03); } }
+  @keyframes pad { 0%,100% { translate:0 0; } 50% { translate:0 -3px; } }
+  @keyframes hop { 0% { translate:0 0; } 40% { translate:0 -26px; } 70% { translate:0 0; } 85% { translate:0 -6px; } 100% { translate:0 0; } }
+  h1 { margin:0; font-size:28px; letter-spacing:-.01em; display:flex; align-items:center; gap:10px; }
+  .say { border:1px solid rgba(232,200,120,.5); background:transparent; color:var(--gold); border-radius:999px; width:36px; height:36px; font-size:16px; cursor:pointer; }
+  .ipa { color:var(--muted); margin-top:2px; }
+  .views { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:14px; }
+  .views button { background:rgba(0,0,0,.25); border:1px solid rgba(255,255,255,.12); border-radius:12px; color:var(--text); padding:6px 4px 4px; cursor:pointer; font-size:12px; }
+  .views button[aria-pressed="true"] { border-color:var(--gold); background:rgba(232,200,120,.12); }
+  .views img { display:block; height:44px; margin:0 auto 2px; object-fit:contain; max-width:100%; }
+  .row { display:flex; justify-content:space-between; align-items:center; margin-top:12px; font-size:13px; color:var(--muted); }
+  .row button { background:none; border:none; color:var(--gold); cursor:pointer; font-size:13px; }
+  .facts { margin:14px 0 0; padding:12px 14px; border-radius:14px; background:rgba(0,0,0,.25); font-size:14px; }
+  .facts b { color:var(--gold); }
+  .hint { text-align:center; font-size:12px; color:var(--muted); margin-top:10px; }
+  @media (prefers-reduced-motion: reduce) {
+    .breath, .stage[data-view] .breath { animation:none; }
+    .turn { transition:opacity .2s; } .turn.squash { transform:none; opacity:0; }
+    .hop { animation:none; }
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="tag">Tasmanian animals · 1 / 20</div>
+  <div class="stage" id="stage" data-view="front" aria-label="Tasmanian devil, turning model. Drag to turn, tap to hear the name." role="img">
+    <div class="turn" id="turn"><div class="breath" id="breath"><img class="animal" id="animal" src="devil-front.webp" alt=""></div></div>
+  </div>
+  <h1>Tasmanian devil <button class="say" id="say" aria-label="Hear the name">🔊</button></h1>
+  <div class="ipa">/ˌtæzˈmeɪniən ˈdevəl/ · noun</div>
+  <div class="views" id="views">
+    <button data-v="front" aria-pressed="true"><img src="devil-front.webp" alt="">Front</button>
+    <button data-v="side" aria-pressed="false"><img src="devil-side.webp" alt="">Side</button>
+    <button data-v="back" aria-pressed="false"><img src="devil-back.webp" alt="">Back</button>
+  </div>
+  <div class="row"><span id="status">Turning…</span><button id="auto">Pause</button></div>
+  <p class="facts"><b>Look for:</b> black fur, a white band across the chest, and pink ears that glow red when it is excited.<br><b>Fact:</b> the largest meat-eating marsupial alive today. In the wild it lives only in Tasmania.</p>
+  <p class="hint">Drag the animal to turn it · tap it to hear its name</p>
+</main>
+<script>
+  const SRC = { front:"devil-front.webp", side:"devil-side.webp", back:"devil-back.webp", "side-r":"devil-side.webp" };
+  const LOOP = ["front","side","back","side-r"];
+  const stage = document.getElementById("stage"), turn = document.getElementById("turn"), img = document.getElementById("animal"), breath = document.getElementById("breath");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let view = "front", playing = !reduce, timer;
+  Object.values(SRC).forEach(s => { const i = new Image(); i.src = s; });
+  function show(v) {
+    if (v === view) return;
+    turn.classList.add("squash");
+    setTimeout(() => {
+      view = v; stage.dataset.view = v; img.src = SRC[v];
+      turn.classList.remove("squash");
+      document.querySelectorAll("#views button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === v.replace("-r",""))));
+    }, reduce ? 200 : 160);
+  }
+  function step(dir = 1) { const i = LOOP.indexOf(view); show(LOOP[(i + dir + LOOP.length) % LOOP.length]); }
+  function setPlaying(p) {
+    playing = p; clearInterval(timer);
+    document.getElementById("auto").textContent = p ? "Pause" : "Turn";
+    document.getElementById("status").textContent = p ? "Turning…" : "Paused";
+    if (p) timer = setInterval(() => step(1), 1900);
+  }
+  document.getElementById("auto").onclick = () => setPlaying(!playing);
+  document.querySelectorAll("#views button").forEach(b => b.onclick = () => { setPlaying(false); show(b.dataset.v); });
+  function say() {
+    const u = new SpeechSynthesisUtterance("Tasmanian devil"); u.lang = "en-AU"; u.rate = .9;
+    const v = speechSynthesis.getVoices().find(x => x.lang === "en-AU"); if (v) u.voice = v;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }
+  document.getElementById("say").onclick = say;
+  // Drag to turn: every 50 px is one step; a tap (no drag) hops and says the name.
+  let x0 = null, moved = 0;
+  stage.addEventListener("pointerdown", e => { x0 = e.clientX; moved = 0; stage.setPointerCapture(e.pointerId); stage.style.cursor = "grabbing"; });
+  stage.addEventListener("pointermove", e => {
+    if (x0 === null) return;
+    const dx = e.clientX - x0;
+    if (Math.abs(dx) >= 50) { if (playing) setPlaying(false); step(dx < 0 ? 1 : -1); x0 = e.clientX; moved++; }
+  });
+  stage.addEventListener("pointerup", () => {
+    stage.style.cursor = "";
+    if (x0 !== null && moved === 0) { say(); if (!reduce) { breath.classList.remove("hop"); void breath.offsetWidth; breath.classList.add("hop"); } }
+    x0 = null;
+  });
+  breath.addEventListener("animationend", e => { if (e.animationName === "hop") breath.classList.remove("hop"); });
+  setPlaying(playing);
+</script>
+</body>
+</html>
