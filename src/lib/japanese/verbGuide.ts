@@ -1,4 +1,5 @@
 import { conjugate, specFromKey, type VerbDef } from "./verbs";
+import { localProgressChanged } from "@/lib/storage/localProgress";
 
 /**
  * The Verb Building Blocks course: the teaching material of the Japanese workshop's exploration stage,
@@ -511,6 +512,7 @@ export function loadGuideProgress(): Set<GuideSection> {
 export function saveGuideProgress(done: Set<GuideSection>) {
   try {
     localStorage.setItem(KEY, JSON.stringify([...done]));
+    localProgressChanged();
   } catch {
     /* private mode: progress lasts for this visit */
   }

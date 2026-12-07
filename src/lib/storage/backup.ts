@@ -1,5 +1,6 @@
 import { allTables, getDB, SCHEMA_VERSION, type PolyglotDB } from "@/lib/db";
 import type { Backup } from "@/lib/validation/backup";
+import { readLocalProgress, writeLocalProgress } from "@/lib/storage/localProgress";
 
 export async function exportBackup(db: PolyglotDB = getDB()): Promise<Backup> {
   const [
@@ -34,6 +35,7 @@ export async function exportBackup(db: PolyglotDB = getDB()): Promise<Backup> {
       materials, learningUnits, learningActivities, chunks, vocabulary, reviewCards, reviewLogs,
       cardAttempts, decks, battleRuns, battleEvents,
     },
+    local: readLocalProgress(),
   } as Backup;
 }
 
@@ -61,6 +63,7 @@ export async function restoreBackup(backup: Backup, db: PolyglotDB = getDB()): P
     await db.battleRuns.bulkPut(d.battleRuns);
     await db.battleEvents.bulkPut(d.battleEvents);
   });
+  if (backup.local) writeLocalProgress(backup.local);
 }
 
 export async function clearAllData(db: PolyglotDB = getDB()): Promise<void> {

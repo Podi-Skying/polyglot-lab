@@ -15,6 +15,7 @@ import { preloadClips } from "@/lib/speech/speak";
 import { spoken, tableLines } from "@/data/restaurant/audio";
 import { BANQUETS, DRINKS, HOUSE_RULES, MENU, dishById } from "@/data/restaurant/menu";
 import { RANKS, SHIFTS_TO_RANK_UP, TABLES, TABLES_PER_SHIFT, type Choice, type Step, type Table } from "@/data/restaurant/tables";
+import { localProgressChanged } from "@/lib/storage/localProgress";
 
 /**
  * The harbour restaurant: an English challenge where the player works shifts as a waiter at Kwan Ho.
@@ -96,6 +97,7 @@ export default function RestaurantPage() {
     setProgress(p);
     try {
       localStorage.setItem(KEY, JSON.stringify(p));
+      localProgressChanged();
     } catch {}
   };
 

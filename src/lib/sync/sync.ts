@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { allTables, getDB, onLocalChange, readTombstones, SCHEMA_VERSION, setApplyingSync, writeTombstones } from "@/lib/db";
 import { exportBackup } from "@/lib/storage/backup";
+import { onLocalProgressChange, readLocalProgress, writeLocalProgress } from "@/lib/storage/localProgress";
 import { downloadSnapshot, fetchAccount, getToken, signOutGoogle, syncAvailable, uploadSnapshot, type GoogleAccount } from "./google";
 import { mergeLocal, mergeTables, mergeTombstones, type Row, type Tables, type Tombstones } from "./merge";
 
@@ -13,8 +14,6 @@ import { mergeLocal, mergeTables, mergeTombstones, type Row, type Tables, type T
  * a few seconds after local changes, when the app comes back to the front, and from the Sync now button.
  */
 
-/** Small per-learner settings kept in localStorage that travel with the data. */
-const LOCAL_KEYS = ["pl-verb-guide", "pl-explorer-level", "pl-en-voice", "pl-fx", "pl-ja-reading", "pl-lang"];
 const ACCOUNT = "pl-sync-account";
 const LAST_LOCAL = "pl-sync-last-local";
 const LAST_AT = "pl-sync-last-at";
@@ -83,14 +82,8 @@ export function useSync(): State {
   );
 }
 
-function localValues(): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const k of LOCAL_KEYS) {
-    const v = localStorage.getItem(k);
-    if (v !== null) out[k] = v;
-  }
-  return out;
-}
+/** Progress and preferences kept in localStorage that travel with the data (lib/storage/localProgress). */
+const localValues = readLocalProgress;
 
 let running: Promise<void> | null = null;
 let again = false;
@@ -126,7 +119,7 @@ export function syncNow(interactive = false): Promise<void> {
 
       const here = localValues();
       const local = mergeLocal(here, snap?.local ?? {}, firstHere ? here : (read<Record<string, string>>(LAST_LOCAL) ?? {}));
-      for (const [k, v] of Object.entries(local)) if (localStorage.getItem(k) !== v) localStorage.setItem(k, v);
+      writeLocalProgress(local);
 
       const out: Snapshot = { app: "polyglot-lab", schemaVersion: SCHEMA_VERSION, savedAt: new Date().toISOString(), data: merged, local, deleted };
       await uploadSnapshot(t, out, remote?.id ?? null);
@@ -191,11 +184,13 @@ export function startAutoSync() {
   started = true;
   load();
   let timer: number | undefined;
-  onLocalChange(() => {
+  const soon = () => {
     if (!state.account) return;
     window.clearTimeout(timer);
     timer = window.setTimeout(() => void syncNow(), 8000);
-  });
+  };
+  onLocalChange(soon);
+  onLocalProgressChange(soon);
   let lastFront = 0;
   document.addEventListener("visibilitychange", () => {
     if (!state.account) return;

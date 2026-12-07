@@ -14,6 +14,7 @@
  * back later in the same session. Progress lives in this browser (localStorage).
  */
 import { CORE30, coreById, corePicture, type CoreWord, type Gap, type Trap } from "@/data/core30";
+import { localProgressChanged } from "@/lib/storage/localProgress";
 
 export const MAX_LEVEL = 5;
 export const NEW_PER_DAY = 10;
@@ -54,6 +55,7 @@ export function loadCore(): CoreProgress {
 export function saveCore(p: CoreProgress) {
   try {
     localStorage.setItem(KEY, JSON.stringify(p));
+    localProgressChanged();
   } catch {}
 }
 

@@ -383,6 +383,8 @@ export const backupSchema = z.object({
     battleRuns: z.array(battleRunSchema).default([]),
     battleEvents: z.array(battleEventSchema).default([]),
   }),
+  // Progress kept in localStorage (lib/storage/localProgress); absent from older backups.
+  local: z.record(z.string().max(200), z.string().max(2_000_000)).optional(),
 });
 
 export type Backup = z.infer<typeof backupSchema>;

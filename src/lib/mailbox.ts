@@ -10,6 +10,7 @@
 import type { Vocabulary } from "@/types";
 import type { CardMastery } from "@/lib/cards/mastery";
 import { discoveryQueue, type DiscoveryItem } from "@/lib/cards/discovery";
+import { localProgressChanged } from "@/lib/storage/localProgress";
 
 export type MailVerdict =
   /** Already practised: here is your card. */
@@ -82,6 +83,7 @@ export function loadPriority(): string[] {
 export function savePriority(ids: string[]) {
   try {
     localStorage.setItem(KEY, JSON.stringify(ids));
+    localProgressChanged();
   } catch {}
 }
 
