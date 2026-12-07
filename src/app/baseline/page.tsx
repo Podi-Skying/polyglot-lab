@@ -17,7 +17,6 @@ import { CUE_CARDS, FREEZE_START, bandFor, retestDate, baselineDB, recorderMime,
  */
 
 const OFFICIAL = "https://ielts.org/take-a-test/preparation-resources/sample-test-questions";
-const MODULE_KEY = "polyglot.baseline.module";
 
 const TEXT = {
   en: {
@@ -140,18 +139,6 @@ export default function BaselinePage() {
   const T = TEXT[locale === "en" ? "en" : "zh-Hant"];
   const { today } = useAppData();
   const records = useLiveQuery(() => baselineDB().records.orderBy("date").reverse().toArray(), []);
-  const [module, setModule] = useState<Module>("academic");
-  useEffect(() => {
-    try {
-      if (localStorage.getItem(MODULE_KEY) === "general") setModule("general");
-    } catch {}
-  }, []);
-  const pickModule = (m: Module) => {
-    setModule(m);
-    try {
-      localStorage.setItem(MODULE_KEY, m);
-    } catch {}
-  };
   const retestOn = records ? retestDate(records, addDays) : null;
 
   return (
@@ -167,7 +154,7 @@ export default function BaselinePage() {
       </section>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
-        <ListeningReading T={T} today={today} module={module} onModule={pickModule} />
+        <ListeningReading T={T} today={today} />
         <Speaking T={T} today={today} />
       </div>
 
@@ -229,7 +216,9 @@ function Timer({ T }: { T: Txt }) {
 
 /* ------------------------- listening and reading ------------------------- */
 
-function ListeningReading({ T, today, module, onModule }: { T: Txt; today: string; module: Module; onModule: (m: Module) => void }) {
+function ListeningReading({ T, today }: { T: Txt; today: string }) {
+  // Kai takes the Academic module, always (2026-12-07).
+  const testModule: Module = "academic";
   const [kind, setKind] = useState<"listening" | "reading">("listening");
   const [correct, setCorrect] = useState("");
   const [total, setTotal] = useState("40");
@@ -237,10 +226,10 @@ function ListeningReading({ T, today, module, onModule }: { T: Txt; today: strin
   const c = Number(correct);
   const n = Number(total);
   const valid = correct !== "" && Number.isInteger(c) && Number.isInteger(n) && n > 0 && c >= 0 && c <= n;
-  const band = valid ? bandFor(kind, c, n, module) : null;
+  const band = valid ? bandFor(kind, c, n, testModule) : null;
   const save = async () => {
     if (!valid) return;
-    await baselineDB().records.add({ id: newId(), date: today, kind, correct: c, total: n, module, source: "official", createdAt: new Date().toISOString() });
+    await baselineDB().records.add({ id: newId(), date: today, kind, correct: c, total: n, module: testModule, source: "official", createdAt: new Date().toISOString() });
     setSaved(true);
     setCorrect("");
   };
@@ -266,16 +255,6 @@ function ListeningReading({ T, today, module, onModule }: { T: Txt; today: strin
         <summary className="cursor-pointer text-sm font-medium">{T.officialTitle}</summary>
         <div className="mt-3 space-y-4">
       <p className="text-sm text-text/85">{T.officialBody}</p>
-      <div>
-        <p className="text-xs text-muted">{T.module}</p>
-        <div className="mt-1 flex gap-2" role="radiogroup" aria-label={T.module}>
-          {(["academic", "general"] as const).map((m) => (
-            <button key={m} type="button" role="radio" aria-checked={module === m} onClick={() => onModule(m)} className={seg(module === m)}>
-              {m === "academic" ? T.academic : T.general}
-            </button>
-          ))}
-        </div>
-      </div>
       <a href={OFFICIAL} target="_blank" rel="noopener noreferrer" className={`${realmSecondary} w-full`}>
         <ExternalLink className="size-4" aria-hidden />
         {T.official}

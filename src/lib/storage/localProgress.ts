@@ -21,7 +21,6 @@ export const SYNCED_LOCAL_KEYS = [
   "pl-ja-reading",
   "pl-lang",
   "pl-battle-skill",
-  "polyglot.baseline.module",
   "polyglot.speak.transcribe",
 ] as const;
 
