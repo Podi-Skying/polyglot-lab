@@ -160,6 +160,10 @@ export const DRILL_POOL: DrillQuestion[] = pool();
 
 export const ROUND_SIZE = 8;
 
+export const RANKS = ["Trainee", "Waiter", "Senior Waiter", "Head Waiter"] as const;
+/** Clean manager's checks needed at each rank to move up. */
+export const CLEAN_TO_RANK_UP = 3;
+
 /**
  * A round: both banquets in full, then six more, misses first (most missed first), the rest at random.
  * The quick questions come before the two full recalls, which close the round.

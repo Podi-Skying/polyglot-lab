@@ -11,8 +11,7 @@ import { ReportButton } from "@/components/learning/ReportButton";
 import { CatVerdict } from "@/components/learning/CatVerdict";
 import { shuffle } from "@/lib/cards/battle";
 import { BANQUETS, DRINKS, HOUSE_RULES, MENU } from "@/data/restaurant/menu";
-import { RANKS, SHIFTS_TO_RANK_UP } from "@/data/restaurant/tables";
-import { BANQUET_NAME, BANQUET_PRICE, COURSES, ROUND_SIZE, buildRound, courseList, recallBanquet, typedHits, type BanquetId, type DrillQuestion } from "@/data/restaurant/drill";
+import { BANQUET_NAME, BANQUET_PRICE, CLEAN_TO_RANK_UP, COURSES, RANKS, ROUND_SIZE, buildRound, courseList, recallBanquet, typedHits, type BanquetId, type DrillQuestion } from "@/data/restaurant/drill";
 import { localProgressChanged } from "@/lib/storage/localProgress";
 
 /**
@@ -122,7 +121,7 @@ export default function RestaurantPage() {
               {T.rank}: <b lang="en">{RANKS[progress.rank]}</b>
               {progress.rank < RANKS.length - 1 && (
                 <span className="text-muted">
-                  {" "}· {T.cleanShifts} {progress.clean}/{SHIFTS_TO_RANK_UP}
+                  {" "}· {T.cleanShifts} {progress.clean}/{CLEAN_TO_RANK_UP}
                 </span>
               )}
               {progress.rounds > 0 && (
@@ -178,7 +177,7 @@ export default function RestaurantPage() {
             for (const id of Object.keys(miss)) if (miss[id] <= 0) delete miss[id];
             const p: Progress = { ...progress, miss, rounds: progress.rounds + 1, bestRound: Math.max(progress.bestRound, right), clean: clean ? progress.clean + 1 : progress.clean };
             let up = false;
-            if (p.clean >= SHIFTS_TO_RANK_UP && p.rank < RANKS.length - 1) {
+            if (p.clean >= CLEAN_TO_RANK_UP && p.rank < RANKS.length - 1) {
               p.rank += 1;
               p.clean = 0;
               up = true;
