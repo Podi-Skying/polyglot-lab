@@ -112,7 +112,7 @@ export const EG_POINTS: EgPoint[] = [
     items: [
       { kind: "choose", prompt: "When we arrived at the platform, the train ___.", options: ["had already left", "has already left", "already leaves", "was already leave"], answer: "had already left", explain: "The train left before we arrived: the earlier past takes the past perfect." },
       { kind: "type", prompt: "She was nervous because she ___ (never / speak) in public before.", answer: "had never spoken", explain: "Before that moment in the past: had never spoken." },
-      { kind: "type", prompt: "By the time the guests came, I ___ (cook) dinner.", answer: "had cooked", accepted: ["had already cooked", "'d cooked"], explain: "The cooking was finished before the guests came: had cooked." },
+      { kind: "type", prompt: "By the time the guests came, I ___ (cook) dinner.", answer: "had cooked", accepted: ["had already cooked", "'d cooked"], explain: "That was finished before the guests came: had cooked." },
       { kind: "fix", prompt: "I didn't recognise him because he has grown a beard.", wrong: "has grown", answer: "had grown", accepted: ["'d grown"], explain: "The beard grew before the moment in the past: had grown, not has grown." },
     ],
   }),

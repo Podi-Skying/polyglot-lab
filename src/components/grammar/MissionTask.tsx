@@ -1,6 +1,7 @@
 "use client";
 
 import { SpeakButton } from "@/components/game/SayButton";
+import type { SwappedMission } from "@/lib/japanese/missionSwap";
 import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Check, Lightbulb, Trash2, X } from "lucide-react";
@@ -236,6 +237,11 @@ export function MissionTask({
         <span className="text-muted">{fmt(G.talkingTo, { who: G.listeners[mission.listener] })}</span>
       </div>
       <p className="mt-3 text-xl leading-relaxed font-semibold">{say}</p>
+      {!!(mission as SwappedMission).uses?.length && (
+        <p className="mt-1 text-xs text-[var(--gold)]/80" lang="en">
+          your words: <span lang="ja">{(mission as SwappedMission).uses!.map((id) => nounById(id)?.surface).join("、")}</span>
+        </p>
+      )}
       {mission.kind === "fix" && !result && <p className="mt-1 text-sm text-muted">{G.fixIntro}</p>}
       {mission.kind === "choose" && <p className="mt-1 text-sm text-muted">{G.chooseIntro}</p>}
 

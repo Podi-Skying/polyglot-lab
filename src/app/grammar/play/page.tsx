@@ -22,6 +22,12 @@ import { CHAPTERS, GRAMMAR_POINTS, grammarPoint, type ChapterDef } from "@/data/
 import { Lesson } from "@/components/grammar/Lesson";
 import { chapterRound, chapterStates, grammarMastery, learnedCards, reviewRound, type RoundItem } from "@/lib/japanese/progress";
 import { recordGrammarAnswer, saveGrammarMistake } from "@/lib/db/grammar";
+import { useLiveQuery } from "dexie-react-hooks";
+import { getDB } from "@/lib/db";
+import { masteryFor } from "@/lib/cards/mastery";
+import { JA_VOCAB_THEME, jaKeyOf } from "@/data/japaneseVocab";
+import { swapMission } from "@/lib/japanese/missionSwap";
+import type { CardAttempt } from "@/types";
 
 export default function GrammarPlayPage() {
   return (
@@ -38,6 +44,8 @@ function Play() {
   const review = params.get("review") === "1";
   const chapterParam = params.get("chapter") as ChapterDef["id"] | null;
   const { attempts, japanese, today } = useGrammarData();
+  // Answers on the Japanese word cards: the words being learned fill the missions' nouns.
+  const wordAttempts = useLiveQuery(() => getDB().cardAttempts.where("cardId").startsWith(`theme-${JA_VOCAB_THEME}-`).toArray(), []);
   const { canSpeak } = useJaVoice();
   const [reading, setReading] = useJaReading();
 
@@ -55,11 +63,12 @@ function Play() {
   const startedAt = useRef(Date.now());
 
   useEffect(() => {
-    if (!attempts || built.current === roundKey) return;
+    if (!attempts || !wordAttempts || built.current === roundKey) return;
     built.current = roundKey;
     const open = chapterStates(attempts).filter((c) => c.unlocked).map((c) => c.chapter.id);
     const chapter = chapterParam && open.includes(chapterParam) ? chapterParam : (open.at(-1) ?? "engine");
-    const items = review ? reviewRound(attempts, today) : chapterRound(chapter, attempts, today);
+    const words = learningJa(wordAttempts);
+    const items = (review ? reviewRound(attempts, today) : chapterRound(chapter, attempts, today)).map((it) => (it.type === "mission" ? { ...it, mission: swapMission(it.mission, words) } : it));
     // A chapter nobody has answered yet opens with its rules (teach → practise → master).
     const learned = learnedCards(attempts);
     const fresh = !review && GRAMMAR_POINTS.filter((g) => g.chapter === chapter).every((g) => !learned.has(g.id));
@@ -68,7 +77,9 @@ function Play() {
     setIndex(0);
     setScore(0);
     startedAt.current = Date.now();
-  }, [attempts, roundKey, review, chapterParam, today]);
+    // The words are read once per round, so a new answer doesn't change the sentence on screen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attempts, roundKey, review, chapterParam, today, !!wordAttempts]);
 
   const timer = useStudyTimer(japanese && round && index < round.items.length ? { languageId: japanese.id, method: "chunks" } : null, today, IDLE_AFTER_MS.recall);
 
@@ -183,4 +194,11 @@ function Play() {
       </div>
     </RealmFrame>
   );
+}
+
+/** Japanese word cards answered at least once and not yet at the top level, by word key. */
+function learningJa(attempts: CardAttempt[]): Set<string> {
+  const by = new Map<string, CardAttempt[]>();
+  for (const a of attempts) (by.get(a.cardId) ?? by.set(a.cardId, []).get(a.cardId)!).push(a);
+  return new Set([...by].filter(([, rows]) => masteryFor(rows).level < 7).map(([id]) => jaKeyOf(id)!).filter(Boolean));
 }

@@ -28,7 +28,10 @@ import { saveMistake } from "@/lib/db/learning";
 import { recordCardAttempt } from "@/lib/db/cards";
 import { EG_CHAPTERS, EG_POINTS, EG_PREFIX, type EgChapterId, type EgItem, type EgPoint } from "@/data/englishGrammar";
 import { EG_ACTIVITY, EG_SKILL, chapterRound, checkEgItem, dueEnglishGrammar, egChapterStates, egLearned, egMastery, fixUpItems, itemQuestionId, nextChapter, nextOpenChapter, reviewRound, roundReport, type EgRoundItem } from "@/lib/english/grammar";
-import type { MasteryLevel } from "@/types";
+import type { CardAttempt, MasteryLevel } from "@/types";
+import { EG_PATTERNS } from "@/data/englishGrammarPatterns";
+import { fillItem, type FilledItem } from "@/lib/english/slots";
+import { masteryFor } from "@/lib/cards/mastery";
 
 export default function EnglishGrammarPlayPage() {
   return (
@@ -50,6 +53,8 @@ function Play() {
   const english = languages.find((l) => l.code === "en");
   const attempts = useLiveQuery(() => getDB().cardAttempts.where("cardId").startsWith(EG_PREFIX).toArray(), []);
   const allAttempts = useLiveQuery(() => getDB().cardAttempts.toArray(), []);
+  // The English words being learned (on a card, not yet at Lv.7): the sentences' slots are filled with them.
+  const myWords = useLiveQuery(() => getDB().vocabulary.where("languageId").equals("lang-en").toArray(), []);
 
   // The round is fixed when it starts, so live updates don't reshuffle it mid-way.
   // `main` is how many items the round started with; the fix-up pass is added after them once.
@@ -72,10 +77,10 @@ function Play() {
 
   useEffect(() => {
     const key = `${roundKey}|${chapterParam ?? ""}|${review}`;
-    if (!attempts || built.current === key) return;
+    if (!attempts || !allAttempts || !myWords || built.current === key) return;
     built.current = key;
     const chapter = chapterParam && EG_CHAPTERS.some((c) => c.id === chapterParam) ? chapterParam : nextChapter(attempts);
-    const items = review ? reviewRound(attempts, today) : chapterRound(chapter, attempts, today);
+    const items = withMyWords(review ? reviewRound(attempts, today) : chapterRound(chapter, attempts, today), learning(myWords, allAttempts));
     // A hall nobody has answered yet opens with its rules (teach, then practise).
     const learned = egLearned(attempts);
     const fresh = !review && EG_POINTS.filter((p) => p.chapter === chapter).every((p) => !learned.has(p.id));
@@ -86,7 +91,9 @@ function Play() {
     setIndex(0);
     setScore(0);
     startedAt.current = Date.now();
-  }, [attempts, roundKey, review, chapterParam, today]);
+    // The words are read once per round: new answers don't reshuffle the sentence on screen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attempts, roundKey, review, chapterParam, today, !!myWords, !!allAttempts]);
 
   const active = !!round && index < round.items.length;
   const timer = useStudyTimer(english && active ? { languageId: english.id, method: "chunks" } : null, today, IDLE_AFTER_MS.recall);
@@ -117,7 +124,8 @@ function Play() {
       nextDue: r.nextDue,
       fix: r.fix,
       lang: "en" as const,
-      missed: r.missed.map((it) => ({ key: it.id, text: fillAnswer(it), note: it.explain })),
+      // As asked: with the learner's words, not the item's own.
+      missed: r.missed.map((own) => round.items.find((x) => x.item.id === own.id)?.item ?? own).map((it) => ({ key: it.id, text: fillAnswer(it), note: it.explain })),
     }));
     const hall = round.chapter ? egChapterStates(attempts).find((c) => c.chapter.id === round.chapter)! : null;
     const hallName = hall ? (en ? hall.chapter.nameEn : hall.chapter.name) : "";
@@ -280,7 +288,7 @@ function Play() {
               onNext={() => {
                 // The main part is over and something was missed: add the fix-up pass, once.
                 if (index + 1 === round.main && !round.fixAdded && missed.length > 0) {
-                  setRound({ ...round, items: [...round.items, ...fixUpItems(round.items, missed)], fixAdded: true });
+                  setRound({ ...round, items: [...round.items, ...withMyWords(fixUpItems(round.items, missed), learning(myWords ?? [], allAttempts))], fixAdded: true });
                   setFixIntro(true);
                 }
                 setIndex((i) => i + 1);
@@ -423,7 +431,10 @@ function Question({
         <span>{point.titleEn}</span>
         {level ? <StageLabel level={level} /> : <span>{H.new}</span>}
       </div>
-      <p className="mt-2 text-sm text-muted">{Q[item.kind]}</p>
+      <p className="mt-2 text-sm text-muted">
+        {Q[item.kind]}
+        {!!(item as FilledItem).uses?.length && <span className="ml-2 text-[var(--gold)]/80">· your words: {(item as FilledItem).uses!.join(", ")}</span>}
+      </p>
       <div className="mt-3 flex items-start gap-2">
         <p className="flex-1 text-xl leading-relaxed font-medium">{sentence}</p>
         {/* Read with the gap as a pause; a sentence with a deliberate mistake isn't voiced. */}
@@ -534,4 +545,20 @@ function Question({
       )}
     </div>
   );
+}
+
+/** Lower-case words of the English cards being learned: on a card and not yet at the top level. */
+function learning(cards: { id: string; word: string }[], attempts: CardAttempt[]): Set<string> {
+  const by = new Map<string, CardAttempt[]>();
+  for (const a of attempts) (by.get(a.cardId) ?? by.set(a.cardId, []).get(a.cardId)!).push(a);
+  return new Set(
+    cards
+      .filter((c) => masteryFor(by.get(c.id) ?? []).level < 7)
+      .map((c) => c.word.trim().toLowerCase()),
+  );
+}
+
+/** Each item's sentence pattern filled with the learner's words (data/englishGrammarPatterns). */
+function withMyWords(items: EgRoundItem[], words: Set<string>): EgRoundItem[] {
+  return items.map((r) => ({ ...r, item: fillItem(r.item, EG_PATTERNS[r.item.id], words) }));
 }
