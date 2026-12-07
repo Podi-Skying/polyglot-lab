@@ -7,6 +7,7 @@ import { useI18n } from "@/i18n";
 import { RealmFrame, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { art } from "@/components/game/Art";
 import { LangSay } from "@/components/game/SayButton";
+import { SpeakDrill } from "@/components/learning/SpeakDrill";
 import { CatVerdict } from "@/components/learning/CatVerdict";
 import { shuffle } from "@/lib/cards/battle";
 import { preloadClips } from "@/lib/speech/speak";
@@ -327,6 +328,11 @@ function Shift({ tables, T, onDone, onAgain, onLobby }: { tables: Table[]; T: Tx
             {answer.grade === "wrong" && step.safety ? "Red card! " : answer.grade === "casual" && !answer.revealed ? "Yellow card. " : ""}
             {answer.why}
           </CatVerdict>
+          {/* Say the model line out loud and hear it next to the model. */}
+          {(() => {
+            const line = step.kind === "choose" ? step.options.find((o) => o.grade === "best")?.text : step.kind === "type" ? step.answer : undefined;
+            return line ? <SpeakDrill key={`${ti}-${si}`} text={line} /> : null;
+          })()}
           <button type="button" className={`${realmPrimary} w-full sm:w-auto`} onClick={next}>
             {T.next}
           </button>
