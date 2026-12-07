@@ -32,6 +32,8 @@ const TEXT = {
     fixStart: "開始訂正",
     next: "下一步：{title}",
     doneTitle: "今天完成了",
+    timeUpTitle: "今天的 {n} 分鐘完成了",
+    timeUpBody: "到這裡就好，剩下的明天再說。休息也是學習的一部分。",
     doneBody: "到期的都複習完了。明天有 {n} 個到期。",
     doneNone: "到期的都複習完了。",
     world: "回到世界地圖",
@@ -54,6 +56,8 @@ const TEXT = {
     fixStart: "Start the fix-up",
     next: "Next: {title}",
     doneTitle: "Done for today",
+    timeUpTitle: "Today's {n} minutes are done",
+    timeUpBody: "Stop here; the rest can wait for tomorrow. Rest is part of learning too.",
     doneBody: "Everything due is reviewed. {n} come due tomorrow.",
     doneNone: "Everything due is reviewed.",
     world: "Back to the world map",
@@ -218,8 +222,8 @@ export function TodayNext({ onSame, secondary }: { onSame?: () => void; secondar
         <p className="realm-glow flex items-start gap-2 rounded-xl bg-black/30 px-4 py-3 text-left text-sm">
           <Moon className="mt-0.5 size-4 shrink-0 text-[var(--gold)]" aria-hidden />
           <span>
-            <b className="block">{T.doneTitle}</b>
-            {m.tomorrowDue > 0 ? fmt(T.doneBody, { n: m.tomorrowDue }) : T.doneNone}
+            <b className="block">{m.timeUp ? fmt(T.timeUpTitle, { n: m.targetMinutes }) : T.doneTitle}</b>
+            {m.timeUp ? T.timeUpBody : m.tomorrowDue > 0 ? fmt(T.doneBody, { n: m.tomorrowDue }) : T.doneNone}
           </span>
         </p>
         <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center">

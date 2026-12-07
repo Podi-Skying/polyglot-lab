@@ -24,6 +24,8 @@ const MORE = {
     advanced: "進階",
     languagesHint: "目標程度、學習目標、開始日期、各種學習方式的時間分配",
     reports: "你的回報",
+    stopAtTarget: "到達每日時間就停",
+    stopAtTargetHint: "今天的學習時間到了，地圖上就不再出現新任務和支線，剩下的明天再做。",
     reportsHint: "用「Something's off?」標記的怪句子，可一次複製給我修正",
     privacy: "不登入也能用；登入後資料只存在你自己的 Google 雲端硬碟。沒有廣告、不收集個人資料。",
   },
@@ -33,6 +35,8 @@ const MORE = {
     advanced: "Advanced",
     languagesHint: "Target level, goal, start date and how time splits between methods",
     reports: "Your reports",
+    stopAtTarget: "Stop at my daily time",
+    stopAtTargetHint: "Once today's study time reaches it, the map stops offering quests and side quests until tomorrow.",
     reportsHint: "Lines you flagged with \"Something's off?\", ready to copy and send",
     privacy: "Works without an account; signed in, your data stays in your own Google Drive. No ads, no personal data collected.",
   },
@@ -146,6 +150,13 @@ export default function SettingsPage() {
                   requestReplan(today);
                 }}
               />
+            </div>
+            <div>
+              <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
+                <span className="text-sm font-medium">{X.stopAtTarget}</span>
+                <input type="checkbox" className="size-5 accent-[var(--primary)]" checked={settings.stopAtTarget !== false} onChange={(e) => void updateSettings({ stopAtTarget: e.target.checked })} />
+              </label>
+              <p className="text-xs text-muted">{X.stopAtTargetHint}</p>
             </div>
             <fieldset>
               <legend className="text-sm font-medium">{t.settings.restDays}</legend>

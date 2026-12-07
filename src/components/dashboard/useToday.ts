@@ -284,10 +284,19 @@ export function useToday() {
       href: rs.gate.open ? `/boss/?id=${boss.id}` : nextGoal.href,
     });
   // The main quest is not repeated as a side quest.
-  const sideQuests = side.filter((x) => x.href !== quest?.href).slice(0, 2);
+  let sideQuests = side.filter((x) => x.href !== quest?.href).slice(0, 2);
+  // The daily time budget (settings.stopAtTarget): once today's study time reaches the target, nothing
+  // more is offered today.
+  const usedMinutes = Math.round(data.sessions.reduce((sum, s) => sum + (s.durationMinutes || 0), 0));
+  const targetMinutes = settings.dailyTargetMinutes;
+  const timeUp = settings.stopAtTarget !== false && targetMinutes > 0 && usedMinutes >= targetMinutes;
+  if (timeUp) {
+    quest = null;
+    sideQuests = [];
+  }
   // For the rest state: what comes due tomorrow.
   const tomorrow = addDays(today, 1);
   const tomorrowDue = data.cards.filter((c) => activeIds.has(c.languageId) && c.dueDate > today && c.dueDate <= tomorrow && !(c.itemType === "vocabulary" && !data.mastery.get(c.itemId)?.attempts)).length;
 
-  return { data, dateLabel, H, player, rest, realms, quest, hints, hasCards, sideQuests, tomorrowDue, nextGoal, activeLanguages, en, lang, settings, today };
+  return { data, dateLabel, H, player, rest, realms, quest, hints, hasCards, sideQuests, tomorrowDue, nextGoal, activeLanguages, en, lang, settings, today, usedMinutes, targetMinutes, timeUp };
 }

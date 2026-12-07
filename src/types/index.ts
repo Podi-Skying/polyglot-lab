@@ -45,6 +45,11 @@ export interface Language {
 export interface AppSettings {
   id: "app";
   dailyTargetMinutes: number;
+  /**
+   * Stop at the daily target (Kai's revamp, item B): once today's study time reaches it, Today offers no
+   * more quests and the side quests fold away until tomorrow. Unset counts as on.
+   */
+  stopAtTarget?: boolean;
   /** Weekdays with no generated plan. 0 = Sunday … 6 = Saturday. */
   restDays: number[];
   /** Streaks are optional and never punish missed days. */

@@ -38,7 +38,7 @@ const TEXT = {
     restaurant: "港灣餐廳", restaurantKicker: "挑戰 · 英文情境", restaurantBody: "到 Kwan Ho 當一班服務生：招呼客人、處理過敏和特殊要求、推薦菜和酒。", restaurantGo: "去上班",
     animals: "塔州動物圖鑑", baseline: "基準測試（每 4 週）",
     core: "英文核心 30 字（每日）",
-    bounty: "每日任務", bountyGo: "接下任務", bountyNone: "今天的懸賞都完成了，明天再來看看。",
+    bounty: "每日任務", bountyGo: "接下任務", bountyNone: "今天的懸賞都完成了，明天再來看看。", bountyTimeUp: "今天的 {n} 分鐘完成了。到這裡就好，剩下的明天再說。", todayMinutes: "今天 {used} / {target} 分鐘",
     legend: "圖示說明",
     lgBase: "據點：每天學習的地方", lgFight: "挑戰：可以攻略的島", lgCleared: "已攻略", lgLocked: "尚未開放",
     lgNext: "金光＝推薦下一步", lgCount: "數字＝等你處理的題數", lgDot: "光點＝島上有卡在等你",
@@ -54,7 +54,7 @@ const TEXT = {
     restaurant: "Harbour Restaurant", restaurantKicker: "Challenge · English in real life", restaurantBody: "Work a shift as a waiter at Kwan Ho: greet guests, handle allergies and special requests, recommend dishes and wine.", restaurantGo: "Start a shift",
     animals: "Tasmanian animals", baseline: "Baseline test (every 4 weeks)",
     core: "The Core 30 (daily)",
-    bounty: "Daily quest", bountyGo: "Take the quest", bountyNone: "Every bounty is done for today. Come back tomorrow.",
+    bounty: "Daily quest", bountyGo: "Take the quest", bountyNone: "Every bounty is done for today. Come back tomorrow.", bountyTimeUp: "Today's {n} minutes are done. Stop here; the rest can wait for tomorrow.", todayMinutes: "Today {used} / {target} min",
     legend: "Map key",
     lgBase: "Home base: everyday study", lgFight: "Challenge: an island to conquer", lgCleared: "Conquered", lgLocked: "Not open yet",
     lgNext: "Gold glow = suggested next step", lgCount: "Number = items waiting", lgDot: "Ember = cards waiting on the island",
@@ -651,6 +651,9 @@ export function WorldMap() {
             <p className="text-xs text-muted">
               {M.bounty}
               {bounty?.regionName && <span className="text-text/70"> · {bounty.regionName}</span>}
+              {todayModel.settings.stopAtTarget !== false && todayModel.targetMinutes > 0 && (
+                <span className="float-right tabular-nums">{fmt(M.todayMinutes, { used: todayModel.usedMinutes, target: todayModel.targetMinutes })}</span>
+              )}
             </p>
             {bounty ? (
               <>
@@ -678,7 +681,7 @@ export function WorldMap() {
                 </div>
               </>
             ) : (
-              <p className="mt-1 text-sm text-text/85">{M.bountyNone}</p>
+              <p className="mt-1 text-sm text-text/85">{todayModel.timeUp ? fmt(M.bountyTimeUp, { n: todayModel.targetMinutes }) : M.bountyNone}</p>
             )}
           </section>
           <button type="button" onClick={() => setPicked(null)} className="wm-pop__close" aria-label={M.close}>

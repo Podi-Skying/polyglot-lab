@@ -55,6 +55,7 @@ export const languageSchema = z.object({
 export const settingsSchema = z.object({
   id: z.literal("app"),
   dailyTargetMinutes: z.number().int().min(0).max(24 * 60),
+  stopAtTarget: z.boolean().optional(),
   restDays: z.array(z.number().int().min(0).max(6)).max(7),
   showStreak: z.boolean(),
   interfaceLanguage: z.enum(["zh-Hant", "en"]),
