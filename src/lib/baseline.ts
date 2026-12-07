@@ -27,6 +27,11 @@ export interface BaselineRecord {
   mime?: string;
   seconds?: number;
   transcript?: string;
+  /** Listening and reading: "official" (scored on ielts.org) or "polyglot" (the app's own mock test). */
+  source?: "official" | "polyglot";
+  testId?: string;
+  /** A mock test's answers, by question number. */
+  answers?: Record<number, string>;
   createdAt: string;
 }
 

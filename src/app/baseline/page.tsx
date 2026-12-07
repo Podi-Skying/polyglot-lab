@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Download, ExternalLink, Mic, Pause, Play, RotateCcw, Square, Trash2 } from "lucide-react";
+import { BookOpen, Download, ExternalLink, Headphones, Mic, Pause, Play, RotateCcw, Square, Trash2 } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
 import { RealmFrame, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { useAppData } from "@/components/layout/AppProvider";
@@ -27,7 +27,14 @@ const TEXT = {
     retest: "Retest on {date}",
     firstTime: "Take your first baseline today. The retest date appears once it's saved.",
     lrTitle: "Listening and reading",
-    lrBody: "Use the official IELTS sample tests. Time yourself here, answer there, then save how many you got right.",
+    lrBody: "Take them here: timed, marked for you, and saved with an approximate band.",
+    mockListening: "Listening test · 40 questions · about 30 minutes",
+    mockReading: "Reading test (Academic) · 40 questions · 60 minutes",
+    mockNote: "Written for Polyglot Lab in the IELTS format, so the band is an estimate.",
+    mockTag: "app mock test",
+    officialTag: "official sample",
+    officialTitle: "Official IELTS samples (optional, you mark them)",
+    officialBody: "For a check against the real thing: answer on ielts.org, time yourself here, then save how many you got right.",
     official: "Open the official IELTS samples",
     module: "Your test",
     academic: "Academic",
@@ -74,7 +81,14 @@ const TEXT = {
     retest: "重測日：{date}",
     firstTime: "今天先做第一次基準測試，存檔後會顯示重測日。",
     lrTitle: "聽力與閱讀",
-    lrBody: "用 IELTS 官方範例題作答。在這裡計時、在官網作答，做完把答對題數存進來。",
+    lrBody: "直接在這裡作答：自動計時、自動批改，存下分數和約略 band。",
+    mockListening: "聽力測驗 · 40 題 · 約 30 分鐘",
+    mockReading: "閱讀測驗（學術組）· 40 題 · 60 分鐘",
+    mockNote: "題目由 Polyglot Lab 依 IELTS 格式自編，band 為估計值。",
+    mockTag: "站內模擬考",
+    officialTag: "官方範例題",
+    officialTitle: "IELTS 官方範例題（選做，自己對答案）",
+    officialBody: "想跟正式題目對照時用：在 ielts.org 作答、在這裡計時，做完把答對題數存進來。",
     official: "打開 IELTS 官方範例題",
     module: "你的考試類別",
     academic: "學術組 Academic",
@@ -223,7 +237,7 @@ function ListeningReading({ T, today, module, onModule }: { T: Txt; today: strin
   const band = valid ? bandFor(kind, c, n, module) : null;
   const save = async () => {
     if (!valid) return;
-    await baselineDB().records.add({ id: newId(), date: today, kind, correct: c, total: n, module, createdAt: new Date().toISOString() });
+    await baselineDB().records.add({ id: newId(), date: today, kind, correct: c, total: n, module, source: "official", createdAt: new Date().toISOString() });
     setSaved(true);
     setCorrect("");
   };
@@ -234,6 +248,21 @@ function ListeningReading({ T, today, module, onModule }: { T: Txt; today: strin
         <h2 className="font-display text-xl">{T.lrTitle}</h2>
         <p className="mt-1 text-sm text-text/85">{T.lrBody}</p>
       </div>
+      <div className="grid gap-2">
+        <Link href="/baseline/listening/" className={`${realmPrimary} w-full`}>
+          <Headphones className="size-4" aria-hidden />
+          {T.mockListening}
+        </Link>
+        <Link href="/baseline/reading/" className={`${realmPrimary} w-full`}>
+          <BookOpen className="size-4" aria-hidden />
+          {T.mockReading}
+        </Link>
+        <p className="text-[11px] text-muted">{T.mockNote}</p>
+      </div>
+      <details className="group rounded-2xl border border-white/10 bg-black/20 p-3">
+        <summary className="cursor-pointer text-sm font-medium">{T.officialTitle}</summary>
+        <div className="mt-3 space-y-4">
+      <p className="text-sm text-text/85">{T.officialBody}</p>
       <div>
         <p className="text-xs text-muted">{T.module}</p>
         <div className="mt-1 flex gap-2" role="radiogroup" aria-label={T.module}>
@@ -244,7 +273,7 @@ function ListeningReading({ T, today, module, onModule }: { T: Txt; today: strin
           ))}
         </div>
       </div>
-      <a href={OFFICIAL} target="_blank" rel="noopener noreferrer" className={`${realmPrimary} w-full`}>
+      <a href={OFFICIAL} target="_blank" rel="noopener noreferrer" className={`${realmSecondary} w-full`}>
         <ExternalLink className="size-4" aria-hidden />
         {T.official}
       </a>
@@ -275,6 +304,8 @@ function ListeningReading({ T, today, module, onModule }: { T: Txt; today: strin
         </button>
         <p className="text-[11px] text-muted">{T.bandNote}</p>
       </form>
+        </div>
+      </details>
     </section>
   );
 }
@@ -501,7 +532,7 @@ function History({ T, records }: { T: Txt; records: BaselineRecord[] }) {
     setUrls(next);
     return () => Object.values(next).forEach((u) => URL.revokeObjectURL(u));
   }, [records]);
-  const label = (r: BaselineRecord) => (r.kind === "listening" ? T.listening : r.kind === "reading" ? T.reading : T.spTitle);
+  const label = (r: BaselineRecord) => `${r.kind === "listening" ? T.listening : r.kind === "reading" ? T.reading : T.spTitle}${r.source === "polyglot" ? ` · ${T.mockTag}` : r.source === "official" ? ` · ${T.officialTag}` : ""}`;
   return (
     <section className="mt-5 rounded-3xl border border-white/10 bg-black/30 p-5">
       <h2 className="font-display text-xl">{T.history}</h2>
