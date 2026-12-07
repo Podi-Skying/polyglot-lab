@@ -10,6 +10,7 @@ import { LangSay } from "@/components/game/SayButton";
 import { CatVerdict } from "@/components/learning/CatVerdict";
 import { CoreImage } from "@/components/learning/CoreImage";
 import { SpeakDrill } from "@/components/learning/SpeakDrill";
+import { ReportButton } from "@/components/learning/ReportButton";
 import { CORE30, coreById, wordPattern, type CoreWord } from "@/data/core30";
 import { EMPTY, MAX_LEVEL, ROUND, buildQuestion, checkTyped, loadCore, mastered, recordAnswer, saveCore, todaysQueue, todaysWords, typeFor, type CoreProgress, type Question } from "@/lib/core30";
 
@@ -368,6 +369,7 @@ function Session({ p, today, T, zh, onAnswer, onExit }: { p: CoreProgress; today
           </div>
           {/* Say the sentence (or, for a picture question, the word's first example) out loud. */}
           <SpeakDrill key={`${w.id}-${q.type}-${q.sentence ?? ""}`} text={q.sentence ? (q.type === "logic" ? q.sentence : q.sentence.replace("___", q.answer)) : (w.ladder[0]?.en ?? w.id)} />
+          <ReportButton key={`r${w.id}-${q.type}`} text={q.sentence ?? q.prompt} context={`Core 30: ${w.id} · ${q.type} · answer: ${q.answer}`} />
           <button type="button" className={`${realmPrimary} w-full sm:w-auto`} onClick={next}>
             {T.next}
           </button>

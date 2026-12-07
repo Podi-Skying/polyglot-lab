@@ -24,7 +24,7 @@ const SIDE = [
   { href: "/collection/", key: "cardBook", icon: SquareLibrary, match: ["/collection/"] },
   { href: "/stats/", key: "growth", icon: BarChart3, match: ["/stats/"] },
 ] as const;
-const GEAR = { href: "/settings/", key: "settings", match: ["/settings/", "/languages/"] } as const;
+const GEAR = { href: "/settings/", key: "settings", match: ["/settings/", "/languages/", "/reports/"] } as const;
 
 function isActive(pathname: string, match: readonly string[]) {
   const p = pathname.endsWith("/") ? pathname : `${pathname}/`;

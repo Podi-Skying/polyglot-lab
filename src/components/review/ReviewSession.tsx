@@ -28,6 +28,7 @@ import { masteryMap, type CardMastery } from "@/lib/cards/mastery";
 import { CardEvolution } from "@/components/fx/CardEvolution";
 import { recordCardAttempt } from "@/lib/db/cards";
 import { RetypeDrill } from "@/components/learning/RetypeDrill";
+import { ReportButton } from "@/components/learning/ReportButton";
 import { checkWord, wordTest, type WordTest } from "@/lib/review/wordTest";
 import { TodayNext } from "@/components/learning/RoundReport";
 import { CatVerdict } from "@/components/learning/CatVerdict";
@@ -392,6 +393,7 @@ export function ReviewSession({
                   <Button type="submit" variant="primary" className="mt-5 w-full">
                     {WORD_QUIZ.next}
                   </Button>
+                  <ReportButton key={current.card.id} className="mt-2" text={test.sentence ?? test.cue ?? current.item.word} context={`Card: ${current.item.word} · review`} />
                 </>
               )}
             </form>

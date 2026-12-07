@@ -8,6 +8,7 @@ import { RealmFrame, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { art } from "@/components/game/Art";
 import { LangSay } from "@/components/game/SayButton";
 import { SpeakDrill } from "@/components/learning/SpeakDrill";
+import { ReportButton } from "@/components/learning/ReportButton";
 import { CatVerdict } from "@/components/learning/CatVerdict";
 import { shuffle } from "@/lib/cards/battle";
 import { preloadClips } from "@/lib/speech/speak";
@@ -333,6 +334,7 @@ function Shift({ tables, T, onDone, onAgain, onLobby }: { tables: Table[]; T: Tx
             const line = step.kind === "choose" ? step.options.find((o) => o.grade === "best")?.text : step.kind === "type" ? step.answer : undefined;
             return line ? <SpeakDrill key={`${ti}-${si}`} text={line} /> : null;
           })()}
+          <ReportButton key={`r${ti}-${si}`} text={step.guest} context={`${table.title} · step ${si + 1}`} />
           <button type="button" className={`${realmPrimary} w-full sm:w-auto`} onClick={next}>
             {T.next}
           </button>

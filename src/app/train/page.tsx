@@ -36,6 +36,7 @@ import { computeExp } from "@/lib/game/progress";
 import { CatVerdict } from "@/components/learning/CatVerdict";
 import { WordStudyPanel } from "@/components/learning/WordStudyPanel";
 import { RetypeDrill } from "@/components/learning/RetypeDrill";
+import { ReportButton } from "@/components/learning/ReportButton";
 import { FixIntro, RoundReport, TodayNext, type ReportRow } from "@/components/learning/RoundReport";
 
 export default function TrainPage() {
@@ -614,6 +615,7 @@ function Training() {
               <button type="button" onClick={next} className={`${realmPrimary} mt-3 w-full`} autoFocus={!retype}>
                 {index + 1 >= round.questions.length && (round.fixAdded || misses.length === 0) ? G.finish : G.next}
               </button>
+              {q.kind !== "passage" && <ReportButton key={index} className="mt-2" text={q.sentence ?? q.prompt ?? card.word} context={`Card: ${card.word} · ${q.type} · expected: ${q.answerText}`} />}
             </div>
           )}
         </section>

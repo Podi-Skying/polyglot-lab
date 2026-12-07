@@ -23,6 +23,8 @@ const MORE = {
     goal: "每日目標",
     advanced: "進階",
     languagesHint: "目標程度、學習目標、開始日期、各種學習方式的時間分配",
+    reports: "你的回報",
+    reportsHint: "用「Something's off?」標記的怪句子，可一次複製給我修正",
     privacy: "不登入也能用；登入後資料只存在你自己的 Google 雲端硬碟。沒有廣告、不收集個人資料。",
   },
   en: {
@@ -30,6 +32,8 @@ const MORE = {
     goal: "Daily goal",
     advanced: "Advanced",
     languagesHint: "Target level, goal, start date and how time splits between methods",
+    reports: "Your reports",
+    reportsHint: "Lines you flagged with \"Something's off?\", ready to copy and send",
     privacy: "Works without an account; signed in, your data stays in your own Google Drive. No ads, no personal data collected.",
   },
 } as const;
@@ -218,6 +222,13 @@ export default function SettingsPage() {
               <input type="checkbox" className="size-5 accent-[var(--primary)]" checked={settings.showStreak} onChange={(e) => updateSettings({ showStreak: e.target.checked })} />
             </label>
             <SpeechCheckSwitch />
+            <Link href="/reports/" className="flex min-h-11 items-center justify-between rounded-xl border border-border px-4 text-sm hover:bg-surface-muted">
+              <span>
+                <span className="block font-medium">{X.reports}</span>
+                <span className="block text-xs text-muted">{X.reportsHint}</span>
+              </span>
+              <span aria-hidden className="text-muted">›</span>
+            </Link>
             <Link href="/languages/" className="flex min-h-11 items-center justify-between rounded-xl border border-border px-4 text-sm hover:bg-surface-muted">
               <span>
                 <span className="block font-medium">{t.languages.title}</span>
