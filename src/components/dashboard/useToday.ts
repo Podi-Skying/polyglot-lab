@@ -27,6 +27,7 @@ import { useActiveLang } from "@/lib/activeLang";
 import { addDays, parseDateKey } from "@/lib/dates";
 import { isRestDay } from "@/lib/scheduling/plan";
 import { buildTaskHints } from "@/lib/review/hints";
+import { baselineDB, retestDate } from "@/lib/baseline";
 import { countEvidence, taskEvidence } from "@/lib/evidence/tasks";
 import { nextStep } from "@/lib/evidence/start";
 
@@ -45,6 +46,8 @@ export function useToday() {
   const en = lang === "en";
   // The Core 30's daily practice lives in this browser's storage: how many words are left today.
   const [core, setCore] = useState<{ left: number; total: number } | null>(null);
+  // The baseline retest (lib/baseline): due four weeks after the first result.
+  const retestOn = useLiveQuery(async () => retestDate(await baselineDB().records.toArray(), addDays), []);
   useEffect(() => {
     const p = loadCore();
     setCore({ left: todaysQueue(p, today).length, total: todaysWords(p, today).ids.length });
@@ -284,6 +287,9 @@ export function useToday() {
       href: rs.gate.open ? `/boss/?id=${boss.id}` : nextGoal.href,
     });
   // The main quest is not repeated as a side quest.
+  // The retest day comes first, and isn't folded away by the daily time budget.
+  if (retestOn && retestOn <= today)
+    side.unshift({ kind: "retest", title: locale === "en" ? "Retest day" : "今天是重測日", detail: locale === "en" ? "Take the baseline test again: listening, reading, speaking" : "再做一次基準測試：聽力、閱讀、口說", href: "/baseline/" });
   let sideQuests = side.filter((x) => x.href !== quest?.href).slice(0, 2);
   // The daily time budget (settings.stopAtTarget): once today's study time reaches the target, nothing
   // more is offered today.
@@ -292,11 +298,11 @@ export function useToday() {
   const timeUp = settings.stopAtTarget !== false && targetMinutes > 0 && usedMinutes >= targetMinutes;
   if (timeUp) {
     quest = null;
-    sideQuests = [];
+    sideQuests = sideQuests.filter((x) => x.kind === "retest");
   }
   // For the rest state: what comes due tomorrow.
   const tomorrow = addDays(today, 1);
   const tomorrowDue = data.cards.filter((c) => activeIds.has(c.languageId) && c.dueDate > today && c.dueDate <= tomorrow && !(c.itemType === "vocabulary" && !data.mastery.get(c.itemId)?.attempts)).length;
 
-  return { data, dateLabel, H, player, rest, realms, quest, hints, hasCards, sideQuests, tomorrowDue, nextGoal, activeLanguages, en, lang, settings, today, usedMinutes, targetMinutes, timeUp };
+  return { data, dateLabel, H, player, rest, realms, quest, hints, hasCards, sideQuests, tomorrowDue, nextGoal, activeLanguages, en, lang, settings, today, usedMinutes, targetMinutes, timeUp, retestOn: retestOn ?? null };
 }

@@ -48,6 +48,19 @@ export const baselineDB = () => (db ??= new BaselineDB());
 
 export const RETEST_DAYS = 28;
 
+/**
+ * Kai's revamp, item E: four weeks with no new features (bug and content fixes only), then the retest.
+ * The freeze runs from the day the revamp shipped to the retest day.
+ */
+export const FREEZE_START = "2026-12-07";
+
+/** The retest day: four weeks after the first baseline result, or null before there is one. Pure. */
+export function retestDate(records: { date: string }[], addDays: (d: string, n: number) => string): string | null {
+  if (!records.length) return null;
+  const first = records.reduce((a, r) => (r.date < a ? r.date : a), records[0].date);
+  return addDays(first, RETEST_DAYS);
+}
+
 /* ---------------------------------- bands ---------------------------------- */
 
 /** [lowest raw score out of 40, band]: the commonly published conversion, approximate. */

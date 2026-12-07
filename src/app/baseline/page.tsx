@@ -9,7 +9,7 @@ import { RealmFrame, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { useAppData } from "@/components/layout/AppProvider";
 import { addDays } from "@/lib/dates";
 import { newId } from "@/lib/id";
-import { CUE_CARDS, RETEST_DAYS, bandFor, baselineDB, recorderMime, speechStats, type BaselineRecord, type Module } from "@/lib/baseline";
+import { CUE_CARDS, FREEZE_START, bandFor, retestDate, baselineDB, recorderMime, speechStats, type BaselineRecord, type Module } from "@/lib/baseline";
 
 /**
  * The baseline test page (lib/baseline.ts): listening and reading on the official IELTS samples with a
@@ -25,6 +25,7 @@ const TEXT = {
     title: "Baseline test",
     lore: "An outside measure of your English, so progress isn't judged by the app's own points. Take it today, then again on the retest day, the same way.",
     retest: "Retest on {date}",
+    freeze: "Feature freeze until {date}: only fixes, no new features, so the retest measures your progress, not changes to the app.",
     firstTime: "Take your first baseline today. The retest date appears once it's saved.",
     lrTitle: "Listening and reading",
     lrBody: "Take them here: timed, marked for you, and saved with an approximate band.",
@@ -79,6 +80,7 @@ const TEXT = {
     title: "基準測試",
     lore: "用外部標準量你的英文，進步與否不看 app 自己給的分數。今天做一次，重測日再用同樣方式做一次。",
     retest: "重測日：{date}",
+    freeze: "功能凍結到 {date}：這段期間只修錯誤、不加新功能，讓重測量到的是你的進步，而不是 app 的改變。",
     firstTime: "今天先做第一次基準測試，存檔後會顯示重測日。",
     lrTitle: "聽力與閱讀",
     lrBody: "直接在這裡作答：自動計時、自動批改，存下分數和約略 band。",
@@ -150,7 +152,7 @@ export default function BaselinePage() {
       localStorage.setItem(MODULE_KEY, m);
     } catch {}
   };
-  const first = records?.length ? records[records.length - 1].date : null;
+  const retestOn = records ? retestDate(records, addDays) : null;
 
   return (
     <RealmFrame backdrop={false}>
@@ -160,7 +162,8 @@ export default function BaselinePage() {
       <section className="mt-2 rounded-3xl border border-[var(--primary)]/30 bg-black/30 p-5 sm:p-7">
         <h1 className="font-display text-2xl sm:text-3xl">{T.title}</h1>
         <p className="mt-2 max-w-2xl text-sm text-text/85">{T.lore}</p>
-        <p className="mt-3 text-sm font-medium text-[var(--gold)]">{first ? fmt(T.retest, { date: addDays(first, RETEST_DAYS) }) : T.firstTime}</p>
+        <p className="mt-3 text-sm font-medium text-[var(--gold)]">{retestOn ? fmt(T.retest, { date: retestOn }) : T.firstTime}</p>
+        {retestOn && today >= FREEZE_START && today < retestOn && <p className="mt-1 text-xs text-muted">{fmt(T.freeze, { date: retestOn })}</p>}
       </section>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-2">

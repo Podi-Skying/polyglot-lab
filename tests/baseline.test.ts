@@ -79,3 +79,13 @@ describe("reading mock tests", () => {
       }
   });
 });
+
+import { retestDate } from "@/lib/baseline";
+import { addDays } from "@/lib/dates";
+
+describe("retest date", () => {
+  it("is four weeks after the first result", () => {
+    expect(retestDate([], addDays)).toBeNull();
+    expect(retestDate([{ date: "2026-12-09" }, { date: "2026-12-07" }], addDays)).toBe("2027-01-04");
+  });
+});
