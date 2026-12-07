@@ -5,8 +5,9 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Play, Zap } from "lucide-react";
-import { langIdOf, useActiveLang } from "@/lib/activeLang";
+import { ArrowLeftRight, Play, X, Zap } from "lucide-react";
+import { langIdOf, setActiveLang, useActiveLang, type ActiveLang } from "@/lib/activeLang";
+import { openPortal } from "@/components/fx/PortalTransition";
 import { useAppData } from "@/components/layout/AppProvider";
 import { Button, Card, Disclosure, LanguageDot, PageHeader } from "@/components/ui";
 import { ReviewSession } from "@/components/review/ReviewSession";
@@ -17,6 +18,22 @@ import { interleave, resolveCards, type ReviewItem } from "@/lib/review/queue";
 
 const HIDDEN_MOMENTS = [30, 60, 180];
 
+/** Shown when the portal changes during a review: the old language's session stops, its answers stay saved. */
+const SWITCHED = {
+  en: {
+    left: { en: "English", ja: "Japanese" },
+    saved: "You stepped through the portal, so your {lang} review stopped here. Every answer you gave is saved.",
+    back: "Back to {lang} review",
+    dismiss: "Dismiss",
+  },
+  "zh-Hant": {
+    left: { en: "英文", ja: "日文" },
+    saved: "你穿過了傳送門，{lang}複習先停在這裡。已經作答的都存好了。",
+    back: "回去繼續{lang}複習",
+    dismiss: "關閉",
+  },
+} as const;
+
 export default function ReviewPage() {
   return (
     <Suspense>
@@ -26,14 +43,27 @@ export default function ReviewPage() {
 }
 
 function Review() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const L = t.learn;
+  const S = SWITCHED[locale === "en" ? "en" : "zh-Hant"];
   const { languages, settings, today } = useAppData();
   const params = useSearchParams();
   // The chosen portal's language; a ?lang= link still picks one explicitly.
-  const active = langIdOf(languages, useActiveLang());
+  const portal = useActiveLang();
+  const active = langIdOf(languages, portal);
   const lang = params.get("lang") ?? active ?? "all";
-  const [session, setSession] = useState<{ items: ReviewItem[]; deadlineMs?: number; short?: boolean } | null>(null);
+  const [session, setSession] = useState<{ items: ReviewItem[]; deadlineMs?: number; short?: boolean; lang: string; portal: ActiveLang } | null>(null);
+  // A review belongs to the portal it started in. Stepping through to the other portal mid-review stops it
+  // (each answer is saved as it is given) and offers the way back, instead of leaving English questions
+  // standing in the Japanese world.
+  const [left, setLeft] = useState<ActiveLang | null>(null);
+  const [resume, setResume] = useState(false);
+  useEffect(() => {
+    if (session && session.lang !== lang) {
+      setLeft(session.portal);
+      setSession(null);
+    }
+  }, [lang, session]);
   const autoStart = params.get("start");
   const autoStarted = useRef(false);
 
@@ -50,6 +80,14 @@ function Review() {
     start(autoStart === "quick" ? 300 : undefined, autoStart === "quick");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, autoStart]);
+  // Back through the portal: once the old language is active again, its review picks up where it stopped.
+  useEffect(() => {
+    if (!resume || !data || portal !== left) return;
+    setResume(false);
+    setLeft(null);
+    start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resume, data, portal, left]);
 
   if (!data) return <Loading label={t.loading} />;
 
@@ -68,7 +106,10 @@ function Review() {
       // Hidden Moments with nothing due: review the soonest-due cards early.
       items = interleave([...inLang].sort(sortByDue).slice(0, 30));
     }
-    if (items.length) setSession({ items, deadlineMs: deadlineSeconds ? deadlineSeconds * 1000 : undefined, short });
+    if (items.length) {
+      setLeft(null);
+      setSession({ items, deadlineMs: deadlineSeconds ? deadlineSeconds * 1000 : undefined, short, lang, portal });
+    }
   }
 
   if (session) {
@@ -93,6 +134,29 @@ function Review() {
       <PageHeader
         title={L.review.title}
       />
+
+      {left && left !== portal && (
+        <div role="status" className="realm-rise mx-auto mb-5 flex max-w-2xl items-start gap-3 rounded-2xl border border-[var(--gold)]/35 bg-black/40 p-4 backdrop-blur">
+          <ArrowLeftRight className="mt-0.5 size-5 shrink-0 text-[var(--gold)]" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm text-text/90">{fmt(S.saved, { lang: S.left[left] })}</p>
+            <Button
+              variant="secondary"
+              className="mt-3"
+              onClick={(e) => {
+                const back = left;
+                setResume(true);
+                openPortal({ lang: back, from: e.currentTarget, onCovered: () => setActiveLang(back) });
+              }}
+            >
+              {fmt(S.back, { lang: S.left[left] })}
+            </Button>
+          </div>
+          <button type="button" onClick={() => setLeft(null)} aria-label={S.dismiss} className="-m-2 flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:text-text">
+            <X className="size-4" aria-hidden />
+          </button>
+        </div>
+      )}
 
       {data.length === 0 ? (
         <Card className="py-10 text-center">
