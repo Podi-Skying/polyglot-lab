@@ -27,6 +27,7 @@ import { getDB } from "@/lib/db";
 import { masteryMap, type CardMastery } from "@/lib/cards/mastery";
 import { CardEvolution } from "@/components/fx/CardEvolution";
 import { recordCardAttempt } from "@/lib/db/cards";
+import { RetypeDrill } from "@/components/learning/RetypeDrill";
 import { checkWord, wordTest, type WordTest } from "@/lib/review/wordTest";
 import { TodayNext } from "@/components/learning/RoundReport";
 import { CatVerdict } from "@/components/learning/CatVerdict";
@@ -371,6 +372,8 @@ export function ReviewSession({
                       {verdict === "right" ? WORD_QUIZ.correct : fmt(verdict === "revealed" ? WORD_QUIZ.revealed : WORD_QUIZ.wrong, { a: current.item.word })}
                     </CatVerdict>
                   </div>
+                  {/* Missed or shown: type the word right once, straight away (practice only, not recorded). */}
+                  {verdict !== "right" && <RetypeDrill key={current.card.id} target={current.item.word} lang={lang?.code} onDone={nextAfterTest} />}
                   <div className="mt-4 border-t border-border pt-4">
                     <p className="flex items-center gap-1 text-2xl font-semibold" lang={lang?.code}>
                       <span className="min-w-0 break-words">

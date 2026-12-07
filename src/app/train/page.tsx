@@ -35,6 +35,7 @@ import { useFxText } from "@/components/fx/text";
 import { computeExp } from "@/lib/game/progress";
 import { CatVerdict } from "@/components/learning/CatVerdict";
 import { WordStudyPanel } from "@/components/learning/WordStudyPanel";
+import { RetypeDrill } from "@/components/learning/RetypeDrill";
 import { FixIntro, RoundReport, TodayNext, type ReportRow } from "@/components/learning/RoundReport";
 
 export default function TrainPage() {
@@ -385,6 +386,8 @@ function Training() {
   const meta = QUESTION_TYPES[q.type];
   const title = q.instruction ?? meta.instruction;
   const listening = !!q.speak;
+  // A missed typed answer gets a retype box under the verdict.
+  const retype = q.kind === "type" && !!feedback && feedback.verdict !== "correct" && feedback.verdict !== "assisted";
   const sayLang = card.languageId === "lang-ja" ? "ja" : "en";
 
   return (
@@ -564,6 +567,8 @@ function Training() {
                           ? fmt(G.revealed, { w: feedback.word })
                           : fmt(G.wrong, { w: feedback.word })}
               </CatVerdict>
+              {/* A missed typed answer: type it right once, straight away (practice only, not recorded). */}
+              {retype && <RetypeDrill key={`${index}-${q.answerText}`} target={q.answerText} lang="en" onDone={next} />}
               {/* Only when the saved answers, replayed, put the card on a higher Box than before this answer. */}
               {(() => {
                 const after = feedback.cardId ? data.mastery.get(feedback.cardId) : undefined;
@@ -606,7 +611,7 @@ function Training() {
                   )}
                 </div>
               )}
-              <button type="button" onClick={next} className={`${realmPrimary} mt-3 w-full`} autoFocus>
+              <button type="button" onClick={next} className={`${realmPrimary} mt-3 w-full`} autoFocus={!retype}>
                 {index + 1 >= round.questions.length && (round.fixAdded || misses.length === 0) ? G.finish : G.next}
               </button>
             </div>
