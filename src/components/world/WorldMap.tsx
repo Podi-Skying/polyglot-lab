@@ -36,7 +36,7 @@ const TEXT = {
     joins: "收進 {place}",
     discover: "探索新字", mailbox: "投遞郵箱",
     restaurant: "港灣餐廳", restaurantKicker: "挑戰 · 英文情境", restaurantBody: "到 Kwan Ho 當一班服務生：招呼客人、處理過敏和特殊要求、推薦菜和酒。", restaurantGo: "去上班",
-    animals: "塔州動物圖鑑",
+    animals: "塔州動物圖鑑", baseline: "基準測試（每 4 週）",
     core: "英文核心 30 字（每日）",
     bounty: "每日任務", bountyGo: "接下任務", bountyNone: "今天的懸賞都完成了，明天再來看看。",
     legend: "圖示說明",
@@ -52,7 +52,7 @@ const TEXT = {
     joins: "Joins {place}",
     discover: "Find new words", mailbox: "Word mailbox",
     restaurant: "Harbour Restaurant", restaurantKicker: "Challenge · English in real life", restaurantBody: "Work a shift as a waiter at Kwan Ho: greet guests, handle allergies and special requests, recommend dishes and wine.", restaurantGo: "Start a shift",
-    animals: "Tasmanian animals",
+    animals: "Tasmanian animals", baseline: "Baseline test (every 4 weeks)",
     core: "The Core 30 (daily)",
     bounty: "Daily quest", bountyGo: "Take the quest", bountyNone: "Every bounty is done for today. Come back tomorrow.",
     legend: "Map key",
@@ -237,6 +237,9 @@ export function WorldMap() {
         </Link>
         <Link href="/animals/" className={nodeLink}>
           {M.animals}
+        </Link>
+        <Link href="/baseline/" className={nodeLink}>
+          {M.baseline}
         </Link>
       </Panel>
     ),
