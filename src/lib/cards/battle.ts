@@ -3,6 +3,7 @@ import type { BossDef, BossQuestion, QuestionType, ThemeDef } from "@/data/realm
 import { themeCardId } from "@/data/realms";
 import type { CardMastery } from "./mastery";
 import { checkAnswer, type AnswerVerdict } from "./answer";
+import { synonymsOf } from "@/data/synonyms";
 
 /* ---------------------------------- gate ---------------------------------- */
 
@@ -116,7 +117,8 @@ export function acceptedFor(theme: ThemeDef, q: BossQuestion): string[] {
 
 export function judge(theme: ThemeDef, q: BossQuestion, answer: string): AnswerVerdict {
   if (q.type === "context_selection") return answer === q.answer ? "correct" : "wrong";
-  return checkAnswer(answer, acceptedFor(theme, q));
+  const w = theme.words.find((x) => x.key === q.answer);
+  return checkAnswer(answer, acceptedFor(theme, q), synonymsOf(w?.word ?? q.answer));
 }
 
 /** Options for a selection question: the answer and its listed distractors, shuffled. */

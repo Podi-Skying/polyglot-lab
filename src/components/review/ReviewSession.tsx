@@ -29,7 +29,7 @@ import { CardEvolution } from "@/components/fx/CardEvolution";
 import { recordCardAttempt } from "@/lib/db/cards";
 import { RetypeDrill } from "@/components/learning/RetypeDrill";
 import { ReportButton } from "@/components/learning/ReportButton";
-import { checkWord, wordTest, type WordTest } from "@/lib/review/wordTest";
+import { checkWord, isSynonymAnswer, wordTest, type WordTest } from "@/lib/review/wordTest";
 import { TodayNext } from "@/components/learning/RoundReport";
 import { CatVerdict } from "@/components/learning/CatVerdict";
 import { WordStudyPanel } from "@/components/learning/WordStudyPanel";
@@ -44,6 +44,7 @@ const WORD_QUIZ = {
   giveUp: "Show answer",
   correct: "Correct",
   wrong: "Not quite. The word is: {a}",
+  synonym: "Also right! This card's word is: {a}",
   revealed: "The word is: {a}",
   next: "Next",
   listen: "Listen",
@@ -88,7 +89,7 @@ export function ReviewSession({
   const [mistakeCat, setMistakeCat] = useState<MistakeCategory>("grammar");
   const [mistakeSaved, setMistakeSaved] = useState(false);
   /** A word card's review is a typed test; its result, once checked. */
-  const [verdict, setVerdict] = useState<"right" | "wrong" | "revealed" | null>(null);
+  const [verdict, setVerdict] = useState<"right" | "synonym" | "wrong" | "revealed" | null>(null);
   // Cards remembered in a row and the cat's reaction to the last one: display only, they change no schedule.
   const [streak, setStreak] = useState(0);
   const [mood, setMood] = useState<Mood>(null);
@@ -171,6 +172,17 @@ export function ReviewSession({
       try {
         const card = current.item;
         const ok = !gaveUp && checkWord(card, answer);
+        // Another word that fits (Kai, 2026-12-08): right, but not the card's word. Nothing is recorded, so the
+        // card neither moves up nor down.
+        if (!gaveUp && !ok && isSynonymAnswer(card, answer)) {
+          setVerdict("synonym");
+          setRevealed(true);
+          const nextStreak = streak + 1;
+          setStreak(nextStreak);
+          setMood({ kind: "happy", key: ++moodKey.current });
+          requestAnimationFrame(() => fx.success(document.getElementById("word-answer"), null, nextStreak));
+          return;
+        }
         const before = await savedMastery(card.id);
         await recordCardAttempt({
           cardId: card.id,
@@ -347,7 +359,7 @@ export function ReviewSession({
               <input
                 id="word-answer"
                 lang={lang?.code}
-                className={`${inputClass} ${verdict === "right" ? "border-success" : verdict ? "border-error" : ""}`}
+                className={`${inputClass} ${verdict === "right" || verdict === "synonym" ? "border-success" : verdict ? "border-error" : ""}`}
                 value={answer}
                 onChange={(e) => setAnswer(e.target.value)}
                 readOnly={revealed}
@@ -369,12 +381,12 @@ export function ReviewSession({
               ) : (
                 <>
                   <div className="mt-3">
-                    <CatVerdict tone={verdict === "right" ? "correct" : (verdict ?? "wrong")}>
-                      {verdict === "right" ? WORD_QUIZ.correct : fmt(verdict === "revealed" ? WORD_QUIZ.revealed : WORD_QUIZ.wrong, { a: current.item.word })}
+                    <CatVerdict tone={verdict === "right" ? "correct" : verdict === "synonym" ? "assisted" : (verdict ?? "wrong")}>
+                      {verdict === "right" ? WORD_QUIZ.correct : fmt(verdict === "revealed" ? WORD_QUIZ.revealed : verdict === "synonym" ? WORD_QUIZ.synonym : WORD_QUIZ.wrong, { a: current.item.word })}
                     </CatVerdict>
                   </div>
                   {/* Missed or shown: type the word right once, straight away (practice only, not recorded). */}
-                  {verdict !== "right" && <RetypeDrill key={current.card.id} target={current.item.word} lang={lang?.code} onDone={nextAfterTest} />}
+                  {verdict !== "right" && verdict !== "synonym" && <RetypeDrill key={current.card.id} target={current.item.word} lang={lang?.code} onDone={nextAfterTest} />}
                   <div className="mt-4 border-t border-border pt-4">
                     <p className="flex items-center gap-1 text-2xl font-semibold" lang={lang?.code}>
                       <span className="min-w-0 break-words">

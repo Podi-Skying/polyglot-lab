@@ -539,6 +539,7 @@ export const learnZh = {
     correctAssisted: "答對了（用了提示，不計入熟練度）",
     passageMissed: "有幾個空格不對，看看下面的短文。",
     typo: "差一個字母。正確拼法：{w}",
+    synonym: "也對！這張卡的字是 {w}",
     wrong: "答案是 {w}",
     revealed: "答案是 {w}。這題記為看過答案。",
     next: "下一題",

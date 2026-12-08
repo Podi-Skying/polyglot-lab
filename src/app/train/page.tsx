@@ -65,7 +65,7 @@ function missOf(q: TrainingQuestion, card: Vocabulary): Miss {
   return { cardId: card.id, key: q.id, text, note, type: q.type };
 }
 
-type Feedback = { verdict: "correct" | "assisted" | "typo" | "wrong" | "revealed"; word: string; picked?: string; levelBefore?: MasteryLevel; cardId?: string };
+type Feedback = { verdict: "correct" | "assisted" | "synonym" | "typo" | "wrong" | "revealed"; word: string; picked?: string; levelBefore?: MasteryLevel; cardId?: string };
 
 function Training() {
   const { t } = useI18n();
@@ -206,8 +206,18 @@ function Training() {
   const submit = async (value: string, revealed = false) => {
     if (!q || !card || feedback) return;
     const levelBefore = data.mastery.get(card.id)?.level ?? 1;
-    const verdict = revealed ? "wrong" : q.kind === "choose" ? (value === q.answerKey ? "correct" : "wrong") : checkAnswer(value, q.accepted);
+    const verdict = revealed ? "wrong" : q.kind === "choose" ? (value === q.answerKey ? "correct" : "wrong") : checkAnswer(value, q.accepted, q.synonyms);
     const isCorrect = verdict === "correct";
+    // Another word that fits (Kai, 2026-12-08): right, so no miss, but not the card's word, so nothing is
+    // recorded and the card neither moves up nor down.
+    if (verdict === "synonym") {
+      if (!fixing) setScore((s) => s + 1);
+      setFeedback({ verdict: "synonym", word: q.answerText, levelBefore, cardId: card.id });
+      const combo = react("synonym");
+      requestAnimationFrame(() => playVerdict("synonym", combo));
+      if (q.kind === "type") word.play(undefined, true);
+      return;
+    }
     await recordCardAttempt({
       cardId: q.cardId,
       languageId: card.languageId,
@@ -241,11 +251,11 @@ function Training() {
     const answerEl = document.querySelector("[data-fx-answer]");
     const mark = document.querySelector("[data-fx-mark]");
     if (verdict === "correct") fx.success(answerEl, mark, combo);
-    else if (verdict === "assisted") fx.success(answerEl);
+    else if (verdict === "assisted" || verdict === "synonym") fx.success(answerEl);
     else fx.error(answerEl, mark);
   };
 
-  const react = (verdict: Feedback["verdict"]) => quest.react(verdict === "typo" ? "wrong" : verdict);
+  const react = (verdict: Feedback["verdict"]) => quest.react(verdict === "typo" ? "wrong" : verdict === "synonym" ? "assisted" : verdict);
 
   /** Passage Cloze: each gap is an answer about its own card. */
   const submitPassage = async (picks: string[]) => {
@@ -388,7 +398,7 @@ function Training() {
   const title = q.instruction ?? meta.instruction;
   const listening = !!q.speak;
   // A missed typed answer gets a retype box under the verdict.
-  const retype = q.kind === "type" && !!feedback && feedback.verdict !== "correct" && feedback.verdict !== "assisted";
+  const retype = q.kind === "type" && !!feedback && feedback.verdict !== "correct" && feedback.verdict !== "assisted" && feedback.verdict !== "synonym";
   const sayLang = card.languageId === "lang-ja" ? "ja" : "en";
 
   return (
@@ -524,7 +534,7 @@ function Training() {
                 spellCheck={false}
                 placeholder={hint ? fmt(G.hintShown, { c: q.accepted[0][0] }) : G.yourAnswer}
                 className={`h-14 w-full rounded-xl border bg-black/30 px-4 text-xl text-text placeholder:text-muted focus:border-[var(--primary)] focus:outline-none ${
-                  !feedback ? "border-white/15" : feedback.verdict === "correct" || feedback.verdict === "assisted" ? "border-[var(--success)]" : "border-[var(--error)]"
+                  !feedback ? "border-white/15" : feedback.verdict === "correct" || feedback.verdict === "assisted" || feedback.verdict === "synonym" ? "border-[var(--success)]" : "border-[var(--error)]"
                 }`}
               />
               {!feedback && (
@@ -551,8 +561,8 @@ function Training() {
             <div className="realm-rise mt-5" aria-live="polite">
               {/* The cat answers beside the verdict: cheer, "oops", or the teacher showing the answer. */}
               <CatVerdict
-                tone={feedback.verdict === "typo" ? "wrong" : feedback.verdict}
-                lang={feedback.verdict === "correct" || feedback.verdict === "assisted" ? undefined : "en"}
+                tone={feedback.verdict === "typo" ? "wrong" : feedback.verdict === "synonym" ? "assisted" : feedback.verdict}
+                lang={feedback.verdict === "correct" || feedback.verdict === "assisted" || feedback.verdict === "synonym" ? undefined : "en"}
               >
                 {q.kind === "passage"
                   ? feedback.verdict === "correct"
@@ -562,7 +572,9 @@ function Training() {
                     ? G.correct
                     : feedback.verdict === "assisted"
                       ? G.correctAssisted
-                      : feedback.verdict === "typo"
+                      : feedback.verdict === "synonym"
+                        ? fmt(G.synonym, { w: feedback.word })
+                        : feedback.verdict === "typo"
                         ? fmt(G.typo, { w: feedback.word })
                         : feedback.verdict === "revealed"
                           ? fmt(G.revealed, { w: feedback.word })

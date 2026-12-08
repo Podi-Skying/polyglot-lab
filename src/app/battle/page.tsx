@@ -370,7 +370,9 @@ function Battle() {
                     <span data-fx-mark className="mr-1 inline-block" aria-hidden>
                       {result.correct ? "✓" : "✕"}
                     </span>
-                    {result.correct ? (
+                    {result.synonym ? (
+                      <span className="font-semibold text-[var(--success)]">{fmt(G.synonym, { w: word.word })} </span>
+                    ) : result.correct ? (
                       <span className="font-semibold text-[var(--success)]">{G.correctShort} </span>
                     ) : result.typo ? (
                       fmt(G.typo, { w: word.word })

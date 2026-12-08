@@ -534,6 +534,7 @@ export const learnEn: typeof learnZh = {
     correctAssisted: "Correct (with a hint, so it doesn't count towards mastery)",
     passageMissed: "Not all the gaps are right. Check the passage below.",
     typo: "One letter off. It's spelt {w}",
+    synonym: "Also right! This card's word is {w}",
     wrong: "The answer is {w}",
     revealed: "The answer is {w}. Recorded as revealed.",
     next: "Next",

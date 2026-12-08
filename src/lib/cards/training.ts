@@ -2,6 +2,7 @@ import type { CardActivity, CardSkill, Vocabulary } from "@/types";
 import { blankOut } from "./answer";
 import { THEMES } from "@/data/realms";
 import { IELTS_POOL } from "@/data/ieltsPool";
+import { areSynonyms, synonymsOf } from "@/data/synonyms";
 import { shuffle } from "./battle";
 import { nextSkillFor, type CardMastery } from "./mastery";
 import { adverbOf, adverbRule, comparativeOf, ingForm, misspellings, PARTICLES, phrasalParts, posOf, SUFFIXES, suffixOf, verbForms, verbRule } from "./wordForms";
@@ -106,6 +107,8 @@ export interface TrainingQuestion {
   answerKey?: string;
   /** Typed answers accepted as right. */
   accepted: string[];
+  /** Other words that fit (data/synonyms.ts): right, but neither raise nor lower the card. */
+  synonyms?: string[];
   /** The answer as shown in feedback. */
   answerText: string;
   /** Why the answer is what it is: a rule or a contrast, shown after the answer. English only. */
@@ -223,9 +226,13 @@ function base(c: Ctx, type: QuestionType, skill: CardSkill, activity: CardActivi
   };
 }
 
-/** Three other words for options, same part of speech where possible, none equal to the card's word. */
+/** Two words that could both be the answer: listed synonyms, or synonyms in either card's dictionary facts. */
+const tooClose = (a: Vocabulary, b: Vocabulary) =>
+  areSynonyms(a.word, b.word, a.dictionary?.synonyms) || (b.dictionary?.synonyms ?? []).some((w) => lower(w) === lower(a.word));
+
+/** Three other words for options, same part of speech where possible, none equal to the card's word or a synonym of it. */
 function distractors(c: Ctx, n = 3, filter: (v: Vocabulary) => boolean = () => true): Vocabulary[] {
-  const pool = c.others.filter(filter);
+  const pool = c.others.filter((o) => filter(o) && !tooClose(c.card, o));
   const same = pool.filter((o) => posOf(o.partOfSpeech) && posOf(o.partOfSpeech) === posOf(c.card.partOfSpeech));
   return shuffle(same.length >= n ? same : pool, c.rand).slice(0, n);
 }
@@ -240,7 +247,9 @@ const cloze: Gen = (c) => {
   // The example sentence keeps its old id, so answers recorded before stay the same context.
   const q = base(c, isCollocation ? "collocation-cloze" : "vocab-cloze", "application", "sentence_application", "type", i === 0 ? "" : String(i));
   const definition = usableDefinition(c.card);
-  return { ...q, sentence: blankOut(list[i]!, [c.card.word])!, prompt: isCollocation ? definition : undefined };
+  // Listed synonyms fit the card's own example (i = 0), not every sentence or collocation.
+  const synonyms = i === 0 ? synonymsOf(c.card.word) : [];
+  return { ...q, sentence: blankOut(list[i]!, [c.card.word])!, prompt: isCollocation ? definition : undefined, ...(synonyms.length ? { synonyms } : {}) };
 };
 
 /** Sentence Completion: pick the word for the gap. */
@@ -277,7 +286,8 @@ const contextualMeaning: Gen = (c) => {
 const definitionRecall: Gen = (c) => {
   const def = usableDefinition(c.card);
   if (!def) return null;
-  return { ...base(c, "definition-recall", "recall", c.delayed ? "delayed_review" : "recall", "type"), prompt: def };
+  const synonyms = synonymsOf(c.card.word);
+  return { ...base(c, "definition-recall", "recall", c.delayed ? "delayed_review" : "recall", "type"), prompt: def, ...(synonyms.length ? { synonyms } : {}) };
 };
 
 /** Meaning Discrimination: choose the word for a definition (kept rare: Kai prefers words in context). */
@@ -736,6 +746,8 @@ export function passageQuestion(cards: Vocabulary[], rand: () => number = Math.r
     .filter((b): b is NonNullable<typeof b> => !!b)
     // One word per gap: two cards with the same word would make the box ambiguous.
     .filter((b, i, list) => list.findIndex((x) => lower(x.answer) === lower(b.answer)) === i)
+    // Nor two synonyms: either word would fit either gap.
+    .filter((b, i, list) => !list.slice(0, i).some((x) => areSynonyms(x.answer, b.answer)))
     .slice(0, 4);
   if (blanks.length < 3) return null;
   return {

@@ -186,6 +186,8 @@ export async function startBattle(boss: BossDef, deck: Deck, today: string, db: 
 
 export interface BattleAnswerResult {
   correct: boolean;
+  /** Right with another word that fits, not the card's own: no card evidence. */
+  synonym: boolean;
   typo: boolean;
   damage: number;
   /** Hearts the explorer lost (wrong answers only). */
@@ -218,7 +220,9 @@ export async function answerBattle(
     if (!boss || !theme || !q) return null;
 
     const verdict = judge(theme, q, answer);
-    const correct = verdict === "correct";
+    // A synonym that fits (Kai, 2026-12-08) hits like a right answer, but isn't recorded on the card below.
+    const synonym = verdict === "synonym";
+    const correct = verdict === "correct" || synonym;
     const turn = resolveTurn(run, boss, q, correct, hintUsed);
     const damage = turn.damage;
     const cardId = themeCardId(boss.themeId, q.answer);
@@ -239,7 +243,7 @@ export async function answerBattle(
       createdAt: nowIso(),
     };
     await db.battleEvents.add(event);
-    await db.cardAttempts.add({
+    if (!synonym) await db.cardAttempts.add({
       id: newId(),
       cardId,
       languageId: run.languageId,
@@ -260,7 +264,7 @@ export async function answerBattle(
     // Rewards are settled here, once: the run is no longer in progress, so no later answer reaches this.
     if (next.status !== "in_progress") next = await finishBattle(next, boss, today, db);
     await db.battleRuns.put(next);
-    return { correct, typo: verdict === "typo", damage, playerDamage: turn.playerDamage, combo: turn.combo, multiplier: turn.multiplier, run: next };
+    return { correct, synonym, typo: verdict === "typo", damage, playerDamage: turn.playerDamage, combo: turn.combo, multiplier: turn.multiplier, run: next };
   });
 }
 

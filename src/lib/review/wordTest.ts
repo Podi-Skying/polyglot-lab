@@ -2,6 +2,7 @@ import type { Vocabulary } from "@/types";
 import { glossOf, isEnglishCard } from "@/lib/cards/gloss";
 import { JA_WORDS, jaKeyOf } from "@/data/japaneseVocab";
 import { acceptedForms, normalizeJa } from "@/lib/japanese/vocab";
+import { synonymsOf } from "@/data/synonyms";
 
 const CJK = /[㐀-鿿豈-﫿]/;
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -42,11 +43,17 @@ export function wordTest(card: Vocabulary): WordTest | null {
   return { cue, sentence };
 }
 
+const normEn = (s: string) => s.normalize("NFKC").toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, " ").trim().replace(/^[\s.,;:!?"]+|[\s.,;:!?"]+$/g, "");
+
+/** Another word that fits the card's meaning and sentence (data/synonyms.ts): right, but not the card's word. */
+export function isSynonymAnswer(card: Vocabulary, input: string): boolean {
+  if (!isEnglishCard(card)) return false;
+  const v = normEn(input);
+  return !!v && v !== normEn(card.word) && synonymsOf(card.word).includes(v);
+}
+
 export function checkWord(card: Vocabulary, input: string): boolean {
-  if (isEnglishCard(card)) {
-    const n = (s: string) => s.normalize("NFKC").toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, " ").trim().replace(/^[\s.,;:!?"]+|[\s.,;:!?"]+$/g, "");
-    return !!n(input) && n(input) === n(card.word);
-  }
+  if (isEnglishCard(card)) return !!normEn(input) && normEn(input) === normEn(card.word);
   const forms = new Set([...acceptedForms(card.word, card.pronunciation ?? card.word), normalizeJa(card.word)]);
   const v = normalizeJa(input);
   return !!v && forms.has(v);

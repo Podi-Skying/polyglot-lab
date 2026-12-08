@@ -23,18 +23,23 @@ function editDistance(a: string, b: string): number {
   return dp[b.length];
 }
 
-export type AnswerVerdict = "correct" | "typo" | "wrong";
+export type AnswerVerdict = "correct" | "synonym" | "typo" | "wrong";
 
 /**
  * Exact match against any accepted form. A one-letter slip on a longer word is
  * reported as "typo" so the feedback can say so, but it still isn't correct:
  * spelling is part of knowing the word.
+ *
+ * `synonyms` are other words that fit the same sentence (data/synonyms.ts): typed exactly, they are
+ * "synonym", right but not the card's word, so they cost nothing and gain nothing.
  */
-export function checkAnswer(input: string, accepted: string[]): AnswerVerdict {
+export function checkAnswer(input: string, accepted: string[], synonyms: string[] = []): AnswerVerdict {
   const a = normalizeAnswer(input);
   if (!a) return "wrong";
   const targets = accepted.map(normalizeAnswer).filter(Boolean);
   if (targets.includes(a)) return "correct";
+  const near = synonyms.map(normalizeAnswer).filter((s) => s && !targets.includes(s));
+  if (near.includes(a)) return "synonym";
   if (targets.some((t) => t.length >= 5 && editDistance(a, t) === 1)) return "typo";
   return "wrong";
 }
