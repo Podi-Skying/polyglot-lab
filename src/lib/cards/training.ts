@@ -4,7 +4,7 @@ import { THEMES } from "@/data/realms";
 import { IELTS_POOL } from "@/data/ieltsPool";
 import { areSynonyms, synonymsOf } from "@/data/synonyms";
 import { shuffle } from "./battle";
-import { CLOZE_PASSAGES, passageForKey, passageSegments, type ClozePassage } from "@/data/clozePassages";
+import { CLOZE_PASSAGES, passagesForKey, passageSegments, type ClozePassage } from "@/data/clozePassages";
 import { READING_ARTICLES } from "@/data/reading";
 import { SCHEMAS } from "@/data/schemas";
 import { CLOSE_GROUPS, DIALOGUES, GRADATIONS, HYPERNYMS, withArticle } from "@/data/questionData";
@@ -303,7 +303,7 @@ const gapSkill = (m: CardMastery | undefined): { skill: CardSkill; activity: Car
   m && nextSkillFor(m) === "application" ? { skill: "application", activity: "sentence_application" } : { skill: "recall", activity: "sentence_application" };
 
 /**
- * A written passage (data/clozePassages.ts) with a gap for each of its words the learner has met; the
+ * A written passage (data/clozePassages.ts, up to five gaps) with a gap for each of its words the learner has met; the
  * others stay printed, so nothing unseen is tested. `forCards` are the cards the question is about.
  */
 function passageFrom(x: ClozePassage, all: Vocabulary[], mastery: Map<string, CardMastery> | undefined, forCards: Set<string>, showHints: boolean) {
@@ -342,8 +342,10 @@ function passageFrom(x: ClozePassage, all: Vocabulary[], mastery: Map<string, Ca
  * the Reading Room uses its own article, the sentence before and after.
  */
 const summaryCompletion: Gen = (c, skill) => {
-  const x = passageForKey(lower(c.card.word));
-  if (!x) return readingCloze(c, skill);
+  // A word in two passages gets either, so it is met in more than one context.
+  const list = passagesForKey(lower(c.card.word));
+  if (!list.length) return readingCloze(c, skill);
+  const x = pickOne(list, c.rand);
   const all = [c.card, ...c.others];
   const passage = passageFrom(x, all, c.mastery, new Set([c.card.id]), true);
   const mine = passage.gaps.find((gp) => gp.cardId === c.card.id);

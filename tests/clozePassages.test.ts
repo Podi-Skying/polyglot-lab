@@ -27,13 +27,16 @@ const tried = (id: string, n = 1) =>
 const recallStage = (id: string): CardMastery => ({ ...tried(id), level: 2 as CardMastery["level"] });
 
 describe("summary completion passages", () => {
-  it("each passage has two or three gaps, each used once, for words in the IELTS pool", () => {
+  it("each passage is three sentences with five gaps, each used once, for five different IELTS pool words", () => {
     const keys = new Set(IELTS_POOL.map((w) => w.key));
     for (const x of CLOZE_PASSAGES) {
       const nums = passageSegments(x.text).filter((s) => typeof s === "number");
       expect(nums.sort()).toEqual(x.gaps.map((_, i) => i));
-      expect(x.gaps.length).toBeGreaterThanOrEqual(2);
-      expect(x.gaps.length).toBeLessThanOrEqual(3);
+      expect(x.gaps.length, x.id).toBe(5);
+      expect(new Set(x.gaps.map((g) => g.key)).size, x.id).toBe(5);
+      expect(fillPassage(x).split(/(?<=[.!?])\s+(?=[A-Z])/), x.id).toHaveLength(3);
+      // Gaps are numbered in reading order.
+      expect(passageSegments(x.text).filter((s) => typeof s === "number"), x.id).toEqual([0, 1, 2, 3, 4]);
       for (const g of x.gaps) {
         expect(keys.has(g.key), g.key).toBe(true);
         // The answer is a form of the word, not another word.
@@ -45,10 +48,11 @@ describe("summary completion passages", () => {
     }
   });
 
-  it("covers every IELTS pool word exactly once", () => {
+  it("covers every IELTS pool word in one or two passages", () => {
     const all = CLOZE_PASSAGES.flatMap((x) => x.gaps.map((g) => g.key));
-    expect(new Set(all).size).toBe(all.length);
     expect(new Set(all)).toEqual(new Set(IELTS_POOL.map((w) => w.key)));
+    for (const k of new Set(all)) expect(all.filter((x) => x === k).length, k).toBeLessThanOrEqual(2);
+    expect(CLOZE_PASSAGES).toHaveLength(34);
   });
 
   it("asks a pool word in its passage; words not met yet stay printed", () => {
@@ -75,7 +79,7 @@ describe("summary completion passages", () => {
     ]);
     const q = trainingQuestion(theory, mastery.get(theory.id), [theory, assume], { rand: () => 0, mastery });
     expect(q.passage!.gaps.map((g) => g.answer)).toEqual(["assumed", "theory"]);
-    expect(gapSentence(q, 1)).toMatch(/^According to a famous story, Galileo tested a different theory/);
+    expect(gapSentence(q, 1)).toMatch(/^For centuries, scholars simply assumed .* test this theory\.$/);
   });
 
   it("ends a round with a written passage when two of its words share one", () => {
