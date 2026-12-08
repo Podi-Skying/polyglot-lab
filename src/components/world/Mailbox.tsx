@@ -12,18 +12,34 @@ import { discoverItem } from "@/lib/db/cards";
 import { saveVocabulary } from "@/lib/db/learning";
 import { lookupWord } from "@/lib/dictionary";
 import { cefrLevel, loadCefr } from "@/lib/cefr";
-import { baseForms, judgeWord, loadPriority, pendingPriority, savePriority, withPriority } from "@/lib/mailbox";
+import { baseForms, isPhrase, judgeWord, loadPriority, pendingPriority, savePriority, withPriority } from "@/lib/mailbox";
 
 /**
  * The word mailbox's card (lib/mailbox.ts): type a word, post it, and hear back whether you've learned
  * it. A word that is new to you becomes a card and joins the priority list shown underneath.
+ *
+ * A phrase (more than one word) is different (Kai, 2026-12-08): "number two" or "nature calls" look easy,
+ * but the dictionary gives the words' plain meaning, not the phrase's. So a new phrase asks for its
+ * meaning in English (filled in from the dictionary when it has the phrase), an example sentence and an
+ * optional note in Chinese, then becomes an ordinary card that trains like any word. The English meaning is
+ * what questions use; the Chinese note stays in the card book.
  */
 
 const TEXT = {
   en: {
     title: "Word mailbox",
-    body: "Post a word you want to learn. I'll check whether you've met it; if it's new to you, it goes to the front of the line.",
-    placeholder: "e.g. scheme",
+    body: "Post a word or a phrase you want to learn. I'll check whether you've met it; if it's new to you, it goes to the front of the line.",
+    phraseTitle: "A new phrase: \"{w}\"",
+    phraseBody: "Phrases often mean more than their words. Write what it means, the way you heard it used.",
+    meaning: "Meaning, in English (questions use this)",
+    meaningPh: "e.g. I need to go to the toilet",
+    example: "Example sentence (optional, with the phrase as written)",
+    examplePh: "e.g. Hang on, nature calls. Back in a minute.",
+    zh: "Chinese note (optional, only in your card book)",
+    save: "Make the card",
+    cancel: "Cancel",
+    phraseAdded: "Your phrase is a card now, first in line.",
+    placeholder: "e.g. scheme, nature calls",
     post: "Post",
     learned: "You've learned this one. Here's your card.",
     waiting: "It's already in your card book, but you haven't practised it yet. It's at the front of your priority list now.",
@@ -38,8 +54,18 @@ const TEXT = {
   },
   "zh-Hant": {
     title: "投遞郵箱",
-    body: "投進一個想學的字，我幫你查有沒有學過；如果是新字，就排到最前面優先學。",
-    placeholder: "例如 scheme",
+    body: "投進一個想學的字或片語，我幫你查有沒有學過；如果是新的，就排到最前面優先學。",
+    phraseTitle: "新片語：「{w}」",
+    phraseBody: "片語的意思常常不是字面上的意思。照你聽到的用法，寫下它的意思。",
+    meaning: "英文意思（題目會用這個）",
+    meaningPh: "例如 I need to go to the toilet",
+    example: "例句（可不填，片語要照原樣寫進去）",
+    examplePh: "例如 Hang on, nature calls. Back in a minute.",
+    zh: "中文筆記（可不填，只顯示在單字卡冊）",
+    save: "做成卡片",
+    cancel: "取消",
+    phraseAdded: "片語已經做成卡片，排在最前面。",
+    placeholder: "例如 scheme、nature calls",
     post: "投遞",
     learned: "這個字你學過了，這是你的卡。",
     waiting: "這個字已經在你的單字卡冊裡，但還沒練過。已經排到優先學習清單最前面。",
@@ -63,6 +89,8 @@ export function Mailbox({ vocabulary, mastery, languageId, today }: { vocabulary
   const [busy, setBusy] = useState(false);
   const [out, setOut] = useState<Outcome | null>(null);
   const [ids, setIds] = useState<string[]>([]);
+  // A new phrase waiting for its meaning.
+  const [phrase, setPhrase] = useState<{ text: string; meaning: string; example: string; zh: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     setIds(loadPriority());
@@ -92,6 +120,14 @@ export function Mailbox({ vocabulary, mastery, languageId, today }: { vocabulary
     if (!languageId) return;
     setBusy(true);
     try {
+      if (v.kind === "new" && isPhrase(v.word)) {
+        // The dictionary's meaning only as a start: it may have the phrase, or nothing.
+        const e = await lookupWord(v.word).catch(() => null);
+        setOut(null);
+        setPhrase({ text: v.word, meaning: e?.definition ?? "", example: e?.example ?? "", zh: "" });
+        setWord("");
+        return;
+      }
       if (v.kind === "bank") {
         const id = await discoverItem(v.item, languageId, today);
         prioritise(id);
@@ -149,6 +185,33 @@ export function Mailbox({ vocabulary, mastery, languageId, today }: { vocabulary
     }
   };
 
+  const savePhrase = async () => {
+    if (!phrase || !languageId || !phrase.meaning.trim() || busy) return;
+    setBusy(true);
+    try {
+      const meaning = phrase.meaning.trim().slice(0, 300);
+      const id = await saveVocabulary(
+        {
+          languageId,
+          word: phrase.text,
+          translation: phrase.zh.trim().slice(0, 300) || meaning,
+          partOfSpeech: "phrase",
+          exampleSentence: phrase.example.trim().slice(0, 300) || undefined,
+          category: "collocation",
+          source: "Word mailbox",
+          // Written by the learner, so it is the card's definition; no dictionary lookup replaces it.
+          dictionary: { checkedAt: new Date().toISOString(), definition: meaning },
+        },
+        today,
+      );
+      prioritise(id);
+      setPhrase(null);
+      setOut({ tone: "added", text: T.phraseAdded, cardId: id });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const shown = out?.cardId ? vocabulary.find((c) => c.id === out.cardId) : undefined;
   const pending = pendingPriority(ids, vocabulary, mastery);
 
@@ -180,6 +243,48 @@ export function Mailbox({ vocabulary, mastery, languageId, today }: { vocabulary
           {busy ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> : T.post}
         </button>
       </form>
+
+      {phrase && (
+        <form
+          className="mt-3 space-y-2 rounded-xl border border-[var(--gold)]/30 bg-black/20 p-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void savePhrase();
+          }}
+        >
+          <p className="font-medium">{fmt(T.phraseTitle, { w: phrase.text })}</p>
+          <p className="text-xs text-text/75">{T.phraseBody}</p>
+          {(
+            [
+              ["meaning", T.meaning, T.meaningPh, "en"],
+              ["example", T.example, T.examplePh, "en"],
+              ["zh", T.zh, "", "zh-Hant"],
+            ] as const
+          ).map(([key, label, ph, lang]) => (
+            <label key={key} className="block text-xs text-muted">
+              {label}
+              <input
+                value={phrase[key]}
+                onChange={(e) => setPhrase({ ...phrase, [key]: e.target.value })}
+                lang={lang}
+                placeholder={ph}
+                required={key === "meaning"}
+                maxLength={300}
+                autoCapitalize={key === "zh" ? undefined : "sentences"}
+                className="mt-1 block w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2 text-base text-text outline-none focus:border-[var(--gold)]"
+              />
+            </label>
+          ))}
+          <div className="flex gap-2 pt-1">
+            <button type="submit" className={realmPrimary} disabled={!phrase.meaning.trim() || busy}>
+              {T.save}
+            </button>
+            <button type="button" className="min-h-11 rounded-xl px-3 text-sm text-muted hover:text-text" onClick={() => setPhrase(null)}>
+              {T.cancel}
+            </button>
+          </div>
+        </form>
+      )}
 
       {out && (
         <div role="status" className="mt-3 space-y-2">

@@ -28,6 +28,7 @@ const norm = (w: string) => w.trim().toLowerCase().replace(/\s+/g, " ");
 /** The forms a posted word might be of its dictionary form: schemes → scheme, studied → study. Pure. */
 export function baseForms(word: string): string[] {
   const w = norm(word);
+  if (isPhrase(w)) return [w];
   const out = [w];
   const add = (x: string) => x.length >= 2 && !out.includes(x) && out.push(x);
   if (w.endsWith("ies")) add(`${w.slice(0, -3)}y`);
@@ -47,7 +48,10 @@ export function baseForms(word: string): string[] {
   return out;
 }
 
-export const validWord = (word: string) => /^[a-z][a-z' -]{0,40}$/i.test(word.trim()) && /[a-z]/i.test(word);
+export const validWord = (word: string) => /^[a-z][a-z' -]{0,60}$/i.test(word.trim()) && /[a-z]/i.test(word);
+
+/** More than one word: a phrase, whose meaning the learner writes (the dictionary gives the words' plain one). */
+export const isPhrase = (word: string) => norm(word).includes(" ");
 
 /** What the mailbox says about a word. Pure: the caller acts on the verdict. */
 export function judgeWord(word: string, vocabulary: Vocabulary[], mastery: Map<string, CardMastery>): MailVerdict {
