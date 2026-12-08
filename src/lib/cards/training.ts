@@ -1,5 +1,5 @@
 import type { CardActivity, CardSkill, Vocabulary } from "@/types";
-import { blankOut } from "./answer";
+import { blankOut, checkAnswer, type AnswerVerdict } from "./answer";
 import { THEMES } from "@/data/realms";
 import { IELTS_POOL } from "@/data/ieltsPool";
 import { areSynonyms, synonymsOf } from "@/data/synonyms";
@@ -938,6 +938,24 @@ export function trainingQuestion(
 }
 
 /**
+ * The daily review's test for an English word (Kai, 2026-12-09): the same Summary Completion passage as in
+ * training, asked as typed recall. Null when the word has no written passage and isn't from the Reading Room;
+ * the review then keeps its definition-and-sentence test.
+ */
+export function reviewPassage(card: Vocabulary, all: Vocabulary[], mastery: Map<string, CardMastery>, rand: () => number = Math.random): TrainingQuestion | null {
+  const ctx: Ctx = {
+    card,
+    others: all.filter((p) => p.id !== card.id && lower(p.word) !== lower(card.word)),
+    rand,
+    level: mastery.get(card.id)?.level ?? 1,
+    canSpeak: false,
+    delayed: true,
+    mastery,
+  };
+  return summaryCompletion(ctx, "recall");
+}
+
+/**
  * Passage Cloze, at the end of a round: a written passage (data/clozePassages.ts) holding at least two of the
  * round's words, with a word box. Its other words the learner has met are gaps too. Without such a passage,
  * three or four of the round's own sentences, numbered as separate sentences. Each gap is an answer about its
@@ -989,6 +1007,15 @@ export function passageQuestion(cards: Vocabulary[], rand: () => number = Math.r
     passage,
     bank: shuffle(passage.gaps.map((b) => b.answer), rand),
   };
+}
+
+/**
+ * Each gap's verdict. Typed gaps: the card's word (in the passage's form), another word that fits
+ * ("synonym": right, nothing recorded), a one-letter slip, or wrong. From a word box: exact choice.
+ */
+export function gradePassage(passage: NonNullable<TrainingQuestion["passage"]>, picks: string[], fromBox: boolean, revealed = false): AnswerVerdict[] {
+  const norm = (s: string | undefined) => (s ?? "").trim().toLowerCase();
+  return passage.gaps.map((gap, i) => (revealed ? "wrong" : fromBox ? (norm(picks[i]) === norm(gap.answer) ? "correct" : "wrong") : checkAnswer(picks[i] ?? "", [gap.answer], gap.alts)));
 }
 
 /** The sentence holding gap `i`, with every gap filled in (for the round report). */

@@ -1,8 +1,8 @@
 /**
  * Summary completion passages (Kai, 2026-12-08): a typed cloze needs more than one sentence, or several words
  * fit the gap ("Scientists tested the ___" takes theory, hypothesis or idea). Each passage is three linked
- * sentences on one topic, in the style of IELTS summary completion, with five words from the IELTS pool.
- * Every pool word is in one or two passages. The sentences around a gap are written to point at one word.
+ * sentences on one topic, in the style of IELTS summary completion, with five words from the IELTS pool
+ * (or, in the last three, the emotions theme). Every pool and emotions word is in one or two passages. The sentences around a gap are written to point at one word.
  *
  * `answer` is the form the sentence needs ("analysed", not "analyse"). `alts` are other words that still fit
  * the passage: typed exactly, they count as right but leave the card where it is (like a synonym), so the
@@ -10,7 +10,7 @@
  */
 
 export interface ClozeGap {
-  /** The IELTS pool key (ieltsPool.ts), which is also the card's word. */
+  /** The card's word in lower case: an IELTS pool key (ieltsPool.ts) or an emotions theme word (realms.ts). */
   key: string;
   answer: string;
   alts?: string[];
@@ -345,6 +345,34 @@ export const CLOZE_PASSAGES: ClozePassage[] = [
     g("approach", "approach", ["idea", "method", "plan", "concept"]),
     g("interact", "interact", ["play"]),
     g("involve", "involve", ["need", "require", "use"]),
+  ),
+  /* ------------------------------ The Forgotten Cavern: feelings (emotions theme) ------------------------------ */
+  p(
+    "first-exam",
+    "The night before her first big exam, Mia felt so {0} that she could hardly sleep, and the long list of topics left her completely {1}. Her teacher's kind words the next morning left her feeling {2}, and she managed to stay {3} for the whole three hours instead of panicking. When the results arrived after a week of worrying, she was so {4} that she laughed out loud: all that fear had been for nothing.",
+    g("anxious", "anxious", ["nervous", "worried", "stressed", "tense", "scared"]),
+    g("overwhelmed", "overwhelmed", ["lost", "confused", "swamped", "stressed"]),
+    g("reassured", "reassured", ["calmer", "better", "comforted", "encouraged", "relaxed", "confident"]),
+    g("calm", "calm", ["relaxed", "focused", "composed", "cool", "steady"]),
+    g("relieved", "relieved", ["happy", "glad", "pleased", "delighted", "thrilled"]),
+  ),
+  p(
+    "driving-test",
+    "Tom was deeply {0} when he failed his driving test for the second time, after months of lessons. He felt especially {1} because the examiner failed him for one small mistake that he had never once made in practice. Still, he was {2} to pass, so he booked another test and practised every evening until he was completely {3}; when he finally passed on his third try, his instructor said he was the most {4} student she had ever taught, because nothing ever kept him down for long.",
+    g("disappointed", "disappointed", ["upset", "sad", "unhappy"]),
+    g("frustrated", "frustrated", ["annoyed", "angry", "upset", "irritated", "cross"]),
+    g("determined", "determined", ["keen", "eager", "resolved"]),
+    g("exhausted", "exhausted", ["tired", "shattered", "worn out"]),
+    g("resilient", "resilient", ["persistent", "tough", "strong", "determined"]),
+  ),
+  p(
+    "new-school",
+    "On his first day at a new school, Leo was {0} to speak in class because he was not sure his English was good enough. When he finally answered a question and mixed up two words, everyone laughed, and his face turned red because he felt so {1}. A classmate later helped him with his homework, and Leo was very {2} for her kindness; by the end of term he felt {3} enough to give a talk in front of the whole school, although he was still a little {4} just before he began.",
+    g("hesitant", "hesitant", ["reluctant", "afraid", "scared", "shy", "nervous", "unwilling"]),
+    g("embarrassed", "embarrassed", ["ashamed", "silly", "awkward", "stupid", "foolish", "humiliated"]),
+    g("grateful", "grateful", ["thankful"]),
+    g("confident", "confident", ["brave", "sure", "comfortable", "ready", "secure"]),
+    g("anxious", "anxious", ["nervous", "worried", "tense", "scared", "afraid"]),
   ),
 ];
 

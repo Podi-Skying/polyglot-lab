@@ -2,7 +2,6 @@
 
 import { useSpeechTarget } from "@/lib/speech/check";
 import { Loading } from "@/components/ui/Loading";
-import { Select } from "@/components/ui";
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -11,7 +10,7 @@ import { fmt, useI18n } from "@/i18n";
 import type { MasteryLevel, Vocabulary } from "@/types";
 import { PLACEMENT_ROUND, TRAINING_ROUND } from "@/data/realms";
 import { checkAnswer, fillBlank, type AnswerVerdict } from "@/lib/cards/answer";
-import { definitionOf, gapSentence, passageQuestion, pickTrainingCards, QUESTION_TYPES, trainingQuestion, typeOfQuestionId, type TrainingQuestion } from "@/lib/cards/training";
+import { definitionOf, gapSentence, gradePassage, passageQuestion, pickTrainingCards, QUESTION_TYPES, trainingQuestion, typeOfQuestionId, type TrainingQuestion } from "@/lib/cards/training";
 import { isClean } from "@/lib/cards/mastery";
 import { recordCardAttempt } from "@/lib/db/cards";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
@@ -27,7 +26,7 @@ import { useSpeech } from "@/hooks/useSpeech";
 import { useWordAudio } from "@/hooks/useWordAudio";
 import { enrichCard, enrichCards, needsLookup } from "@/lib/dictionary/enrich";
 import { Pronounce } from "@/components/game/Pronounce";
-import { LangSay, SayButton } from "@/components/game/SayButton";
+import { LangSay } from "@/components/game/SayButton";
 import { CardEvolution } from "@/components/fx/CardEvolution";
 import { fx } from "@/lib/fx";
 import { RewardChest } from "@/components/fx/RewardChest";
@@ -37,6 +36,7 @@ import { CatVerdict } from "@/components/learning/CatVerdict";
 import { WordStudyPanel } from "@/components/learning/WordStudyPanel";
 import { RetypeDrill } from "@/components/learning/RetypeDrill";
 import { MnemonicField } from "@/components/learning/Mnemonic";
+import { PassageCloze } from "@/components/learning/PassageCloze";
 import { ReportButton } from "@/components/learning/ReportButton";
 import { FixIntro, RoundReport, TodayNext, type ReportRow } from "@/components/learning/RoundReport";
 
@@ -274,9 +274,7 @@ function Training() {
     const passage = q?.passage;
     if (!q || !passage || feedback) return;
     const levelBefore = data.mastery.get(q.cardId)?.level ?? 1;
-    const verdicts: AnswerVerdict[] = passage.gaps.map((gap, i) =>
-      revealed ? "wrong" : q.bank ? (normalize(picks[i]) === normalize(gap.answer) ? "correct" : "wrong") : checkAnswer(picks[i] ?? "", [gap.answer], gap.alts),
-    );
+    const verdicts = gradePassage(passage, picks, !!q.bank, revealed);
     for (const [i, gap] of passage.gaps.entries()) {
       const v = data.vocabulary.find((x) => x.id === gap.cardId);
       if (!v || verdicts[i] === "synonym") continue;
@@ -509,7 +507,14 @@ function Training() {
           {q.kind === "order" ? (
             <OrderWords key={q.id} q={q} feedback={feedback} onCheck={(v) => void submit(v)} labels={{ check: G.check, weakest: "weakest", strongest: "strongest", reset: G.orderReset }} />
           ) : q.kind === "passage" ? (
-            <Passage key={q.id} q={q} feedback={feedback} onCheck={(p, revealed) => void submitPassage(p, revealed)} labels={{ check: G.check, reveal: G.reveal, answer: G.yourAnswer, also: G.passageAlso }} />
+            <PassageCloze
+              key={q.id}
+              passage={q.passage!}
+              bank={q.bank}
+              result={feedback?.gaps && feedback.picked !== undefined ? { picks: feedback.picked.split("|"), verdicts: feedback.gaps } : null}
+              onCheck={(p, revealed) => void submitPassage(p, revealed)}
+              labels={{ check: G.check, reveal: G.reveal, answer: G.yourAnswer, also: G.passageAlso }}
+            />
           ) : q.kind === "choose" ? (
             <div className="mt-5 grid gap-2" lang="en">
               {q.options?.map((o) => {
@@ -694,128 +699,6 @@ function Marked({ text, mark }: { text: string; mark?: string }) {
       <mark className="rounded bg-[var(--primary)]/20 px-1 text-text">{m[0]}</mark>
       {text.slice(m.index + m[0].length)}
     </>
-  );
-}
-
-const normalize = (s: string | undefined) => (s ?? "").trim().toLowerCase();
-
-/**
- * A passage with gaps: a text box per gap (Summary Completion) or a select filled from the word box
- * (Passage Cloze). At Level 1–2 a card's definition is listed under the passage, numbered like its gap.
- */
-function Passage({
-  q,
-  feedback,
-  onCheck,
-  labels,
-}: {
-  q: TrainingQuestion;
-  feedback: Feedback | null;
-  onCheck: (picks: string[], revealed?: boolean) => void;
-  labels: { check: string; reveal: string; answer: string; also: string };
-}) {
-  const passage = q.passage!;
-  const [chosen, setChosen] = useState<string[]>(() => passage.gaps.map(() => ""));
-  const done = !!feedback;
-  const shown = done && feedback?.picked !== undefined ? feedback.picked.split("|") : chosen;
-  const typed = !q.bank;
-  const hints = passage.gaps.map((g, i) => (g.hint ? { i, hint: g.hint } : null)).filter((x): x is { i: number; hint: string } => !!x);
-  const multi = passage.gaps.length > 1;
-  const filled = passage.segments.map((part) => (typeof part === "number" ? passage.gaps[part].answer : part)).join("");
-  const set = (i: number, v: string) => setChosen((c) => c.map((x, j) => (j === i ? v : x)));
-  return (
-    <form
-      className="mt-4"
-      lang="en"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!done && chosen.every((c) => c.trim())) onCheck(chosen);
-      }}
-    >
-      {q.bank && (
-        <p className="flex flex-wrap gap-2 rounded-xl border border-dashed border-white/15 p-3 text-sm" aria-label="Word box">
-          {q.bank.map((w) => (
-            <span key={w} className="rounded-lg bg-white/5 px-2 py-1">
-              {w}
-            </span>
-          ))}
-        </p>
-      )}
-      <p className="mt-4 text-lg leading-loose whitespace-pre-line">
-        {passage.segments.map((part, k) => {
-          if (typeof part === "string") return <span key={k}>{part}</span>;
-          const i = part;
-          const gap = passage.gaps[i];
-          const verdict = feedback?.gaps?.[i];
-          const ok = verdict === "correct" || verdict === "synonym";
-          const border = !done ? "border-white/20 focus:border-[var(--primary)] hover:border-[var(--gold)]/50" : ok ? "border-[var(--success)]" : "border-[var(--error)]";
-          const label = multi ? `${labels.answer} ${i + 1}` : labels.answer;
-          return (
-            <span key={k} className="inline-flex flex-wrap items-baseline gap-1">
-              {multi && <span className="text-xs text-[var(--gold)]" aria-hidden>{`(${i + 1})`}</span>}
-              {typed ? (
-                <input
-                  aria-label={label}
-                  data-fx-answer={done ? "" : undefined}
-                  value={shown[i] ?? ""}
-                  disabled={done}
-                  autoFocus={i === 0}
-                  autoComplete="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  onChange={(e) => set(i, e.target.value)}
-                  className={`mx-0.5 h-10 w-36 rounded-lg border bg-black/40 px-2 align-baseline text-base text-text focus:outline-none disabled:opacity-100 ${border}`}
-                />
-              ) : (
-                <Select
-                  id={`gap-${i}`}
-                  aria-label={label}
-                  value={shown[i] ?? ""}
-                  disabled={done}
-                  onChange={(v: string) => set(i, v)}
-                  options={[{ value: "", label: "______" }, ...(q.bank ?? []).map((w) => ({ value: w, label: w }))]}
-                  triggerClassName={`mx-1 inline-flex min-h-11 min-w-24 items-center justify-between gap-1 rounded-lg border bg-black/40 px-2 align-middle text-base disabled:opacity-100 ${border}`}
-                />
-              )}
-              {done && verdict !== "correct" && (
-                <span className={`text-sm ${verdict === "synonym" ? "text-[var(--gold)]" : "text-[var(--success)]"}`}>
-                  {verdict === "synonym" ? `(${labels.also.replace("{w}", gap.answer)})` : `(${gap.answer})`}
-                </span>
-              )}
-            </span>
-          );
-        })}
-      </p>
-      {done && (
-        <p className="mt-2 flex items-start gap-1 text-sm text-text/80">
-          <span className="flex-1 py-2">{filled}</span>
-          <SayButton text={filled.replace(/\n?\d+\. /g, " ")} className="inline-flex" />
-        </p>
-      )}
-      {hints.length > 0 && !done && (
-        <ul className="mt-3 space-y-1 rounded-xl bg-white/5 p-3 text-sm text-text/80">
-          {hints.map((h) => (
-            <li key={h.i}>
-              {multi && <span className="mr-1 text-[var(--gold)]">({h.i + 1})</span>}
-              {h.hint}
-            </li>
-          ))}
-        </ul>
-      )}
-      {!done && (
-        <div className="mt-4 flex flex-wrap gap-2">
-          <button type="submit" disabled={chosen.some((c) => !c.trim())} className={`${realmPrimary} min-w-28 flex-1`}>
-            <Check className="size-5" aria-hidden />
-            {labels.check}
-          </button>
-          {typed && (
-            <button type="button" onClick={() => onCheck(chosen, true)} className={realmGhost}>
-              {labels.reveal}
-            </button>
-          )}
-        </div>
-      )}
-    </form>
   );
 }
 

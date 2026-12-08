@@ -4,8 +4,9 @@ import { isJapanesePromptUnit } from "@/lib/japanese/bookSentences";
 import { SentenceQuiz } from "@/components/review/SentenceQuiz";
 import { LangSay } from "@/components/game/SayButton";
 import { glossOf } from "@/lib/cards/gloss";
-import { dictionaryExampleOf } from "@/lib/cards/training";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { dictionaryExampleOf, gradePassage, reviewPassage, type TrainingQuestion } from "@/lib/cards/training";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { PassageCloze } from "@/components/learning/PassageCloze";
 import { Check, Eye, Timer } from "lucide-react";
 import { REVIEW_GRADES, type Language, type ReviewGrade } from "@/types";
 import { Badge, Button, Card, LanguageDot, ProgressBar, Select, inputClass, textareaClass } from "@/components/ui";
@@ -37,6 +38,8 @@ import { WordStudyPanel } from "@/components/learning/WordStudyPanel";
 /** Inside a word test: English only (quiz rule). */
 const WORD_QUIZ = {
   prompt: "Type the word.",
+  passagePrompt: "Complete the passage. Type one word in each gap.",
+  passageAlso: "also right: {w}",
   meaning: "Meaning",
   sentence: "Sentence",
   answerLabel: "Your answer",
@@ -115,7 +118,30 @@ export function ReviewSession({
   const finished = index >= items.length || (timeUp && !revealed);
   const current = finished ? undefined : items[index];
   const lang = current ? languages.find((l) => l.id === current.card.languageId) : undefined;
-  const test: WordTest | null = current?.kind === "vocabulary" ? wordTest(current.item) : null;
+  /** English cards and their levels, for the passage test: which other words of a passage are gaps. Loaded once. */
+  const [pool, setPool] = useState<{ cards: Vocabulary[]; mastery: Map<string, CardMastery> } | null>(null);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const db = getDB();
+      const [cards, attempts, logs] = await Promise.all([db.vocabulary.where("languageId").equals("lang-en").toArray(), db.cardAttempts.toArray(), db.reviewLogs.toArray()]);
+      if (live) setPool({ cards, mastery: masteryMap(cards, attempts, logs.filter((l) => l.itemType === "vocabulary")) });
+    })();
+    return () => {
+      live = false;
+    };
+  }, []);
+  const vocabId = current?.kind === "vocabulary" ? current.item.id : null;
+  const englishVocab = current?.kind === "vocabulary" && current.item.languageId === "lang-en";
+  // An English word with a written passage (or from the Reading Room) is tested in its passage (Kai, 2026-12-09).
+  const passageQ: TrainingQuestion | null = useMemo(() => {
+    if (!vocabId || !pool) return null;
+    const card = pool.cards.find((c) => c.id === vocabId);
+    return card ? reviewPassage(card, pool.cards, pool.mastery) : null;
+  }, [vocabId, pool]);
+  const [passageResult, setPassageResult] = useState<{ picks: string[]; verdicts: ReturnType<typeof gradePassage> } | null>(null);
+  // Until the English cards are loaded, an English word waits rather than flash the one-sentence test.
+  const test: WordTest | null = current?.kind === "vocabulary" && !passageQ && (pool || !englishVocab) ? wordTest(current.item) : null;
   // An English book sentence (Japanese prompt): an understanding question, never the Japanese, never a self-rating.
   const bookQuiz = current?.kind === "unit" && isJapanesePromptUnit(current.item, lang?.code);
   const timer = useStudyTimer(
@@ -212,8 +238,57 @@ export function ReviewSession({
     [current, busy, verdict, answer, today, streak],
   );
 
+  /**
+   * Check a passage. Each gap is an answer about its own card (P10): the reviewed card's gap is its delayed
+   * review; the other gaps count as in training. Another word that fits is right and records nothing.
+   */
+  const checkPassage = useCallback(
+    async (picks: string[], gaveUp = false) => {
+      const passage = passageQ?.passage;
+      if (!current || current.kind !== "vocabulary" || !passage || busy || verdict) return;
+      setBusy(true);
+      try {
+        const card = current.item;
+        const verdicts = gradePassage(passage, picks, false, gaveUp);
+        const before = await savedMastery(card.id);
+        for (const [i, gap] of passage.gaps.entries()) {
+          if (verdicts[i] === "synonym") continue;
+          const mine = gap.cardId === card.id;
+          await recordCardAttempt({
+            cardId: gap.cardId,
+            languageId: "lang-en",
+            date: today,
+            activityType: mine ? "delayed_review" : gap.activity,
+            skill: mine ? "recall" : gap.skill,
+            isCorrect: verdicts[i] === "correct",
+            hintUsed: false,
+            answerRevealed: gaveUp,
+            questionId: mine ? `review:${card.id}` : `train-${gap.cardId}-sm`,
+            answer: picks[i]?.trim().slice(0, 200) || undefined,
+          });
+        }
+        const after = await savedMastery(card.id);
+        if (before && after && after.mastery.level > before.mastery.level) setEvolution({ card: after.card, mastery: after.mastery, from: before.mastery.level, key: Date.now() });
+        const v = verdicts[passage.gaps.findIndex((g) => g.cardId === card.id)];
+        const shown = gaveUp ? "revealed" : v === "correct" ? "right" : v === "synonym" ? "synonym" : "wrong";
+        const ok = shown === "right" || shown === "synonym";
+        setPassageResult({ picks, verdicts });
+        setVerdict(shown);
+        setRevealed(true);
+        const nextStreak = ok ? streak + 1 : 0;
+        setStreak(nextStreak);
+        setMood({ kind: ok ? "happy" : "oops", key: ++moodKey.current });
+        if (!gaveUp) requestAnimationFrame(() => (ok ? fx.success(document.querySelector("[data-fx-answer]"), null, nextStreak) : fx.error(document.querySelector("[data-fx-answer]"))));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [current, passageQ, busy, verdict, today, streak],
+  );
+
   const nextAfterTest = useCallback(() => {
     if (!current) return;
+    setPassageResult(null);
     setReviewed((r) => [...r, current]);
     setIndex((i) => i + 1);
     setRevealed(false);
@@ -226,7 +301,7 @@ export function ReviewSession({
       const target = e.target as HTMLElement;
       if (target.tagName === "TEXTAREA" || target.tagName === "INPUT" || target.tagName === "SELECT") return;
       if (!current || bookQuiz) return;
-      if (test) {
+      if (test || passageQ) {
         if (revealed && e.key === "Enter") {
           e.preventDefault();
           nextAfterTest();
@@ -242,7 +317,7 @@ export function ReviewSession({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [current, revealed, grade, test, nextAfterTest, bookQuiz]);
+  }, [current, revealed, grade, test, passageQ, nextAfterTest, bookQuiz]);
 
   if (finished || !current) {
     const minutes = Math.round(timer.activeMs / 6_000) / 10;
@@ -292,6 +367,39 @@ export function ReviewSession({
     setMistakeSaved(true);
   }
 
+  // The verdict, the word and "Next" after a word test: the same for the one-sentence test and the passage.
+  const testResult =
+    current.kind === "vocabulary" ? (
+                <>
+                  <div className="mt-3">
+                    <CatVerdict tone={verdict === "right" ? "correct" : verdict === "synonym" ? "assisted" : (verdict ?? "wrong")}>
+                      {verdict === "right" ? WORD_QUIZ.correct : fmt(verdict === "revealed" ? WORD_QUIZ.revealed : verdict === "synonym" ? WORD_QUIZ.synonym : WORD_QUIZ.wrong, { a: current.item.word })}
+                    </CatVerdict>
+                  </div>
+                  {/* Missed or shown: type the word right once, straight away (practice only, not recorded). */}
+                  {verdict !== "right" && verdict !== "synonym" && <RetypeDrill key={current.card.id} target={current.item.word} lang={lang?.code} onDone={nextAfterTest} />}
+                  <div className="mt-4 border-t border-border pt-4">
+                    <p className="flex items-center gap-1 text-2xl font-semibold" lang={lang?.code}>
+                      <span className="min-w-0 break-words">
+                        {current.item.word}
+                        {current.item.pronunciation && current.item.pronunciation !== current.item.word && <span className="ml-2 text-base font-normal text-muted">{current.item.pronunciation}</span>}
+                      </span>
+                      <LangSay text={current.item.word} lang={lang?.code} label={WORD_QUIZ.listen} />
+                    </p>
+                    {current.item.exampleSentence && (
+                      <p className="mt-1 flex items-start gap-2 text-sm text-muted" lang={lang?.code}>
+                        <span className="min-w-0 flex-1">{current.item.exampleSentence}</span>
+                        <LangSay text={current.item.exampleSentence} lang={lang?.code} label={WORD_QUIZ.listen} />
+                      </p>
+                    )}
+                  </div>
+                  <Button type="submit" variant="primary" className="mt-5 w-full">
+                    {WORD_QUIZ.next}
+                  </Button>
+                  <ReportButton key={current.card.id} className="mt-2" text={test?.sentence ?? test?.cue ?? current.item.word} context={`Card: ${current.item.word} · review`} />
+                </>
+    ) : null;
+
   return (
     <div className="mx-auto max-w-2xl">
       <div className="mb-3 flex items-center justify-between gap-3 text-sm text-muted">
@@ -323,7 +431,28 @@ export function ReviewSession({
           )}
         </div>
 
-        {test && current.kind === "vocabulary" ? (
+        {passageQ?.passage && current.kind === "vocabulary" ? (
+          <div lang="en">
+            <p className="text-sm text-muted">{WORD_QUIZ.passagePrompt}</p>
+            <PassageCloze
+              key={current.card.id}
+              passage={passageQ.passage}
+              result={passageResult}
+              onCheck={(p, gaveUp) => void checkPassage(p, gaveUp)}
+              labels={{ check: WORD_QUIZ.check, reveal: WORD_QUIZ.giveUp, answer: WORD_QUIZ.answerLabel, also: WORD_QUIZ.passageAlso }}
+            />
+            {revealed && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  nextAfterTest();
+                }}
+              >
+                {testResult}
+              </form>
+            )}
+          </div>
+        ) : test && current.kind === "vocabulary" ? (
           <div lang="en">
             <p className="text-sm text-muted">{WORD_QUIZ.prompt}</p>
             {test.cue && (
@@ -379,34 +508,7 @@ export function ReviewSession({
                   </Button>
                 </div>
               ) : (
-                <>
-                  <div className="mt-3">
-                    <CatVerdict tone={verdict === "right" ? "correct" : verdict === "synonym" ? "assisted" : (verdict ?? "wrong")}>
-                      {verdict === "right" ? WORD_QUIZ.correct : fmt(verdict === "revealed" ? WORD_QUIZ.revealed : verdict === "synonym" ? WORD_QUIZ.synonym : WORD_QUIZ.wrong, { a: current.item.word })}
-                    </CatVerdict>
-                  </div>
-                  {/* Missed or shown: type the word right once, straight away (practice only, not recorded). */}
-                  {verdict !== "right" && verdict !== "synonym" && <RetypeDrill key={current.card.id} target={current.item.word} lang={lang?.code} onDone={nextAfterTest} />}
-                  <div className="mt-4 border-t border-border pt-4">
-                    <p className="flex items-center gap-1 text-2xl font-semibold" lang={lang?.code}>
-                      <span className="min-w-0 break-words">
-                        {current.item.word}
-                        {current.item.pronunciation && current.item.pronunciation !== current.item.word && <span className="ml-2 text-base font-normal text-muted">{current.item.pronunciation}</span>}
-                      </span>
-                      <LangSay text={current.item.word} lang={lang?.code} label={WORD_QUIZ.listen} />
-                    </p>
-                    {current.item.exampleSentence && (
-                      <p className="mt-1 flex items-start gap-2 text-sm text-muted" lang={lang?.code}>
-                        <span className="min-w-0 flex-1">{current.item.exampleSentence}</span>
-                        <LangSay text={current.item.exampleSentence} lang={lang?.code} label={WORD_QUIZ.listen} />
-                      </p>
-                    )}
-                  </div>
-                  <Button type="submit" variant="primary" className="mt-5 w-full">
-                    {WORD_QUIZ.next}
-                  </Button>
-                  <ReportButton key={current.card.id} className="mt-2" text={test.sentence ?? test.cue ?? current.item.word} context={`Card: ${current.item.word} · review`} />
-                </>
+                testResult
               )}
             </form>
           </div>
@@ -434,7 +536,7 @@ export function ReviewSession({
           </div>
         )}
 
-        {test || bookQuiz ? null : !revealed ? (
+        {test || passageQ || bookQuiz || (englishVocab && !pool) ? null : !revealed ? (
           <Button variant="primary" className="mt-5 w-full" onClick={() => setRevealed(true)}>
             <Eye className="size-4" aria-hidden />
             {L.review.showAnswer}
@@ -502,7 +604,7 @@ export function ReviewSession({
           </>
         )}
       </Card>
-      {!test && !bookQuiz && <p className="mt-3 hidden text-center text-xs text-muted sm:block">{L.review.keyboard}</p>}
+      {!test && !passageQ && !bookQuiz && <p className="mt-3 hidden text-center text-xs text-muted sm:block">{L.review.keyboard}</p>}
     </div>
   );
 }
