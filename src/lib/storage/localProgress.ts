@@ -13,6 +13,7 @@ export const SYNCED_LOCAL_KEYS = [
   "polyglot.core30.v1",
   "polyglot.mailbox.v1",
   "polyglot.restaurant.v1",
+  "polyglot.schemas.v1",
   "pl-verb-guide",
   "pl-explorer-level",
   // Preferences

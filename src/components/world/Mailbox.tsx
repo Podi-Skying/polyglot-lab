@@ -12,6 +12,9 @@ import { discoverItem } from "@/lib/db/cards";
 import { saveVocabulary } from "@/lib/db/learning";
 import { lookupWord } from "@/lib/dictionary";
 import { cefrLevel, loadCefr } from "@/lib/cefr";
+import { findSchemaPhrase, guessSchema } from "@/data/schemas";
+import { addSchemaCards } from "@/lib/schemas";
+import { useSchemaText } from "@/components/schemas/text";
 import { baseForms, isPhrase, judgeWord, loadPriority, pendingPriority, savePriority, withPriority } from "@/lib/mailbox";
 
 /**
@@ -80,11 +83,12 @@ const TEXT = {
   },
 } as const;
 
-type Outcome = { tone: "learned" | "added" | "warn"; text: string; cardId?: string };
+type Outcome = { tone: "learned" | "added" | "warn"; text: string; cardId?: string; link?: { href: string; label: string } };
 
 export function Mailbox({ vocabulary, mastery, languageId, today }: { vocabulary: Vocabulary[]; mastery: Map<string, CardMastery>; languageId?: string; today: string }) {
   const { locale } = useI18n();
   const T = TEXT[locale === "en" ? "en" : "zh-Hant"];
+  const S = useSchemaText();
   const [word, setWord] = useState("");
   const [busy, setBusy] = useState(false);
   const [out, setOut] = useState<Outcome | null>(null);
@@ -121,6 +125,19 @@ export function Mailbox({ vocabulary, mastery, languageId, today }: { vocabulary
     setBusy(true);
     try {
       if (v.kind === "new" && isPhrase(v.word)) {
+        // A phrase from the Schema Workshop: filed under its schema, with the workshop's own meaning and example.
+        const hit = findSchemaPhrase(v.word);
+        if (hit) {
+          const [id] = await addSchemaCards(hit.schema, [hit.phrase], today);
+          prioritise(id!);
+          setWord("");
+          return setOut({
+            tone: "added",
+            text: fmt(S.mailboxFiled, { w: hit.phrase.phrase, schema: hit.schema.word, picture: locale === "en" ? hit.schema.picture : hit.schema.zh.picture }),
+            cardId: id,
+            link: { href: `/schemas/`, label: fmt(S.openSchema, { schema: hit.schema.word }) },
+          });
+        }
         // The dictionary's meaning only as a start: it may have the phrase, or nothing.
         const e = await lookupWord(v.word).catch(() => null);
         setOut(null);
@@ -254,6 +271,17 @@ export function Mailbox({ vocabulary, mastery, languageId, today }: { vocabulary
         >
           <p className="font-medium">{fmt(T.phraseTitle, { w: phrase.text })}</p>
           <p className="text-xs text-text/75">{T.phraseBody}</p>
+          {(() => {
+            const g = guessSchema(phrase.text);
+            return g ? (
+              <p className="text-xs text-[var(--gold)]">
+                {fmt(S.mailboxHint, { schema: g.word, picture: locale === "en" ? g.picture : g.zh.picture })}{" "}
+                <Link href="/schemas/" className="underline underline-offset-2">
+                  {fmt(S.openSchema, { schema: g.word })}
+                </Link>
+              </p>
+            ) : null;
+          })()}
           {(
             [
               ["meaning", T.meaning, T.meaningPh, "en"],
@@ -289,6 +317,11 @@ export function Mailbox({ vocabulary, mastery, languageId, today }: { vocabulary
       {out && (
         <div role="status" className="mt-3 space-y-2">
           <p className={`text-sm ${out.tone === "warn" ? "text-[var(--warning)]" : out.tone === "learned" ? "text-emerald-300" : "text-[var(--gold)]"}`}>{out.text}</p>
+          {out.link && (
+            <Link href={out.link.href} className="inline-block text-sm text-[var(--gold)] underline underline-offset-2">
+              {out.link.label}
+            </Link>
+          )}
           {shown && (
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">

@@ -24,6 +24,7 @@ import { EG_POINTS, isEnglishGrammarId } from "@/data/englishGrammar";
 import { dueEnglishGrammar, egLearned } from "@/lib/english/grammar";
 import { useArchiveInfo, useArchiveText } from "@/components/game/ArchiveLandmark";
 import { Mailbox } from "@/components/world/Mailbox";
+import { useSchemaText } from "@/components/schemas/text";
 
 /** The map's own words, in the interface language. */
 const TEXT = {
@@ -153,6 +154,7 @@ export function WorldMap() {
   const N = useNames();
   const G = t.learn.game;
   const HG = useHallText();
+  const SW = useSchemaText();
   const A = useArchiveText();
   const archive = useArchiveInfo();
   const { data, today, english, dueIds } = useGameData();
@@ -260,6 +262,9 @@ export function WorldMap() {
         <Panel title={HG.entryTitle} body={fmt(HG.entryBody, { done: egLearned(eg).size, total: EG_POINTS.length })} note={dueN > 0 ? fmt(HG.due, { n: dueN }) : undefined}>
           <Link href="/english-grammar/" className={dueN > 0 ? realmPrimary : nodeLink}>
             {HG.entryTitle} ›
+          </Link>
+          <Link href="/schemas/" className={nodeLink}>
+            {SW.title} ›
           </Link>
           <Link href="/core/" className={nodeLink}>
             {M.core} ›
