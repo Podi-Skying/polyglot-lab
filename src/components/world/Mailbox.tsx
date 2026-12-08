@@ -11,11 +11,11 @@ import { LangSay } from "@/components/game/SayButton";
 import { discoverItem } from "@/lib/db/cards";
 import { saveVocabulary } from "@/lib/db/learning";
 import { lookupWord } from "@/lib/dictionary";
-import { cefrLevel, loadCefr } from "@/lib/cefr";
+import { findHeadword, wordCardFrom } from "@/lib/dictionary/headword";
 import { findSchemaPhrase, guessSchema } from "@/data/schemas";
 import { addSchemaCards } from "@/lib/schemas";
 import { useSchemaText } from "@/components/schemas/text";
-import { baseForms, isPhrase, judgeWord, loadPriority, pendingPriority, savePriority, withPriority } from "@/lib/mailbox";
+import { isPhrase, judgeWord, loadPriority, pendingPriority, savePriority, withPriority } from "@/lib/mailbox";
 
 /**
  * The word mailbox's card (lib/mailbox.ts): type a word, post it, and hear back whether you've learned
@@ -150,49 +150,13 @@ export function Mailbox({ vocabulary, mastery, languageId, today }: { vocabulary
         prioritise(id);
         setOut({ tone: "added", text: T.bank, cardId: id });
       } else {
-        // The card is made for the dictionary form (schemes → scheme): the CEFR list knows it for common
-        // words; otherwise the first shorter form the dictionary knows, else the word as posted.
-        const table = await loadCefr();
-        const m = table ? cefrLevel(table, v.word) : null;
-        let head = m?.base ?? v.word;
-        let e = await lookupWord(head);
-        if (!m) {
-          for (const f of baseForms(v.word).slice(1)) {
-            const fe = await lookupWord(f);
-            if (fe?.definition) {
-              head = f;
-              e = fe;
-              break;
-            }
-          }
-          if (head === v.word && !e) e = await lookupWord(v.word);
-        }
+        // The card is made for the dictionary form (schemes → scheme): lib/dictionary/headword.ts.
+        const { head, entry: e } = await findHeadword(v.word);
         if (!e?.definition) {
           setOut({ tone: "warn", text: e === null && typeof navigator !== "undefined" && !navigator.onLine ? T.offline : fmt(T.notFound, { w: v.word }) });
           return;
         }
-        const id = await saveVocabulary(
-          {
-            languageId,
-            word: head,
-            translation: e.definition,
-            definitionSource: "auto",
-            partOfSpeech: e.partOfSpeech,
-            pronunciation: e.phonetic ?? "",
-            exampleSentence: e.example,
-            category: "everyday",
-            source: "Word mailbox",
-            dictionary: {
-              checkedAt: new Date().toISOString(),
-              definition: e.definition,
-              ...(e.synonyms ? { synonyms: e.synonyms } : {}),
-              ...(e.antonyms ? { antonyms: e.antonyms } : {}),
-              ...(e.example ? { example: e.example } : {}),
-              senses: e.senses ?? [],
-            },
-          },
-          today,
-        );
+        const id = await saveVocabulary(wordCardFrom(head, { ...e, definition: e.definition }, languageId, "Word mailbox"), today);
         prioritise(id);
         setOut({ tone: "added", text: T.added, cardId: id });
       }

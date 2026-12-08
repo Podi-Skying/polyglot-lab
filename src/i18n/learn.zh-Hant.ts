@@ -393,6 +393,8 @@ export const learnZh = {
   quest: {
     questTrain: "{theme}：訓練 {n} 張單字卡",
     questDiscover: "{theme}：發現 {n} 張新卡",
+    questRead: "閱讀室：讀一篇 IELTS 文章",
+    questReadBody: "讀的時候把看不懂的字畫線，讀完再看意思，挑想學的加入學習清單。",
     questGate: "挑戰{boss}",
     questRest: "複習到期的 {n} 張單字卡",
     questRetest: "重新檢定{sin}：{n} 張單字卡",

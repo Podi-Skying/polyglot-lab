@@ -1,22 +1,20 @@
 "use client";
 
 import { Loading } from "@/components/ui/Loading";
-import { fx } from "@/lib/fx";
 import { SinAura, type SinElement } from "@/components/fx/SinAura";
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { BookMarked, Clock, Flame, Gem, Home, Lock, ScrollText, Swords, Target, Tent, Trophy, UtensilsCrossed, X, Zap } from "lucide-react";
 import { useToday } from "@/components/dashboard/useToday";
 import { fmt, useI18n } from "@/i18n";
-import { art, CatExplorer } from "@/components/game/Art";
-import { BOSSES, DISCOVERY_BATCH, REGIONS, SIN_GATE, sinById, themeById, type SinDef } from "@/data/realms";
-import { discoverNext } from "@/lib/db/cards";
+import { art } from "@/components/game/Art";
+import { BOSSES, REGIONS, SIN_GATE, themeById, type SinDef } from "@/data/realms";
 import { regionState } from "@/lib/cards/region";
 import { canFight } from "@/lib/cards/battle";
 import { discoveryQueue } from "@/lib/cards/discovery";
 import { sinStates } from "@/lib/cards/sins";
 import { SinMedallion } from "@/components/game/SinMedallion";
-import { CardTile, RealmFrame, realmPrimary } from "@/components/game/ui";
+import { RealmFrame, realmPrimary } from "@/components/game/ui";
 import { useGameData } from "@/components/game/useGameData";
 import { useNames } from "@/lib/names";
 import { useHallText } from "@/components/english/text";
@@ -25,6 +23,8 @@ import { dueEnglishGrammar, egLearned } from "@/lib/english/grammar";
 import { useArchiveInfo, useArchiveText } from "@/components/game/ArchiveLandmark";
 import { Mailbox } from "@/components/world/Mailbox";
 import { useSchemaText } from "@/components/schemas/text";
+import { useReadingText } from "@/components/reading/text";
+import { loadReading } from "@/lib/reading";
 
 /** The map's own words, in the interface language. */
 const TEXT = {
@@ -155,14 +155,16 @@ export function WorldMap() {
   const G = t.learn.game;
   const HG = useHallText();
   const SW = useSchemaText();
+  const RD = useReadingText();
   const A = useArchiveText();
   const archive = useArchiveInfo();
   const { data, today, english, dueIds } = useGameData();
   // Today's main quest (useToday), pinned up as a bounty poster.
   const todayModel = useToday();
   const bounty = todayModel && !todayModel.rest ? todayModel.quest : null;
-  const [found, setFound] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
+  // Articles read in the Reading Room, for the cave's panel.
+  const [readN, setReadN] = useState(0);
+  useEffect(() => setReadN(Object.keys(loadReading().read).length), []);
   const [picked, setPicked] = useState<string | null>(null);
   const popRef = useRef<HTMLDivElement>(null);
   // Picking a place opens its card beside it (a sheet on phones); picking it again closes it.
@@ -185,13 +187,6 @@ export function WorldMap() {
       document.removeEventListener("pointerdown", onDown);
     };
   }, [picked]);
-  // New cards are dealt where you can see them.
-  const revealRef = useCallback((el: HTMLDivElement | null) => {
-    if (!el) return;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
-  }, []);
-
   if (!data) return <RealmFrame backdrop={false}><Loading label={t.loading} /></RealmFrame>;
 
   const spots: Spot[] = [];
@@ -353,20 +348,6 @@ export function WorldMap() {
   const recommended: string = fresh > 0 ? "training" : dueN + mistakes > 0 ? "rest" : gateCall ? "gate" : queue.length > 0 ? "discovery" : "training";
   here = recommended;
 
-  const discover = async () => {
-    if (!english) return;
-    setBusy(true);
-    try {
-      const ids = await discoverNext(english.id, today);
-      setFound(ids);
-      setPicked(null);
-      // Violet is for rare finds: each newly dealt card gets a short glyph and star motes as it lands.
-      ids.forEach((id, i) => window.setTimeout(() => fx.discover(document.querySelector(`[data-fx-card="${CSS.escape(id)}"]`)), 260 + i * 90));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const nextTier = queue[0]?.tier;
   const baseSpot = (key: "discovery" | "training" | "rest", icon: ReactNode, title: string, kicker: string, body: string, action: ReactNode, badge = 0): Spot => ({
     id: key,
     ...place(key),
@@ -385,13 +366,12 @@ export function WorldMap() {
       "discovery",
       <Gem className="size-3.5 shrink-0" aria-hidden />,
       M.discover,
-      `${M.base} · ${nextTier === 1 ? M.poolAwl : nextTier === 2 ? M.poolTopics : queue.length ? M.poolTutorial : M.poolIelts}`,
-      queue.length > 0 ? `${fmt(G.nodes.discoveryBody, { n: Math.min(DISCOVERY_BATCH, queue.length) })} · ${fmt(M.poolLeft, { n: queue.length })}` : M.poolDone,
-      queue.length > 0 ? (
-        <button type="button" onClick={discover} disabled={busy} className={recommended === "discovery" ? realmPrimary : nodeLink}>
-          {G.discover}
-        </button>
-      ) : null,
+      // New words come from reading now (Kai, 2026-12-08): the cave opens the Reading Room.
+      `${M.base} · ${RD.title}`,
+      fmt(RD.entryBody, { n: readN }),
+      <Link href="/reading/" className={recommended === "discovery" ? realmPrimary : nodeLink}>
+        {RD.title} ›
+      </Link>,
     ), fixed: true },
     baseSpot(
       "training",
@@ -539,17 +519,6 @@ export function WorldMap() {
 
   const current = picked ? spots.find((s) => s.id === picked) : undefined;
   const cave = spots.find((s) => s.id === "discovery");
-  // Where a found card goes: its sin island, or the tutorial region.
-  const placeOf = (themeIds: string[] = []) => {
-    for (const id of [...themeIds].reverse()) {
-      const sin = sinById(id);
-      if (sin) return N.sin(sin);
-      const region = REGIONS.find((r) => r.themeId === id);
-      if (region) return N.region(region);
-    }
-    return undefined;
-  };
-
   return (
     <RealmFrame backdrop={false}>
       {/* Right padding keeps the hint clear of the bounty poster pinned in the corner. */}
@@ -759,32 +728,6 @@ export function WorldMap() {
         </ul>
       </details>
 
-      {found.length > 0 && (
-        <div key={found[0]} ref={revealRef} className="realm-rise mt-5 scroll-mt-24 rounded-2xl border border-white/10 bg-black/30 p-4">
-          <div className="mb-3 flex items-center gap-3">
-            <CatExplorer pose="discover" className="-my-3 h-20 w-16 shrink-0" />
-            <p className="text-sm font-medium text-[var(--gold)]">{fmt(G.discovered, { n: found.length })}</p>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {found.map((id, i) => {
-              const card = data.vocabulary.find((v) => v.id === id);
-              if (!card) return null;
-              return (
-                <div key={id} data-fx-card={id} className="realm-deal" style={{ animationDelay: `${i * 90}ms` }}>
-                  <div>
-                    <CardTile card={card} mastery={data.mastery.get(id)} />
-                  </div>
-                  {card.exampleSentence && <p className="mt-1.5 px-1 text-xs text-muted">{card.exampleSentence}</p>}
-                  {placeOf(card.themeIds) && <p className="mt-0.5 px-1 text-xs text-[var(--gold)]/80">{fmt(M.joins, { place: placeOf(card.themeIds)! })}</p>}
-                </div>
-              );
-            })}
-          </div>
-          <Link href={`/train/?ids=${found.map(encodeURIComponent).join(",")}`} className={`${realmPrimary} mt-4 w-full`}>
-            {G.train}
-          </Link>
-        </div>
-      )}
       {/* Room at the end so the fixed cave never covers the last islands or cards. */}
       <div className="h-28" aria-hidden />
     </RealmFrame>

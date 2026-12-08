@@ -183,9 +183,9 @@ export function useToday() {
     quest = { eyebrow, kind: "learn", count: Math.min(DISCOVERY_BATCH, rs.undiscovered), regionName, title: fmt(Q.questDiscover, { theme: N.theme(theme), n: Math.min(DISCOVERY_BATCH, rs.undiscovered) }), body: Q.questDiscoverBody, href: "/", minutes: 3, exp: Math.min(DISCOVERY_BATCH, rs.undiscovered) * 5, secondary: planNext };
   else if (en && rs.gate.open && !rs.cleared)
     quest = { eyebrow, kind: "boss", count: undefined, regionName, title: fmt(Q.questGate, { boss: N.boss(boss) }), body: Q.questGateBody, href: `/boss/?id=${boss.id}`, minutes: 8, exp: 20, secondary: planNext };
-  // The tutorial region is done: Discovery at the home base deals the IELTS pool next.
+  // The tutorial region is done: new words come from the Reading Room (Kai, 2026-12-08), not from dealt cards.
   else if (en && poolLeft > 0)
-    quest = { eyebrow, kind: "learn", count: Math.min(DISCOVERY_BATCH, poolLeft), regionName: G_BASE, title: fmt(Q.questDiscover, { theme: "IELTS", n: Math.min(DISCOVERY_BATCH, poolLeft) }), body: Q.questDiscoverBody, href: "/", minutes: 3, exp: Math.min(DISCOVERY_BATCH, poolLeft) * 5, secondary: planNext };
+    quest = { eyebrow, kind: "learn", count: undefined, regionName: G_BASE, title: Q.questRead, body: Q.questReadBody, href: "/reading/", minutes: 8, exp: 20, secondary: planNext };
   else if (grammarNext?.kind === "chapter")
     quest = { eyebrow, kind: "learn", count: undefined, regionName: t.grammar.region, title: fmt(t.grammar.questChapter, { chapter: N.en ? grammarNext.chapter.nameEn : grammarNext.chapter.name }), body: N.en ? grammarNext.chapter.loreEn : grammarNext.chapter.lore, href: `/grammar/play/?chapter=${grammarNext.chapter.id}`, minutes: 5, exp: 15, secondary: planNext };
   else if (next) quest = { eyebrow, kind: "learn", title: hintText(next.hint, t), body: Q.mainBody, href: next.href, minutes: 5, exp: 10 };

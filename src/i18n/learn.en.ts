@@ -389,6 +389,8 @@ export const learnEn: typeof learnZh = {
   quest: {
     questTrain: "{theme}: train {n} word cards",
     questDiscover: "{theme}: discover {n} new cards",
+    questRead: "Reading Room: read an IELTS article",
+    questReadBody: "Underline the words you don't know as you read, then look at their meanings and pick the ones to learn.",
     questGate: "Challenge {boss}",
     questRest: "Review {n} due word cards",
     questRetest: "Re-test {sin}: {n} word cards",
