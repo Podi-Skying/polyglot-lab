@@ -53,7 +53,7 @@ describe("underlines", () => {
   it("counts an article once, and only after a believable reading time", () => {
     const a = READING_ARTICLES[0];
     expect(minReadMs(a)).toBe(Math.round((wordCount(a) / 400) * 60_000));
-    let p = withRead({ read: {}, marks: {}, added: {} }, a);
+    let p = withRead({ read: {}, marks: {}, added: {}, listens: {} }, a);
     p = withRead(p, a);
     expect(totalWordsRead(p)).toBe(wordCount(a));
     p = withAdded({ ...p, marks: { [a.id]: [{ p: 0, s: 0, from: 0, to: 0 }] } }, a.id, ["x", "y", "x"]);

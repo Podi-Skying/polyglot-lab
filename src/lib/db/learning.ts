@@ -428,3 +428,9 @@ export async function recordRecall(
   const card = await ensureCard("unit", unit.id, unit.languageId, today, db);
   return reviewCard(card.id, grade, today, ladder, db);
 }
+
+/** The card's memory picture (Harry Lorayne's absurd association), written by the learner. Empty clears it. */
+export async function setMnemonic(id: string, text: string, db: PolyglotDB = getDB()) {
+  const mnemonic = text.trim().slice(0, 300);
+  await db.vocabulary.update(id, { mnemonic: mnemonic || undefined, updatedAt: nowIso() });
+}

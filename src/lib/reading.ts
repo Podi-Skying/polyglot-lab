@@ -95,16 +95,18 @@ export interface ReadingProgress {
   marks: Record<string, Mark[]>;
   /** Cards added from each article. */
   added: Record<string, string[]>;
+  /** Times each article was listened to from the first sentence to the last (100LS). */
+  listens: Record<string, number>;
 }
 
 export const READING_STORE = "polyglot.reading.v1";
-const EMPTY: ReadingProgress = { read: {}, marks: {}, added: {} };
+const EMPTY: ReadingProgress = { read: {}, marks: {}, added: {}, listens: {} };
 
 export function loadReading(): ReadingProgress {
   try {
     const raw = typeof localStorage === "undefined" ? null : localStorage.getItem(READING_STORE);
     const p = raw ? (JSON.parse(raw) as Partial<ReadingProgress>) : {};
-    return { read: p.read ?? {}, marks: p.marks ?? {}, added: p.added ?? {} };
+    return { read: p.read ?? {}, marks: p.marks ?? {}, added: p.added ?? {}, listens: p.listens ?? {} };
   } catch {
     return EMPTY;
   }
@@ -129,6 +131,15 @@ export const withAdded = (p: ReadingProgress, id: string, cardIds: string[]): Re
   marks: { ...p.marks, [id]: [] },
   added: { ...p.added, [id]: [...new Set([...(p.added[id] ?? []), ...cardIds])] },
 });
+
+/** One more full listen (every sentence played, start to end, without skipping ahead). */
+export const withListen = (p: ReadingProgress, id: string): ReadingProgress => ({ ...p, listens: { ...p.listens, [id]: (p.listens[id] ?? 0) + 1 } });
+
+/** 100LS: the same material listened to and shadowed a hundred times, until it is your own. */
+export const LISTEN_GOAL = 100;
+
+/** The pause after a sentence in shadowing, long enough to say it back: about 0.45 s a word, at least 1.5 s. */
+export const shadowPauseMs = (sentence: string) => Math.max(1500, Math.round(sentence.split(/\s+/).length * 450));
 
 export const totalWordsRead = (p: ReadingProgress) => Object.values(p.read).reduce((n, r) => n + r.words, 0);
 

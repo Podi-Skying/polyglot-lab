@@ -4,6 +4,10 @@ import { THEMES } from "@/data/realms";
 import { IELTS_POOL } from "@/data/ieltsPool";
 import { areSynonyms, synonymsOf } from "@/data/synonyms";
 import { shuffle } from "./battle";
+import { CLOZE_PASSAGES, passageForKey, passageSegments, type ClozePassage } from "@/data/clozePassages";
+import { READING_ARTICLES } from "@/data/reading";
+import { SCHEMAS } from "@/data/schemas";
+import { CLOSE_GROUPS, DIALOGUES, GRADATIONS, HYPERNYMS, withArticle } from "@/data/questionData";
 import { nextSkillFor, type CardMastery } from "./mastery";
 import { adverbOf, adverbRule, comparativeOf, ingForm, misspellings, PARTICLES, phrasalParts, posOf, SUFFIXES, suffixOf, verbForms, verbRule } from "./wordForms";
 
@@ -46,7 +50,11 @@ export type QuestionType =
   | "audio-word"
   | "audio-definition"
   | "comparative"
-  | "word-formation";
+  | "word-formation"
+  | "summary-completion"
+  | "dialogue-completion"
+  | "semantic-gradation"
+  | "hypernym";
 
 /** Names and instructions are English on purpose: the question itself is part of the English practice. */
 export const QUESTION_TYPES: Record<QuestionType, { name: string; instruction: string; suffix: string }> = {
@@ -77,6 +85,10 @@ export const QUESTION_TYPES: Record<QuestionType, { name: string; instruction: s
   "audio-definition": { name: "Listen for Meaning", instruction: "Listen, then choose what the word means.", suffix: "ad" },
   comparative: { name: "Comparative & Superlative", instruction: "Type the form asked for.", suffix: "cs" },
   "word-formation": { name: "Word Formation", instruction: "Type the word in the form asked for.", suffix: "wf" },
+  "summary-completion": { name: "Summary Completion", instruction: "Complete the passage. Type one word in each gap.", suffix: "sm" },
+  "dialogue-completion": { name: "Dialogue Completion", instruction: "Complete the conversation.", suffix: "dl" },
+  "semantic-gradation": { name: "Semantic Gradation", instruction: "Put the words in order, from the weakest to the strongest.", suffix: "sg" },
+  hypernym: { name: "Word Groups", instruction: "Which group does this word belong to?", suffix: "hy" },
 };
 
 /** One training question about one card (or, for a passage, several). */
@@ -86,7 +98,7 @@ export interface TrainingQuestion {
   type: QuestionType;
   skill: CardSkill;
   activity: CardActivity;
-  kind: "choose" | "type" | "passage";
+  kind: "choose" | "type" | "passage" | "order";
   /** Overrides the type's instruction. */
   instruction?: string;
   /** The English cue: a definition, or a direct question ("Type the past simple of …"). */
@@ -113,9 +125,25 @@ export interface TrainingQuestion {
   answerText: string;
   /** Why the answer is what it is: a rule or a contrast, shown after the answer. English only. */
   explain?: string;
-  /** Passage cloze: one blank per card, and the word box. */
-  blanks?: { cardId: string; sentence: string; answer: string }[];
+  /** Dialogue Completion: the conversation, with ______ in one line. */
+  dialogue?: { speaker: "A" | "B"; text: string }[];
+  /** Semantic Gradation (kind "order"): the words weakest first. `options` holds them shuffled. */
+  order?: string[];
+  /** A passage with gaps (kind "passage"): typed, or chosen from `bank` when there is one. */
+  passage?: { segments: (string | number)[]; gaps: PassageGap[] };
   bank?: string[];
+}
+
+/** One gap of a passage: an answer about its own card. */
+export interface PassageGap {
+  cardId: string;
+  answer: string;
+  /** Other words that fit this gap: right, but the card stays where it is. */
+  alts?: string[];
+  /** The card's definition, shown under the passage while the card is at Level 1–2. */
+  hint?: string;
+  skill: CardSkill;
+  activity: CardActivity;
 }
 
 const pickOne = <T,>(list: T[], rand: () => number): T => list[Math.floor(rand() * list.length) % list.length];
@@ -208,6 +236,8 @@ interface Ctx {
   level: number;
   canSpeak: boolean;
   delayed: boolean;
+  /** Every card's mastery, to know which other words of a passage the learner has already met. */
+  mastery?: Map<string, CardMastery>;
 }
 
 type Gen = (c: Ctx, skill: CardSkill) => TrainingQuestion | null;
@@ -230,9 +260,25 @@ function base(c: Ctx, type: QuestionType, skill: CardSkill, activity: CardActivi
 const tooClose = (a: Vocabulary, b: Vocabulary) =>
   areSynonyms(a.word, b.word, a.dictionary?.synonyms) || (b.dictionary?.synonyms ?? []).some((w) => lower(w) === lower(a.word));
 
-/** Three other words for options, same part of speech where possible, none equal to the card's word or a synonym of it. */
-function distractors(c: Ctx, n = 3, filter: (v: Vocabulary) => boolean = () => true): Vocabulary[] {
-  const pool = c.others.filter((o) => filter(o) && !tooClose(c.card, o));
+const isMultiWord = (w: string) => /\s/.test(w.trim());
+
+/** Schema Workshop phrases as stand-in options, for a phrase card whose learner has few other phrases. */
+function builtInPhrases(c: Ctx): Vocabulary[] {
+  const have = new Set([lower(c.card.word), ...c.others.map((o) => lower(o.word))]);
+  return SCHEMAS.flatMap((x) => x.phrases)
+    .filter((p) => !have.has(lower(p.phrase)))
+    .map((p) => ({ id: `builtin-${p.key}`, languageId: c.card.languageId, word: p.phrase, translation: "", partOfSpeech: "phrase", category: "collocation", createdAt: "", updatedAt: "", exampleSentence: p.example, dictionary: { checkedAt: "", definition: p.definition } }) as Vocabulary);
+}
+
+/**
+ * Three other words for options, same part of speech where possible, none equal to the card's word or a
+ * synonym of it. Options take the answer's shape (Kai, 2026-12-08): a phrase among phrases, a word among
+ * words, so the odd shape never gives the answer away. `multi` is the answer's shape when it isn't the card.
+ */
+function distractors(c: Ctx, n = 3, filter: (v: Vocabulary) => boolean = () => true, multi = isMultiWord(c.card.word)): Vocabulary[] {
+  const ok = (o: Vocabulary) => isMultiWord(o.word) === multi && filter(o) && !tooClose(c.card, o);
+  let pool = c.others.filter(ok);
+  if (multi && pool.length < n) pool = [...pool, ...builtInPhrases(c).filter(ok)];
   const same = pool.filter((o) => posOf(o.partOfSpeech) && posOf(o.partOfSpeech) === posOf(c.card.partOfSpeech));
   return shuffle(same.length >= n ? same : pool, c.rand).slice(0, n);
 }
@@ -250,6 +296,154 @@ const cloze: Gen = (c) => {
   // Listed synonyms fit the card's own example (i = 0), not every sentence or collocation.
   const synonyms = i === 0 ? synonymsOf(c.card.word) : [];
   return { ...q, sentence: blankOut(list[i]!, [c.card.word])!, prompt: isCollocation ? definition : undefined, ...(synonyms.length ? { synonyms } : {}) };
+};
+
+/** A card's skill for a gap in someone else's passage: typed recall, or application once it is due. */
+const gapSkill = (m: CardMastery | undefined): { skill: CardSkill; activity: CardActivity } =>
+  m && nextSkillFor(m) === "application" ? { skill: "application", activity: "sentence_application" } : { skill: "recall", activity: "sentence_application" };
+
+/**
+ * A written passage (data/clozePassages.ts) with a gap for each of its words the learner has met; the
+ * others stay printed, so nothing unseen is tested. `forCards` are the cards the question is about.
+ */
+function passageFrom(x: ClozePassage, all: Vocabulary[], mastery: Map<string, CardMastery> | undefined, forCards: Set<string>, showHints: boolean) {
+  const gaps: PassageGap[] = [];
+  const filled: string[] = [];
+  x.gaps.forEach((gap, i) => {
+    const card = all.find((v) => lower(v.word) === gap.key && v.languageId === "lang-en");
+    const m = card ? mastery?.get(card.id) : undefined;
+    if (card && (forCards.has(card.id) || (m && m.attempts > 0))) {
+      const level = m?.level ?? 1;
+      gaps.push({
+        cardId: card.id,
+        answer: gap.answer,
+        ...(gap.alts ? { alts: gap.alts } : {}),
+        ...(showHints && level <= 2 && usableDefinition(card) ? { hint: usableDefinition(card) } : {}),
+        ...gapSkill(m),
+      });
+      filled[i] = "";
+    } else filled[i] = gap.answer;
+  });
+  let n = 0;
+  const segments = passageSegments(x.text).map((part): string | number => (typeof part === "number" ? (filled[part] ? filled[part] : n++) : part));
+  // Join neighbouring text pieces (a printed word between two text pieces).
+  const merged: (string | number)[] = [];
+  for (const part of segments) {
+    const last = merged.at(-1);
+    if (typeof part === "string" && typeof last === "string") merged[merged.length - 1] = last + part;
+    else merged.push(part);
+  }
+  return { segments: merged, gaps };
+}
+
+/**
+ * Summary Completion (Kai, 2026-12-08): the typed cloze in a short linked passage instead of one sentence,
+ * so the sentences around the gap point at one word. Pool words use the written passages; a word added in
+ * the Reading Room uses its own article, the sentence before and after.
+ */
+const summaryCompletion: Gen = (c, skill) => {
+  const x = passageForKey(lower(c.card.word));
+  if (!x) return readingCloze(c, skill);
+  const all = [c.card, ...c.others];
+  const passage = passageFrom(x, all, c.mastery, new Set([c.card.id]), true);
+  const mine = passage.gaps.find((gp) => gp.cardId === c.card.id);
+  if (!mine) return null;
+  mine.skill = skill;
+  mine.activity = "sentence_application";
+  return { ...base(c, "summary-completion", skill, "sentence_application", "passage"), passage, accepted: [mine.answer], answerText: mine.answer };
+};
+
+const READING_SOURCE = "Reading Room · ";
+
+/** The card's word as written in the sentence ("atmosphere" in "…the atmospheres of…"). */
+function formIn(sentence: string, word: string): string | undefined {
+  const esc = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return sentence.match(new RegExp(`\\b${esc}(?:s|es|d|ed|ing)?\\b`, "i"))?.[0];
+}
+
+/** A Reading Room word: its sentence with the one before and after, from the article it was found in. */
+const readingCloze: Gen = (c, skill) => {
+  const src = c.card.source;
+  const s = c.card.exampleSentence;
+  if (!src?.startsWith(READING_SOURCE) || !s) return null;
+  const article = READING_ARTICLES.find((a) => a.title === src.slice(READING_SOURCE.length));
+  if (!article) return null;
+  const sentences = article.paragraphs.flatMap((para) => para.split(/(?<=[.!?]['’"]?)\s+(?=[A-Z'‘"])/));
+  const i = sentences.findIndex((x) => x.trim() === s.trim());
+  const form = formIn(s, c.card.word);
+  if (i < 0 || !form) return null;
+  const at = s.search(new RegExp(`\\b${form}\\b`));
+  const before = [sentences[i - 1], s.slice(0, at)].filter((x) => x !== undefined).join(" ");
+  const after = [s.slice(at + form.length), sentences[i + 1]].filter((x) => x !== undefined).join(" ");
+  const definition = usableDefinition(c.card);
+  const gap: PassageGap = { cardId: c.card.id, answer: form, ...(c.level <= 2 && definition ? { hint: definition } : {}), skill, activity: "sentence_application" };
+  const synonyms = synonymsOf(c.card.word);
+  if (synonyms.length) gap.alts = synonyms;
+  return { ...base(c, "summary-completion", skill, "sentence_application", "passage"), passage: { segments: [before, 0, after], gaps: [gap] }, accepted: [form], answerText: form };
+};
+
+/** Wrong options from the built-in word lists when the learner's own cards aren't enough (same part of speech). */
+function builtInOthers(c: Ctx): Vocabulary[] {
+  const have = new Set([lower(c.card.word), ...c.others.map((o) => lower(o.word))]);
+  return [...THEMES.filter((t) => t.languageCode === "en").flatMap((t) => t.words), ...IELTS_POOL]
+    .filter((w) => !have.has(lower(w.word)))
+    .map((w) => ({ id: `builtin-${w.key}`, languageId: c.card.languageId, word: w.word, translation: "", partOfSpeech: w.partOfSpeech, category: "academic", createdAt: "", updatedAt: "", dictionary: { checkedAt: "", definition: w.definition } }) as Vocabulary);
+}
+
+/** Dialogue Completion: a short conversation with the word missing; chosen at first meeting, typed later. */
+const dialogueCompletion: Gen = (c, skill) => {
+  const dl = DIALOGUES.find((x) => lower(x.word) === lower(c.card.word));
+  if (!dl) return null;
+  const dialogue = dl.lines.map(([speaker, text]) => ({ speaker, text: text.replace("{0}", "______") }));
+  const said = dl.lines.map((l) => l[1]).join(" ");
+  if (skill === "recognition") {
+    const notAlt = (o: Vocabulary) => !(dl.alts ?? []).some((a) => lower(a) === lower(o.word)) && !containsWord(said, o.word);
+    let d = distractors(c, 3, notAlt);
+    if (d.length < 3) d = [...d, ...distractors({ ...c, others: builtInOthers(c) }, 3 - d.length, notAlt)];
+    if (d.length < 3) return null;
+    return {
+      ...base(c, "dialogue-completion", "recognition", "recognition", "choose"),
+      dialogue,
+      options: shuffle([c.card, ...d], c.rand).map((v) => ({ key: v.id, label: v.word })),
+      answerKey: c.card.id,
+    };
+  }
+  return { ...base(c, "dialogue-completion", skill, "sentence_application", "type"), dialogue, ...(dl.alts ? { synonyms: dl.alts } : {}) };
+};
+
+/** Semantic Gradation: the card's word and its neighbours on one scale, to put in order of strength. */
+const semanticGradation: Gen = (c) => {
+  const g = GRADATIONS.find((x) => x.words.some((w) => lower(w) === lower(c.card.word)));
+  if (!g) return null;
+  // Not already in order (a shuffle can land there).
+  let shuffled = shuffle(g.words, c.rand);
+  for (let k = 0; k < 4 && shuffled.join() === g.words.join(); k++) shuffled = shuffle(g.words, c.rand);
+  if (shuffled.join() === g.words.join()) shuffled = [...g.words].reverse();
+  return {
+    ...base(c, "semantic-gradation", "recognition", "recognition", "order"),
+    prompt: g.scale,
+    order: g.words,
+    options: shuffled.map((w) => ({ key: w, label: w })),
+    answerKey: g.words.join(" < "),
+    answerText: g.words.join(" < "),
+  };
+};
+
+/** Hypernyms: the wider group the word belongs to ("pollution" is a kind of environmental problem). */
+const hypernym: Gen = (c) => {
+  const group = HYPERNYMS[lower(c.card.word)];
+  if (!group) return null;
+  const close = new Set(CLOSE_GROUPS.filter((x) => x.includes(group)).flat());
+  const others = shuffle([...new Set(Object.values(HYPERNYMS))].filter((x) => x !== group && !close.has(x)), c.rand).slice(0, 3);
+  if (others.length < 3) return null;
+  return {
+    ...base(c, "hypernym", "recognition", "recognition", "choose"),
+    instruction: `"${c.card.word}" is a kind of …`,
+    word: c.card.word,
+    options: shuffle([group, ...others], c.rand).map((x) => ({ key: x, label: withArticle(x) })),
+    answerKey: group,
+    answerText: withArticle(group),
+  };
 };
 
 /** Sentence Completion: pick the word for the gap. */
@@ -309,7 +503,7 @@ function relation(kind: "synonym" | "antonym"): Gen {
     const list = (kind === "synonym" ? c.card.dictionary?.synonyms : c.card.dictionary?.antonyms)?.filter(isPlain) ?? [];
     const near = new Set([lower(c.card.word), ...(c.card.dictionary?.synonyms ?? []), ...(c.card.dictionary?.antonyms ?? [])]);
     const answer = list.find((w) => !c.others.some((o) => lower(o.word) === w));
-    const d = distractors(c, 3, (o) => !near.has(lower(o.word)) && !(o.dictionary?.synonyms ?? []).includes(lower(c.card.word)) && !(o.dictionary?.antonyms ?? []).includes(lower(c.card.word)));
+    const d = distractors(c, 3, (o) => !near.has(lower(o.word)) && !(o.dictionary?.synonyms ?? []).includes(lower(c.card.word)) && !(o.dictionary?.antonyms ?? []).includes(lower(c.card.word)), isMultiWord(answer ?? ""));
     if (!answer || d.length < 3) return null;
     return {
       ...base(c, kind, "recognition", "recognition", "choose"),
@@ -326,7 +520,7 @@ function relation(kind: "synonym" | "antonym"): Gen {
 const oddOneOut: Gen = (c) => {
   const syn = (c.card.dictionary?.synonyms ?? []).filter(isPlain).slice(0, 2);
   const near = new Set([lower(c.card.word), ...(c.card.dictionary?.synonyms ?? []), ...(c.card.dictionary?.antonyms ?? [])]);
-  const odd = distractors(c, 1, (o) => !near.has(lower(o.word)) && !(o.dictionary?.synonyms ?? []).some((s) => near.has(s)))[0];
+  const odd = distractors(c, 1, (o) => !near.has(lower(o.word)) && !(o.dictionary?.synonyms ?? []).some((s) => near.has(s)), false)[0];
   if (syn.length < 2 || !odd) return null;
   return {
     ...base(c, "odd-one-out", "recognition", "recognition", "choose"),
@@ -615,8 +809,9 @@ const wordFormation: Gen = (c) => {
   };
 };
 
-const GEN: Record<Exclude<QuestionType, "collocation-cloze" | "passage-cloze">, Gen> = {
-  "vocab-cloze": cloze,
+const GEN: Record<Exclude<QuestionType, "collocation-cloze" | "passage-cloze" | "summary-completion">, Gen> = {
+  // A word with a passage (written, or its Reading Room article) is asked in the passage, not one sentence.
+  "vocab-cloze": (c, skill) => summaryCompletion(c, skill) ?? cloze(c, skill),
   "sentence-completion": sentenceCompletion,
   "contextual-meaning": contextualMeaning,
   "definition-recall": definitionRecall,
@@ -641,6 +836,9 @@ const GEN: Record<Exclude<QuestionType, "collocation-cloze" | "passage-cloze">, 
   "audio-definition": audioDefinition,
   comparative: comparativeQ,
   "word-formation": wordFormation,
+  "dialogue-completion": dialogueCompletion,
+  "semantic-gradation": semanticGradation,
+  hypernym,
 };
 type GenType = keyof typeof GEN;
 
@@ -650,6 +848,9 @@ const STAGES: Record<"check" | "listen" | "recall" | "apply" | "placement", GenT
   check: [
     "contextual-meaning",
     "sentence-completion",
+    "dialogue-completion",
+    "semantic-gradation",
+    "hypernym",
     "phrasal-particle",
     "synonym",
     "antonym",
@@ -662,7 +863,7 @@ const STAGES: Record<"check" | "listen" | "recall" | "apply" | "placement", GenT
     "letter-order",
   ],
   listen: ["listening-cloze", "spelling-audio", "audio-word", "audio-definition"],
-  recall: ["vocab-cloze", "definition-recall", "error-correction", "verb-forms", "comparative", "word-formation", "missing-letters"],
+  recall: ["vocab-cloze", "dialogue-completion", "definition-recall", "error-correction", "verb-forms", "comparative", "word-formation", "missing-letters"],
   apply: ["vocab-cloze"],
   placement: ["vocab-cloze", "definition-recall", "error-correction"],
 };
@@ -690,7 +891,7 @@ export function trainingQuestion(
   card: Vocabulary,
   mastery: CardMastery | undefined,
   pool: Vocabulary[],
-  opts: { canSpeak?: boolean; delayed?: boolean; rand?: () => number; avoid?: QuestionType; used?: QuestionType[] } = {},
+  opts: { canSpeak?: boolean; delayed?: boolean; rand?: () => number; avoid?: QuestionType; used?: QuestionType[]; mastery?: Map<string, CardMastery> } = {},
 ): TrainingQuestion {
   const rand = opts.rand ?? Math.random;
   const skill = mastery ? nextSkillFor(mastery) : "recognition";
@@ -701,6 +902,7 @@ export function trainingQuestion(
     level: mastery?.level ?? 1,
     canSpeak: !!opts.canSpeak,
     delayed: !!opts.delayed,
+    mastery: opts.mastery,
   };
   const stage = mastery?.needsPlacement
     ? "placement"
@@ -734,34 +936,66 @@ export function trainingQuestion(
 }
 
 /**
- * Passage Cloze: three or four of the round's cards, one sentence each, joined into a passage with a word
- * box. Each gap is recorded as an answer about its own card. Null when fewer than three sentences fit.
+ * Passage Cloze, at the end of a round: a written passage (data/clozePassages.ts) holding at least two of the
+ * round's words, with a word box. Its other words the learner has met are gaps too. Without such a passage,
+ * three or four of the round's own sentences, numbered as separate sentences. Each gap is an answer about its
+ * own card. Null when neither can be made.
  */
-export function passageQuestion(cards: Vocabulary[], rand: () => number = Math.random): TrainingQuestion | null {
-  const blanks = shuffle(cards, rand)
-    .map((c) => {
-      const s = [c.exampleSentence, dictionaryExampleOf(c)].find((x) => !!x && x.split(/\s+/).length >= 5 && blankOut(x, [c.word]));
-      return s ? { cardId: c.id, sentence: blankOut(s, [c.word])!, answer: c.word } : null;
-    })
-    .filter((b): b is NonNullable<typeof b> => !!b)
-    // One word per gap: two cards with the same word would make the box ambiguous.
-    .filter((b, i, list) => list.findIndex((x) => lower(x.answer) === lower(b.answer)) === i)
-    // Nor two synonyms: either word would fit either gap.
-    .filter((b, i, list) => !list.slice(0, i).some((x) => areSynonyms(x.answer, b.answer)))
-    .slice(0, 4);
-  if (blanks.length < 3) return null;
+export function passageQuestion(cards: Vocabulary[], rand: () => number = Math.random, opts: { all?: Vocabulary[]; mastery?: Map<string, CardMastery> } = {}): TrainingQuestion | null {
+  const ids = new Set(cards.map((c) => c.id));
+  const words = new Set(cards.map((c) => lower(c.word)));
+  const best = shuffle(CLOZE_PASSAGES, rand)
+    .map((x) => ({ x, n: x.gaps.filter((gp) => words.has(gp.key)).length }))
+    .filter((b) => b.n >= 2)
+    .sort((a, b) => b.n - a.n)[0];
+  let passage: NonNullable<TrainingQuestion["passage"]>;
+  if (best) {
+    passage = passageFrom(best.x, [...cards, ...(opts.all ?? [])], opts.mastery, ids, false);
+  } else {
+    const blanks = shuffle(cards, rand)
+      .map((c) => {
+        const s = [c.exampleSentence, dictionaryExampleOf(c)].find((x) => !!x && x.split(/\s+/).length >= 5 && blankOut(x, [c.word]));
+        return s ? { card: c, sentence: blankOut(s, [c.word])! } : null;
+      })
+      .filter((b): b is NonNullable<typeof b> => !!b)
+      // One word per gap: two cards with the same word would make the box ambiguous.
+      .filter((b, i, list) => list.findIndex((x) => lower(x.card.word) === lower(b.card.word)) === i)
+      // Nor two synonyms: either word would fit either gap.
+      .filter((b, i, list) => !list.slice(0, i).some((x) => areSynonyms(x.card.word, b.card.word)))
+      .slice(0, 4);
+    if (blanks.length < 3) return null;
+    passage = {
+      segments: blanks.flatMap((b, i) => {
+        const [before, after] = b.sentence.split("______");
+        return [`${i ? "\n" : ""}${i + 1}. ${before}`, i, after];
+      }),
+      gaps: blanks.map((b) => ({ cardId: b.card.id, answer: b.card.word, skill: "recognition" as const, activity: "recognition" as const })),
+    };
+  }
+  if (passage.gaps.length < 2) return null;
+  // Choosing from a box is recognition, whatever stage the card is at.
+  passage.gaps = passage.gaps.map((gp) => ({ ...gp, alts: undefined, hint: undefined, skill: "recognition", activity: "recognition" }));
   return {
-    id: `train-passage-${blanks.map((b) => b.cardId).join("-")}`,
-    cardId: blanks[0].cardId,
+    id: `train-passage-${passage.gaps.map((b) => b.cardId).join("-")}`,
+    cardId: passage.gaps[0].cardId,
     type: "passage-cloze",
     skill: "recognition",
     activity: "recognition",
     kind: "passage",
     accepted: [],
     answerText: "",
-    blanks,
-    bank: shuffle(blanks.map((b) => b.answer), rand),
+    passage,
+    bank: shuffle(passage.gaps.map((b) => b.answer), rand),
   };
+}
+
+/** The sentence holding gap `i`, with every gap filled in (for the round report). */
+export function gapSentence(q: TrainingQuestion, i: number): string {
+  if (!q.passage) return "";
+  const MARK = "\u0000";
+  const text = q.passage.segments.map((part) => (typeof part === "number" ? (part === i ? MARK + q.passage!.gaps[part].answer : q.passage!.gaps[part].answer) : part)).join("");
+  const sentences = text.split(/(?<=[.!?]['’"]?)\s+|\n/);
+  return (sentences.find((x) => x.includes(MARK)) ?? "").replace(MARK, "").replace(/^\d+\. /, "").trim();
 }
 
 /**

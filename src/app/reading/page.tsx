@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, Headphones } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
-import { RealmFrame, realmPrimary, realmSecondary } from "@/components/game/ui";
+import { RealmFrame, realmGhost, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { useAppData } from "@/components/layout/AppProvider";
 import { useReadingText } from "@/components/reading/text";
 import { READING_ARTICLES, wordCount } from "@/data/reading";
@@ -76,9 +76,14 @@ export default function ReadingPage() {
                     {added > 0 && <span>{fmt(R.addedN, { n: added })}</span>}
                   </p>
                 )}
-                <div className="mt-auto pt-3">
+                <div className="mt-auto flex flex-wrap gap-2 pt-3">
                   <Link href={`/reading/read/?id=${a.id}`} className={next ? realmPrimary : realmSecondary}>
                     {read ? R.again : R.open}
+                  </Link>
+                  <Link href={`/reading/listen/?id=${a.id}`} className={realmGhost}>
+                    <Headphones className="size-4" aria-hidden />
+                    {R.listen}
+                    {!!progress?.listens[a.id] && <span className="tabular-nums text-muted">· {progress.listens[a.id]}</span>}
                   </Link>
                 </div>
               </li>

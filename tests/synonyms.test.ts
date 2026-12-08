@@ -85,7 +85,7 @@ describe("synonym answers", () => {
     }
     for (let k = 0; k < 30; k++) {
       const p = passageQuestion([major, ...pool], rand);
-      const answers = p?.blanks?.map((b) => b.answer) ?? [];
+      const answers = p?.passage?.gaps.map((b) => b.answer) ?? [];
       expect(answers.includes("major") && answers.includes("significant")).toBe(false);
     }
   });

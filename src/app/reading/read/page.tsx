@@ -352,7 +352,10 @@ function Sorting({
                 {fmt(R.trainNow, { n: done.ids.length })}
               </Link>
             )}
-            <Link href="/reading/" className={realmSecondary}>
+            <Link href={`/reading/listen/?id=${article.id}`} className={realmSecondary}>
+              {R.toListen}
+            </Link>
+            <Link href="/reading/" className={realmGhost}>
               {R.back}
             </Link>
           </div>

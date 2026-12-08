@@ -21,6 +21,7 @@ import { langIdOf, useActiveLang, WORLD_HOME } from "@/lib/activeLang";
 import { useAppData } from "@/components/layout/AppProvider";
 import { useModal } from "@/hooks/useModal";
 import { WordStudyPanel } from "@/components/learning/WordStudyPanel";
+import { MnemonicField } from "@/components/learning/Mnemonic";
 import { CEFR_LEVELS, useCefr, type CefrLevel } from "@/lib/cefr";
 
 export default function CollectionPage() {
@@ -315,6 +316,8 @@ function CardDetail({ card, mastery, nextReview, onClose }: { card: Vocabulary; 
             {card.exampleTranslation && !isEnglishCard(card) && <p className="mt-0.5 text-muted">{card.exampleTranslation}</p>}
           </div>
         )}
+
+        <MnemonicField key={card.id} card={card} className="mt-4" />
 
         <div className="mt-5 space-y-3">
           <p className="text-sm font-medium">{G.abilities}</p>

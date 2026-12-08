@@ -36,7 +36,7 @@ const D = (n: number) => `2026-11-${String(n).padStart(2, "0")}`;
 const at = (d: string, cardId = target.id) => ({ id: d, cardId, languageId: "lang-en", date: d, activityType: "recall" as const, skill: "recall" as const, isCorrect: true, hintUsed: false, answerRevealed: false, attemptedAt: `${d}T09:00:00.000Z` });
 
 /** Everything a learner sees in a question, as one string. */
-const visible = (q: TrainingQuestion) => [q.prompt, q.sentence, q.word, q.pattern, q.instruction, QUESTION_TYPES[q.type].instruction, ...(q.options ?? []).map((o) => o.label), ...(q.blanks ?? []).map((b) => b.sentence)].join(" ");
+const visible = (q: TrainingQuestion) => [q.prompt, q.sentence, q.word, q.pattern, q.instruction, QUESTION_TYPES[q.type].instruction, ...(q.options ?? []).map((o) => o.label), ...(q.passage?.segments ?? []).filter((x) => typeof x === "string")].join(" ");
 
 describe("English training questions", () => {
   const states = [undefined, masteryFor([at(D(1))]), masteryFor([at(D(1)), at(D(2)), at(D(4))])];
@@ -72,19 +72,28 @@ describe("English training questions", () => {
     const l1 = masteryFor([at(D(1))]);
     for (let i = 0; i < 20; i++) {
       const q = trainingQuestion(target, l1, pool, { rand: seq(i / 20) });
-      expect(q.kind).toBe("type");
+      // Typed: one answer box, or a passage with a box per gap (no word box).
+      expect(q.kind === "type" || (q.kind === "passage" && !q.bank)).toBe(true);
       expect(["recall", "application"]).toContain(q.skill);
     }
   });
 
   it("a cloze blanks the word and keeps the old sentence ids", () => {
-    const l1 = masteryFor([at(D(1))]);
-    const q = trainingQuestion(target, l1, pool, { rand: seq(0) });
+    // A word without a written passage ("significant" has one: see clozePassages.test.ts).
+    const temporary = pool[1];
+    const q = trainingQuestion(temporary, masteryFor([at(D(1), temporary.id)]), pool, { rand: seq(0) });
     expect(q.type).toBe("vocab-cloze");
     expect(q.sentence).toContain("______");
-    expect(q.sentence).not.toMatch(/significant/i);
-    expect(q.id).toBe(`train-${target.id}-a`);
-    expect(typeOfQuestionId(q.id, target.id)).toBe("vocab-cloze");
+    expect(q.sentence).not.toMatch(/temporary/i);
+    expect(q.id).toBe(`train-${temporary.id}-a`);
+    expect(typeOfQuestionId(q.id, temporary.id)).toBe("vocab-cloze");
+  });
+
+  it("a pool word's typed cloze is its written passage", () => {
+    const q = trainingQuestion(target, masteryFor([at(D(1))]), pool, { rand: seq(0) });
+    expect(q.type).toBe("summary-completion");
+    expect(q.passage!.gaps.map((g) => g.answer)).toEqual(["significant"]);
+    expect(typeOfQuestionId(q.id, target.id)).toBe("summary-completion");
   });
 
   it("doesn't ask the same way twice in a row when another way exists", () => {
@@ -104,11 +113,12 @@ describe("English training questions", () => {
     expect(q.accepted).toEqual(["serendipity"]);
   });
 
-  it("passage cloze takes one sentence per card and a word box of their words", () => {
+  it("passage cloze without a written passage numbers one sentence per card, with a word box of their words", () => {
     const q = passageQuestion(pool.slice(0, 4), seq(0.3))!;
-    expect(q.blanks).toHaveLength(4);
-    expect(new Set(q.bank)).toEqual(new Set(q.blanks!.map((b) => b.answer)));
-    for (const b of q.blanks!) expect(b.sentence).toContain("______");
+    expect(q.passage!.gaps).toHaveLength(4);
+    expect(new Set(q.bank)).toEqual(new Set(q.passage!.gaps.map((b) => b.answer)));
+    expect(q.passage!.segments.filter((x) => typeof x === "number")).toEqual([0, 1, 2, 3]);
+    expect(q.passage!.segments[0]).toMatch(/^1\. /);
     expect(passageQuestion(pool.slice(0, 2))).toBeNull();
   });
 
