@@ -14,7 +14,8 @@ const DEFAULT_CLIENT_ID = "108117255303-mocosdsueuj4umq9qknin28gi76bdvkm.apps.go
 export const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || DEFAULT_CLIENT_ID;
 export const syncAvailable = () => GOOGLE_CLIENT_ID.length > 0;
 
-const SCOPES = "https://www.googleapis.com/auth/drive.appdata openid email profile";
+const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
+const SCOPES = `${DRIVE_SCOPE} openid email profile`;
 const FILE = "polyglot-lab-sync.json";
 
 export interface GoogleAccount {
@@ -26,6 +27,8 @@ export interface GoogleAccount {
 interface TokenResponse {
   access_token?: string;
   expires_in?: number;
+  /** The scopes actually granted: Google lets the learner untick some of them on its consent screen. */
+  scope?: string;
   error?: string;
 }
 interface TokenClient {
@@ -60,6 +63,11 @@ function loadGis(): Promise<GoogleOAuth2> {
 }
 
 let token: { value: string; until: number } | null = null;
+/** The Drive box was left unticked (or Drive refused the token's scopes): ask again with the consent screen. */
+let askConsent = false;
+
+/** The error a sync shows when the token can't open the app's Drive folder (lib/sync/sync, AccountCard). */
+export const DRIVE_SCOPE_MISSING = "drive-scope";
 
 /**
  * An access token. `interactive` shows Google's sign-in or account chooser (call it inside a tap);
@@ -74,12 +82,18 @@ export async function getToken(interactive: boolean, hint?: string): Promise<str
       scope: SCOPES,
       callback: (r) => {
         if (!r.access_token) return reject(new Error(r.error ?? "denied"));
+        // Signed in, but without the Drive box ticked: every Drive call would answer 403.
+        if (r.scope !== undefined && !r.scope.split(" ").includes(DRIVE_SCOPE)) {
+          askConsent = true;
+          return reject(new Error(DRIVE_SCOPE_MISSING));
+        }
+        askConsent = false;
         token = { value: r.access_token, until: Date.now() + (r.expires_in ?? 3600) * 1000 };
         resolve(r.access_token);
       },
       error_callback: (e) => reject(new Error(e.type)),
     });
-    client.requestAccessToken({ prompt: interactive ? (hint ? "" : "select_account") : "none", login_hint: hint });
+    client.requestAccessToken({ prompt: interactive ? (askConsent ? "consent" : hint ? "" : "select_account") : "none", login_hint: hint });
   });
 }
 
@@ -97,7 +111,24 @@ export async function signOutGoogle() {
 async function api(path: string, init: RequestInit & { token: string }) {
   const res = await fetch(path, { ...init, headers: { Authorization: `Bearer ${init.token}`, ...(init.headers ?? {}) } });
   if (res.status === 401) token = null;
-  if (!res.ok) throw new Error(`drive ${res.status}`);
+  if (!res.ok) {
+    // Google's reason, so the message can say what to do: ACCESS_TOKEN_SCOPE_INSUFFICIENT (the Drive box
+    // unticked), SERVICE_DISABLED / accessNotConfigured (Drive API off in Google Cloud), rateLimitExceeded…
+    let reason = "";
+    try {
+      const body = await res.json();
+      const details: { reason?: string }[] = body?.error?.details ?? [];
+      reason = details.find((d) => d.reason)?.reason ?? body?.error?.errors?.[0]?.reason ?? body?.error?.status ?? "";
+    } catch {
+      // not JSON
+    }
+    if (/SCOPE_INSUFFICIENT|insufficientPermissions|insufficientScopes/i.test(reason)) {
+      token = null;
+      askConsent = true;
+      throw new Error(DRIVE_SCOPE_MISSING);
+    }
+    throw new Error(`drive ${res.status}${reason ? ` ${reason}` : ""}`);
+  }
   return res;
 }
 

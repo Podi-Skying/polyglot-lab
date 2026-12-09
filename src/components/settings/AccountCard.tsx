@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Cloud, CloudOff, LoaderCircle, RefreshCw } from "lucide-react";
 import { fmt, useI18n } from "@/i18n";
 import { Card } from "@/components/ui";
-import { syncAvailable } from "@/lib/sync/google";
+import { DRIVE_SCOPE_MISSING, syncAvailable } from "@/lib/sync/google";
 import { signIn, signOut, syncNow, useSync } from "@/lib/sync/sync";
 
 const TEXT = {
@@ -23,6 +23,8 @@ const TEXT = {
     again: "Google 需要你再確認一次帳號，按「立即同步」即可。",
     failed: "同步沒有成功（{e}）。資料仍安全地留在這台裝置上，稍後會再試。",
     notSet: "Google 登入尚未啟用：網站還沒設定 Google 用戶端 ID。",
+    noDrive: "Google 沒有給這個網站雲端硬碟的權限，所以無法同步。按「立即同步」，在 Google 的畫面上勾選跟「Google 雲端硬碟」有關的那一項（查看、建立及刪除它自己的設定資料），再按繼續。",
+    driveOff: "這個網站的 Google Cloud 專案還沒啟用 Google Drive API（剛啟用的話要等幾分鐘才生效）。資料仍安全地留在這台裝置上。",
   },
   en: {
     title: "Account and sync",
@@ -39,6 +41,8 @@ const TEXT = {
     again: "Google needs you to confirm your account again: tap Sync now.",
     failed: "Sync didn't work ({e}). Your data is safe on this device; it will try again later.",
     notSet: "Google sign-in isn't switched on yet: the site has no Google client ID set.",
+    noDrive: "Google didn't give this site access to your Drive, so it can't sync. Tap Sync now and, on Google's screen, tick the Google Drive box (“see, create and delete its own configuration data”), then continue.",
+    driveOff: "The Google Drive API isn't switched on for this site's Google Cloud project yet (once switched on, it can take a few minutes). Your data is safe on this device.",
   },
 } as const;
 
@@ -60,6 +64,9 @@ export function AccountCard() {
   const s = useSync();
   const [busy, setBusy] = useState(false);
   const time = s.lastAt ? new Date(s.lastAt).toLocaleString(locale === "en" ? "en-GB" : "zh-TW", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+
+  // What went wrong, in words the learner can act on.
+  const problem = (e = "") => (e === DRIVE_SCOPE_MISSING ? T.noDrive : /SERVICE_DISABLED|accessNotConfigured/i.test(e) ? T.driveOff : fmt(T.failed, { e }));
 
   const run = async (f: () => Promise<void>) => {
     setBusy(true);
@@ -92,7 +99,7 @@ export function AccountCard() {
             {busy ? <LoaderCircle className="size-5 animate-spin text-[#1f1f1f]" aria-hidden /> : <GoogleG />}
             {T.signIn}
           </button>
-          {s.phase === "error" && <p className="mt-2 text-sm text-[var(--error)]">{fmt(T.failed, { e: s.error ?? "" })}</p>}
+          {s.phase === "error" && <p className="mt-2 text-sm text-[var(--error)]">{problem(s.error)}</p>}
           <p className="mt-3 text-xs text-muted">{T.where}</p>
         </>
       ) : (
@@ -117,7 +124,7 @@ export function AccountCard() {
             ) : s.phase === "error" || s.phase === "needs-sign-in" ? (
               <>
                 <CloudOff className="size-4 text-[var(--warning)]" aria-hidden />
-                <span className="text-[var(--warning)]">{s.phase === "needs-sign-in" ? T.again : fmt(T.failed, { e: s.error ?? "" })}</span>
+                <span className="text-[var(--warning)]">{s.phase === "needs-sign-in" ? T.again : problem(s.error)}</span>
               </>
             ) : (
               <span className="text-muted">{time ? fmt(T.synced, { time }) : T.never}</span>
