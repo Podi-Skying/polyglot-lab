@@ -26,6 +26,10 @@ import { recordCardAttempt } from "@/lib/db/cards";
 import { JA_DISCOVERY_BATCH, JA_WORDS, jaCardId, jaKeyOf, jaWord } from "@/data/japaneseVocab";
 import { blanked, checkJa, hasClip, jaQuestion, jaRound, questionTypeFor, type JaQuestion } from "@/lib/japanese/vocab";
 import { discoverJaWords } from "@/lib/japanese/vocabDb";
+import { jaPassage } from "@/lib/japanese/passage";
+import { gradePassage, passageResults } from "@/lib/cards/training";
+import { PassageCloze } from "@/components/learning/PassageCloze";
+import type { AnswerVerdict } from "@/lib/cards/answer";
 import { toRomaji } from "@/lib/japanese/romaji";
 import type { CardActivity, MasteryLevel } from "@/types";
 
@@ -167,7 +171,10 @@ function Round() {
       const w = jaWord(jaKeyOf(id)!)!;
       const m = data.mastery.get(id);
       const q = jaQuestion(id, questionTypeFor(w, m, (m?.attempts ?? 0) + i + roundKey));
-      return q ? [q] : [];
+      if (!q) return [];
+      // The typed context question is a passage where the word has one (Kai, 2026-12-09).
+      const passage = q.type === "context-type" ? jaPassage(id, data.vocabulary, data.mastery) : null;
+      return [passage ? { ...q, passage } : q];
     });
     setRound({ questions, before: new Map(ids.map((id) => [id, data.mastery.get(id)?.level ?? 1])), startedAt: new Date().toISOString() });
     setIndex(0);
@@ -244,6 +251,41 @@ function Round() {
     return quest.react(revealed ? "revealed" : isCorrect ? (hintUsed ? "assisted" : "correct") : "wrong");
   };
 
+  /** A passage: one answer per card in it (P10); the asked card's is this question's, the others count as context questions. */
+  const onPassage = async (picks: string[], revealed: boolean) => {
+    const passage = q.passage!;
+    const verdicts = gradePassage(passage, picks, false, revealed);
+    let mine: AnswerVerdict = "wrong";
+    for (const r of passageResults(passage, verdicts)) {
+      const asked = r.cardId === q.cardId;
+      if (asked) mine = r.verdict;
+      if (r.verdict === "synonym") continue;
+      await recordCardAttempt({
+        cardId: r.cardId,
+        languageId: japanese.id,
+        date: today,
+        activityType: ACTIVITY["context-type"],
+        skill: asked ? q.skill : passage.gaps[r.index].skill,
+        isCorrect: r.verdict === "correct",
+        hintUsed: false,
+        answerRevealed: revealed,
+        questionId: asked ? q.id : `jv:context-type:${jaKeyOf(r.cardId)}`,
+        answer: picks[r.index] ?? "",
+        responseDurationMs: Date.now() - startedAt.current,
+      });
+    }
+    const ok = mine === "correct" || mine === "synonym";
+    if (ok && !revealed) setScore((s) => s + 1);
+    const combo = quest.react(revealed ? "revealed" : ok ? "correct" : "wrong");
+    requestAnimationFrame(() => {
+      const el = document.querySelector("[data-fx-answer]");
+      if (revealed) return;
+      if (ok) fx.success(el, null, combo);
+      else fx.error(el);
+    });
+    return { verdicts, mine: revealed ? ("revealed" as const) : ok ? ("correct" as const) : ("wrong" as const), picks };
+  };
+
   return (
     <RealmFrame backdrop={false}>
       <div className="mx-auto max-w-xl">
@@ -264,6 +306,19 @@ function Round() {
         <QuestHud mood={quest.mood} streak={quest.streak} resetKey={roundKey} />
         <StudyTimerBar activeMs={timer.activeMs} status={timer.status} onPause={timer.pause} />
         <section key={`${roundKey}-${index}`} className="realm-rise mt-3 rune-panel rounded-3xl p-5 sm:p-6">
+          {q.passage ? (
+            <PassageQuestion
+              q={q}
+              level={data.mastery.get(q.cardId)?.level ?? 1}
+              onCheck={onPassage}
+              last={index + 1 >= round.questions.length}
+              onNext={() => {
+                setIndex((i) => i + 1);
+                quest.settle();
+                startedAt.current = Date.now();
+              }}
+            />
+          ) : (
           <Question
             q={q}
             level={data.mastery.get(q.cardId)?.level ?? 1}
@@ -276,6 +331,7 @@ function Round() {
               startedAt.current = Date.now();
             }}
           />
+          )}
         </section>
       </div>
     </RealmFrame>
@@ -283,6 +339,62 @@ function Round() {
 }
 
 type Verdict = "correct" | "assisted" | "wrong" | "revealed";
+
+/** The context question as a Japanese passage: a typed gap for the word and for each other word met before. */
+function PassageQuestion({
+  q,
+  level,
+  onCheck,
+  onNext,
+  last,
+}: {
+  q: JaQuestion;
+  level: MasteryLevel;
+  onCheck: (picks: string[], revealed: boolean) => Promise<{ verdicts: AnswerVerdict[]; mine: Verdict; picks: string[] }>;
+  onNext: () => void;
+  last: boolean;
+}) {
+  const Q = JA_QUIZ;
+  const w = q.word;
+  const [result, setResult] = useState<{ verdicts: AnswerVerdict[]; mine: Verdict; picks: string[] } | null>(null);
+  const busy = useRef(false);
+  const nextBtn = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (result) nextBtn.current?.focus();
+  }, [result]);
+  const gap = q.passage!.gaps.find((g) => g.cardId === q.cardId)!;
+  const shown = gap.reading && gap.reading !== gap.answer ? `${gap.answer}（${gap.reading}）` : gap.answer;
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-3 text-xs text-muted">
+        <span>{Q.passage}</span>
+        <StageLabel level={level} />
+      </div>
+      <PassageCloze
+        passage={q.passage!}
+        lang="ja"
+        result={result ? { picks: result.picks, verdicts: result.verdicts } : null}
+        onCheck={(picks, revealed) => {
+          if (busy.current) return;
+          busy.current = true;
+          void onCheck(picks, !!revealed).then(setResult);
+        }}
+        labels={{ check: Q.check, reveal: Q.reveal, answer: Q.answerLabel, also: Q.passageAlso }}
+      />
+      {result && (
+        <div className="realm-rise mt-5 space-y-3" aria-live="polite">
+          <CatVerdict tone={result.mine}>{result.mine === "correct" ? Q.correct : fmt(result.mine === "revealed" ? Q.revealed : Q.wrong, { a: shown })}</CatVerdict>
+          <p className="rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm">
+            <b lang="ja" className="text-lg">{w.surface}</b> {w.kana !== w.surface && <span lang="ja" className="text-muted">{w.kana}</span>} <span className="text-[var(--mist)]">{toRomaji(w.kana)}</span> · {w.meaningEn}
+          </p>
+          <button ref={nextBtn} type="button" onClick={onNext} className={`${realmPrimary} w-full`}>
+            {last ? Q.finish : Q.next}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function Question({
   q,

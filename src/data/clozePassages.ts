@@ -1,8 +1,10 @@
 /**
  * Summary completion passages (Kai, 2026-12-08): a typed cloze needs more than one sentence, or several words
  * fit the gap ("Scientists tested the ___" takes theory, hypothesis or idea). Each passage is three linked
- * sentences on one topic, in the style of IELTS summary completion, with five words from the IELTS pool
- * (or, in the last three, the emotions theme). Every pool and emotions word is in one or two passages. The sentences around a gap are written to point at one word.
+ * sentences on one topic, in the style of IELTS summary completion, with up to five gaps: IELTS pool words
+ * (five each), the emotions theme (five each) and the Schema Workshop phrases (three to five each, an
+ * inflected phrase such as "came up with" where the sentence needs it). Every pool word, emotions word and
+ * schema phrase is in one or two passages. The sentences around a gap are written to point at one word.
  *
  * `answer` is the form the sentence needs ("analysed", not "analyse"). `alts` are other words that still fit
  * the passage: typed exactly, they count as right but leave the card where it is (like a synonym), so the
@@ -10,7 +12,7 @@
  */
 
 export interface ClozeGap {
-  /** The card's word in lower case: an IELTS pool key (ieltsPool.ts) or an emotions theme word (realms.ts). */
+  /** The card's word in lower case: an IELTS pool key (ieltsPool.ts), an emotions theme word (realms.ts) or a schema phrase (schemas.ts). */
   key: string;
   answer: string;
   alts?: string[];
@@ -373,6 +375,139 @@ export const CLOZE_PASSAGES: ClozePassage[] = [
     g("grateful", "grateful", ["thankful"]),
     g("confident", "confident", ["brave", "sure", "comfortable", "ready", "secure"]),
     g("anxious", "anxious", ["nervous", "worried", "tense", "scared", "afraid"]),
+  ),
+  /* ------------------------------ Schema Workshop: phrases (schemas.ts) ------------------------------ */
+  p(
+    "street-fair",
+    "Every summer our street fair manages to {0} hundreds of neighbours who would otherwise never meet. Weeks before, a small team sits down to {1} a list of everything the fair needs, from tables to tickets. When heavy rain flooded the field last year, everyone had to {2} to move the stalls indoors, and the helpers still {3} for dinner once a month.",
+    g("bring together", "bring together", ["gather", "unite"]),
+    g("put together", "put together", ["make", "write", "draw up", "prepare", "compile"]),
+    g("pull together", "pull together", ["work together", "help", "team up", "help out"]),
+    g("get together", "get together", ["meet", "meet up"]),
+  ),
+  p(
+    "coffee-stain",
+    "Ana spilled coffee on her shirt on the way to her job interview, so she hurried into a café bathroom to {0} before going in. She changed into a spare top, brushed her hair and managed to {1}, and nobody guessed what had happened. Later, the interviewer asked her to {2} the story of a failed project from a pile of old emails and notes, and she got the job.",
+    g("put yourself together", "put herself together", ["calm down", "calm herself", "pull herself together", "tidy herself up"]),
+    g("look put together", "look put together", ["look neat", "look smart", "look tidy", "look fine", "look good"]),
+    g("piece together", "piece together", ["work out", "figure out", "reconstruct", "put together"]),
+  ),
+  p(
+    "class-party",
+    "For the end-of-year party, our class had to {0} a theme, and in the end we chose the sea. Almost forty people decided to {1}, far more than the twenty we had invited, so we soon {2} all the paper cups and had to borrow more from the staff room. Afterwards nobody wanted to {3} the mess, but the teacher said we could not leave until the room was spotless.",
+    g("come up with", "come up with", ["think of", "choose", "pick", "decide on", "find"]),
+    g("show up", "show up", ["come", "turn up", "attend"]),
+    g("use up", "used up", ["finished"]),
+    g("clean up", "clean up", ["tidy up", "tidy"]),
+  ),
+  p(
+    "school-choir",
+    "At the first choir practice, the teacher kept asking the shy new singers to {0} because she could hardly hear them. The hall was freezing, so someone had to {1} the heater before anyone could sing properly. One boy wanted to {2} after missing every high note, but his friends' jokes helped him {3}, and by the concert he was singing the solo.",
+    g("speak up", "speak up", ["sing up", "sing louder", "speak louder"]),
+    g("turn up", "turn up", ["turn on", "switch on"]),
+    g("give up", "give up", ["quit", "stop"]),
+    g("cheer up", "cheer up", ["feel better", "relax", "laugh"]),
+  ),
+  p(
+    "camping-trip",
+    "On the second night of our camping trip, we started to {0} water, so we walked to a farm to ask for some. Back at the tent, it took an hour to {1} how to light the new stove, because the instructions were missing. My brother promised to {2} all the bookings for next year, so that we would never have such a stressful trip again.",
+    g("run out of", "run out of", ["run short of", "run low on"]),
+    g("figure out", "figure out", ["work out", "find out", "understand", "learn"]),
+    g("sort out", "sort out", ["organise", "organize", "arrange", "handle", "make"]),
+  ),
+  p(
+    "canteen-waste",
+    "Our group wanted to {0} how much food the school canteen throws away each week. We weighed the waste for five days and used a calculator to {1} the average for a single day. In the final report we decided to {2} the Friday figures, because a school trip that day meant half the students were away.",
+    g("find out", "find out", ["discover", "learn", "know", "see", "check", "figure out", "work out"]),
+    g("work out", "work out", ["calculate", "figure out", "find", "find out"]),
+    g("leave out", "leave out", ["exclude", "remove", "drop", "ignore", "omit"]),
+  ),
+  p(
+    "airport-morning",
+    "We {0} for the airport at five in the morning, while it was still dark. Dad drove, and he planned to {1} the whole family at the departures door and then go straight to work. On board, the crew asked everyone to {2} their phones, and a few minutes later the plane began to {3} into a bright orange sky.",
+    g("set off", "set off", ["left", "set out", "started out", "headed off"]),
+    g("drop off", "drop off", ["leave"]),
+    g("turn off", "turn off", ["switch off", "power off"]),
+    g("take off", "take off", ["rise", "climb", "fly"]),
+  ),
+  p(
+    "snowed-off-final",
+    "Heavy snow forced the league to {0} the final, which had been planned for months. The players were tempted to {1} their training until a new date was announced, but the coach made them practise every day. When the match was finally played in spring, all that extra work began to {2}, and they won easily.",
+    g("call off", "call off", ["cancel", "postpone", "put off"]),
+    g("put off", "put off", ["delay", "postpone", "stop", "skip", "pause"]),
+    g("pay off", "pay off", ["show", "work", "help"]),
+  ),
+  p(
+    "mountain-road",
+    "Halfway through the mountains, our old car began to make a terrible noise, and Mum was afraid it would {0}. She had to {1} on the icy bends, while I tried to {2} the phone number of a garage from a sign at the side of the road. My little sister was crying, so I held her hand and helped her {3} until the mechanic arrived.",
+    g("break down", "break down", ["stop", "die", "fail"]),
+    g("slow down", "slow down", ["drive slowly", "brake"]),
+    g("write down", "write down", ["note", "note down", "copy", "copy down", "jot down", "take down"]),
+    g("calm down", "calm down", ["relax", "settle down", "stop crying"]),
+  ),
+  p(
+    "seaside-village",
+    "After twenty years of travelling for work, Sam decided to {0} in a quiet village by the sea. He chose to {1} a well-paid offer to move to the city, even though he worried that he would {2} his old boss, who had always supported him. Living by the sea, he also began to {3} fast food, and now he cooks fresh fish most evenings.",
+    g("settle down", "settle down", ["settle", "live", "stay", "retire"]),
+    g("turn down", "turn down", ["refuse", "reject", "decline"]),
+    g("let down", "let down", ["disappoint", "upset", "hurt", "fail"]),
+    g("cut down on", "cut down on", ["eat less", "reduce", "avoid", "give up", "cut back on"]),
+  ),
+  p(
+    "exam-hall",
+    "The night before the exam, Lily asked her brother to {0} her notes with her one last time, from the first page to the last. At the door of the exam hall, every student had to {1} their phone to the teacher, who kept them all in a box. At nine o'clock they were told to {2} the question paper, and at the end Lily had just ten minutes to {3} her answers quickly.",
+    g("go over", "go over", ["go through", "review", "revise", "read through", "check", "look over"]),
+    g("hand over", "hand over", ["give", "hand in", "give up"]),
+    g("turn over", "turn over", ["open", "flip", "flip over", "turn"]),
+    g("look over", "look over", ["check", "read", "go over", "read through", "look at", "read over"]),
+  ),
+  p(
+    "family-shop",
+    "When Grandpa fell ill, it took him months to {0} it, and the family shop was closed for most of the winter. His granddaughter Mei was asked to {1} the business, but she took a week to {2} the offer before she said yes. Now the whole family {3} to her flat every Sunday to plan new ideas for the shop.",
+    g("get over", "get over", ["recover from", "beat", "fight"]),
+    g("take over", "take over", ["run", "manage", "lead"]),
+    g("think over", "think over", ["think about", "consider"]),
+    g("come over", "comes over", ["goes", "comes", "come"]),
+  ),
+  p(
+    "little-dog",
+    "After a car hit him, the little dog had to {0} two long operations, and nobody was sure that he would {1}. The family took turns sitting with him so that they could {2} those first difficult nights together. A month later he was chasing balls in the garden as if nothing had ever happened.",
+    g("go through", "go through", ["have", "undergo", "get through", "face"]),
+    g("pull through", "pull through", ["survive", "recover", "live", "make it", "get better"]),
+    g("get through", "get through", ["survive", "manage", "face", "go through"]),
+  ),
+  p(
+    "trip-rules",
+    "Our teacher asked us to {0} the trip rules carefully at home before we signed them. At the meeting she promised to {1} the plan step by step, because our last trip had nearly {2} when the bus company cancelled at the last minute. She also warned us that she could easily {3} any excuse for being late, and that a promise to help was worthless if we did not {4}.",
+    g("read through", "read through", ["read", "go over", "go through", "read over", "check"]),
+    g("talk through", "talk through", ["go through", "explain", "go over", "walk through", "talk about"]),
+    g("fall through", "fallen through", ["failed", "fallen apart", "collapsed"]),
+    g("see through", "see through", ["spot", "recognise", "recognize", "detect"]),
+    g("follow through", "follow through", ["keep it", "do it", "deliver"]),
+  ),
+  p(
+    "jacket-shop",
+    "In the shop, Ben wanted to {0} a jacket before buying it, but every changing room was busy. The assistant asked him to {1} for a minute, then went to {2} the lights in a spare room at the back. Ben left his name with her, because he knew he could {3} her to keep the jacket for him until Saturday.",
+    g("try on", "try on", ["try"]),
+    g("hold on", "hold on", ["wait", "hang on"]),
+    g("turn on", "turn on", ["switch on", "put on"]),
+    g("count on", "count on", ["trust", "rely on", "depend on"]),
+  ),
+  p(
+    "word-game-craze",
+    "When a new word game first appeared at our school, nobody expected it to {0}, but within a week everyone was playing it. Even after the bell rang, some students would {1} playing under their desks, and teachers had to tell them to stop. By the next month, though, most of us had {2} to another craze, and only a few players {3} with it.",
+    g("catch on", "catch on", ["take off", "spread", "succeed"]),
+    g("keep on", "keep on", ["keep", "carry on", "continue", "go on"]),
+    g("move on", "moved on", ["switched", "gone on"]),
+    g("carry on", "carried on", ["kept on", "kept going", "continued", "went on", "stuck"]),
+  ),
+  p(
+    "surprise-party",
+    "When Jake found balloons hidden behind the sofa and a huge cake in the fridge, he soon {0} and realised that the party was for him. At the party his sister wore a bright red dress that made her {1} from across the room, and she could not wait to {2} her new dance moves. Later his best friend kindly {3} that Jake had chocolate icing on the end of his nose.",
+    g("put two and two together", "put two and two together", ["guessed", "worked it out", "figured it out", "understood"]),
+    g("stand out", "stand out", ["shine"]),
+    g("show off", "show off", ["show", "perform", "display", "try"]),
+    g("point out", "pointed out", ["mentioned", "said", "noticed"]),
   ),
 ];
 

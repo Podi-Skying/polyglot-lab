@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { Select } from "@/components/ui";
-import { SayButton } from "@/components/game/SayButton";
+import { LangSay } from "@/components/game/SayButton";
 import { realmGhost, realmPrimary } from "@/components/game/ui";
 import type { AnswerVerdict } from "@/lib/cards/answer";
 import type { TrainingQuestion } from "@/lib/cards/training";
@@ -19,12 +19,15 @@ export function PassageCloze({
   result,
   onCheck,
   labels,
+  lang = "en",
 }: {
   passage: NonNullable<TrainingQuestion["passage"]>;
   bank?: string[];
   result: { picks: string[]; verdicts: AnswerVerdict[] } | null;
   onCheck: (picks: string[], revealed?: boolean) => void;
   labels: { check: string; reveal: string; answer: string; also: string };
+  /** The passage's language: English, or Japanese (the Word Workshop). */
+  lang?: "en" | "ja";
 }) {
   const [chosen, setChosen] = useState<string[]>(() => passage.gaps.map(() => ""));
   const done = !!result;
@@ -37,7 +40,7 @@ export function PassageCloze({
   return (
     <form
       className="mt-4"
-      lang="en"
+      lang={lang}
       onSubmit={(e) => {
         e.preventDefault();
         if (!done && chosen.every((c) => c.trim())) onCheck(chosen);
@@ -73,6 +76,7 @@ export function PassageCloze({
                   autoFocus={i === 0}
                   autoComplete="off"
                   autoCapitalize="none"
+                  lang={lang}
                   spellCheck={false}
                   onChange={(e) => set(i, e.target.value)}
                   className={`mx-0.5 h-10 w-36 rounded-lg border bg-black/40 px-2 align-baseline text-base text-text focus:outline-none disabled:opacity-100 ${border}`}
@@ -100,7 +104,7 @@ export function PassageCloze({
       {done && (
         <p className="mt-2 flex items-start gap-1 text-sm text-text/80">
           <span className="flex-1 py-2">{filled}</span>
-          <SayButton text={filled.replace(/\n?\d+\. /g, " ")} className="inline-flex" />
+          <LangSay text={filled.replace(/\n?\d+\. /g, " ")} lang={lang} className="inline-flex" />
         </p>
       )}
       {hints.length > 0 && !done && (

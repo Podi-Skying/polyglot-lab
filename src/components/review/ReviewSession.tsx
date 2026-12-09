@@ -4,9 +4,11 @@ import { isJapanesePromptUnit } from "@/lib/japanese/bookSentences";
 import { SentenceQuiz } from "@/components/review/SentenceQuiz";
 import { LangSay } from "@/components/game/SayButton";
 import { glossOf } from "@/lib/cards/gloss";
-import { dictionaryExampleOf, gradePassage, reviewPassage, type TrainingQuestion } from "@/lib/cards/training";
+import { dictionaryExampleOf, gradePassage, passageResults, reviewPassage, type TrainingQuestion } from "@/lib/cards/training";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PassageCloze } from "@/components/learning/PassageCloze";
+import { jaPassage } from "@/lib/japanese/passage";
+import { jaKeyOf } from "@/data/japaneseVocab";
 import { Check, Eye, Timer } from "lucide-react";
 import { REVIEW_GRADES, type Language, type ReviewGrade } from "@/types";
 import { Badge, Button, Card, LanguageDot, ProgressBar, Select, inputClass, textareaClass } from "@/components/ui";
@@ -118,13 +120,13 @@ export function ReviewSession({
   const finished = index >= items.length || (timeUp && !revealed);
   const current = finished ? undefined : items[index];
   const lang = current ? languages.find((l) => l.id === current.card.languageId) : undefined;
-  /** English cards and their levels, for the passage test: which other words of a passage are gaps. Loaded once. */
+  /** Word cards and their levels, for the passage test: which other words of a passage are gaps. Loaded once. */
   const [pool, setPool] = useState<{ cards: Vocabulary[]; mastery: Map<string, CardMastery> } | null>(null);
   useEffect(() => {
     let live = true;
     void (async () => {
       const db = getDB();
-      const [cards, attempts, logs] = await Promise.all([db.vocabulary.where("languageId").equals("lang-en").toArray(), db.cardAttempts.toArray(), db.reviewLogs.toArray()]);
+      const [cards, attempts, logs] = await Promise.all([db.vocabulary.toArray(), db.cardAttempts.toArray(), db.reviewLogs.toArray()]);
       if (live) setPool({ cards, mastery: masteryMap(cards, attempts, logs.filter((l) => l.itemType === "vocabulary")) });
     })();
     return () => {
@@ -132,16 +134,22 @@ export function ReviewSession({
     };
   }, []);
   const vocabId = current?.kind === "vocabulary" ? current.item.id : null;
-  const englishVocab = current?.kind === "vocabulary" && current.item.languageId === "lang-en";
-  // An English word with a written passage (or from the Reading Room) is tested in its passage (Kai, 2026-12-09).
-  const passageQ: TrainingQuestion | null = useMemo(() => {
+  const vocabCard = current?.kind === "vocabulary";
+  /**
+   * A word is tested in a passage (Kai, 2026-12-09): an English word in its written passage, its Reading Room
+   * article or its own example sentences; a Japanese workshop word in its Japanese passage.
+   */
+  const passageQ: Pick<TrainingQuestion, "passage"> | null = useMemo(() => {
     if (!vocabId || !pool) return null;
     const card = pool.cards.find((c) => c.id === vocabId);
-    return card ? reviewPassage(card, pool.cards, pool.mastery) : null;
+    if (!card) return null;
+    if (card.languageId === "lang-en") return reviewPassage(card, pool.cards.filter((c) => c.languageId === "lang-en"), pool.mastery);
+    const passage = jaPassage(card.id, pool.cards, pool.mastery);
+    return passage ? { passage } : null;
   }, [vocabId, pool]);
   const [passageResult, setPassageResult] = useState<{ picks: string[]; verdicts: ReturnType<typeof gradePassage> } | null>(null);
-  // Until the English cards are loaded, an English word waits rather than flash the one-sentence test.
-  const test: WordTest | null = current?.kind === "vocabulary" && !passageQ && (pool || !englishVocab) ? wordTest(current.item) : null;
+  // Until the cards are loaded, a word waits rather than flash the one-sentence test.
+  const test: WordTest | null = current?.kind === "vocabulary" && !passageQ && pool ? wordTest(current.item) : null;
   // An English book sentence (Japanese prompt): an understanding question, never the Japanese, never a self-rating.
   const bookQuiz = current?.kind === "unit" && isJapanesePromptUnit(current.item, lang?.code);
   const timer = useStudyTimer(
@@ -251,25 +259,28 @@ export function ReviewSession({
         const card = current.item;
         const verdicts = gradePassage(passage, picks, false, gaveUp);
         const before = await savedMastery(card.id);
-        for (const [i, gap] of passage.gaps.entries()) {
-          if (verdicts[i] === "synonym") continue;
+        const results = passageResults(passage, verdicts);
+        for (const r of results) {
+          const i = r.index;
+          const gap = passage.gaps[i];
+          if (r.verdict === "synonym") continue;
           const mine = gap.cardId === card.id;
           await recordCardAttempt({
             cardId: gap.cardId,
-            languageId: "lang-en",
+            languageId: card.languageId,
             date: today,
             activityType: mine ? "delayed_review" : gap.activity,
             skill: mine ? "recall" : gap.skill,
-            isCorrect: verdicts[i] === "correct",
+            isCorrect: r.verdict === "correct",
             hintUsed: false,
             answerRevealed: gaveUp,
-            questionId: mine ? `review:${card.id}` : `train-${gap.cardId}-sm`,
+            questionId: mine ? `review:${card.id}` : card.languageId === "lang-en" ? `train-${gap.cardId}-sm` : `jv:context-type:${jaKeyOf(gap.cardId)}`,
             answer: picks[i]?.trim().slice(0, 200) || undefined,
           });
         }
         const after = await savedMastery(card.id);
         if (before && after && after.mastery.level > before.mastery.level) setEvolution({ card: after.card, mastery: after.mastery, from: before.mastery.level, key: Date.now() });
-        const v = verdicts[passage.gaps.findIndex((g) => g.cardId === card.id)];
+        const v = results.find((r) => r.cardId === card.id)?.verdict;
         const shown = gaveUp ? "revealed" : v === "correct" ? "right" : v === "synonym" ? "synonym" : "wrong";
         const ok = shown === "right" || shown === "synonym";
         setPassageResult({ picks, verdicts });
@@ -396,7 +407,7 @@ export function ReviewSession({
                   <Button type="submit" variant="primary" className="mt-5 w-full">
                     {WORD_QUIZ.next}
                   </Button>
-                  <ReportButton key={current.card.id} className="mt-2" text={test?.sentence ?? test?.cue ?? current.item.word} context={`Card: ${current.item.word} · review`} />
+                  <ReportButton key={`${current.card.id}-report`} className="mt-2" text={test?.sentence ?? test?.cue ?? current.item.word} context={`Card: ${current.item.word} · review`} />
                 </>
     ) : null;
 
@@ -440,6 +451,7 @@ export function ReviewSession({
               result={passageResult}
               onCheck={(p, gaveUp) => void checkPassage(p, gaveUp)}
               labels={{ check: WORD_QUIZ.check, reveal: WORD_QUIZ.giveUp, answer: WORD_QUIZ.answerLabel, also: WORD_QUIZ.passageAlso }}
+              lang={current.item.languageId === "lang-ja" ? "ja" : "en"}
             />
             {revealed && (
               <form
@@ -536,7 +548,7 @@ export function ReviewSession({
           </div>
         )}
 
-        {test || passageQ || bookQuiz || (englishVocab && !pool) ? null : !revealed ? (
+        {test || passageQ || bookQuiz || (vocabCard && !pool) ? null : !revealed ? (
           <Button variant="primary" className="mt-5 w-full" onClick={() => setRevealed(true)}>
             <Eye className="size-4" aria-hidden />
             {L.review.showAnswer}

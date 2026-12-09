@@ -1,5 +1,6 @@
 import type { CardSkill, Vocabulary } from "@/types";
 import type { CardMastery } from "@/lib/cards/mastery";
+import type { TrainingQuestion } from "@/lib/cards/training";
 import { isDueCard } from "@/lib/cards/mastery";
 import { JA_AUDIO_LINES } from "@/data/japaneseAudio";
 import { JA_ROUND, JA_WORDS, jaKeyOf, jaWord, type JaWord } from "@/data/japaneseVocab";
@@ -24,6 +25,8 @@ export interface JaQuestion {
   answer: string;
   /** Typed questions: every written form that counts as right (kanji, kana, romaji). */
   accepted?: string[];
+  /** context-type: the word in a short passage (lib/japanese/passage), when it has one. */
+  passage?: NonNullable<TrainingQuestion["passage"]>;
 }
 
 export const JA_TYPE_SKILL: Record<JaQuestionType, CardSkill> = {

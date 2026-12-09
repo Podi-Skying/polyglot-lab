@@ -4,10 +4,13 @@ import { CLOZE_PASSAGES, fillPassage, passageSegments } from "@/data/clozePassag
 import { IELTS_POOL } from "@/data/ieltsPool";
 import { READING_ARTICLES } from "@/data/reading";
 import { THEMES } from "@/data/realms";
-import { gapSentence, gradePassage, passageQuestion, reviewPassage, trainingQuestion } from "@/lib/cards/training";
+import { SCHEMAS } from "@/data/schemas";
+import { gapSentence, gradePassage, passageQuestion, passageResults, reviewPassage, trainingQuestion } from "@/lib/cards/training";
 import { masteryFor, type CardMastery } from "@/lib/cards/mastery";
 
 const EMOTIONS = THEMES.find((t) => t.id === "emotions")!.words.map((w) => w.key);
+const PHRASES = SCHEMAS.flatMap((x) => x.phrases.map((ph) => ph.phrase.toLowerCase()));
+const ALL_KEYS = [...IELTS_POOL.map((w) => w.key), ...EMOTIONS, ...PHRASES];
 const card = (word: string, extra: Partial<Vocabulary> = {}): Vocabulary => ({
   id: `ielts-${word}`,
   languageId: "lang-en",
@@ -29,20 +32,23 @@ const tried = (id: string, n = 1) =>
 const recallStage = (id: string): CardMastery => ({ ...tried(id), level: 2 as CardMastery["level"] });
 
 describe("summary completion passages", () => {
-  it("each passage is three sentences with five gaps, each used once, for five different pool or emotions words", () => {
-    const keys = new Set([...IELTS_POOL.map((w) => w.key), ...EMOTIONS]);
+  it("each passage is three sentences with three to five gaps, each used once, for different pool, emotions or phrase cards", () => {
+    const keys = new Set(ALL_KEYS);
     for (const x of CLOZE_PASSAGES) {
       const nums = passageSegments(x.text).filter((s) => typeof s === "number");
       expect(nums.sort()).toEqual(x.gaps.map((_, i) => i));
-      expect(x.gaps.length, x.id).toBe(5);
-      expect(new Set(x.gaps.map((g) => g.key)).size, x.id).toBe(5);
+      expect(x.gaps.length, x.id).toBeGreaterThanOrEqual(3);
+      expect(x.gaps.length, x.id).toBeLessThanOrEqual(5);
+      expect(new Set(x.gaps.map((g) => g.key)).size, x.id).toBe(x.gaps.length);
       expect(fillPassage(x).split(/(?<=[.!?])\s+(?=[A-Z])/), x.id).toHaveLength(3);
       // Gaps are numbered in reading order.
-      expect(passageSegments(x.text).filter((s) => typeof s === "number"), x.id).toEqual([0, 1, 2, 3, 4]);
+      expect(passageSegments(x.text).filter((s) => typeof s === "number"), x.id).toEqual(x.gaps.map((_, i) => i));
       for (const g of x.gaps) {
         expect(keys.has(g.key), g.key).toBe(true);
         // The answer is a form of the word, not another word.
-        expect(g.answer.toLowerCase().startsWith(g.key.slice(0, 4)), `${g.key} → ${g.answer}`).toBe(true);
+        // A phrase keeps its last word ("come up with" → "came up with"); a word keeps its start.
+        if (/\s/.test(g.key)) expect(g.answer.toLowerCase().split(" ").at(-1), `${g.key} → ${g.answer}`).toBe(g.key.split(" ").at(-1));
+        else expect(g.answer.toLowerCase().startsWith(g.key.slice(0, 4)), `${g.key} → ${g.answer}`).toBe(true);
         expect((g.alts ?? []).map((a) => a.toLowerCase())).not.toContain(g.answer.toLowerCase());
       }
       expect(fillPassage(x)).not.toMatch(/[{}]/);
@@ -50,11 +56,11 @@ describe("summary completion passages", () => {
     }
   });
 
-  it("covers every IELTS pool and emotions word in one or two passages", () => {
+  it("covers every IELTS pool word, emotions word and schema phrase in one or two passages", () => {
     const all = CLOZE_PASSAGES.flatMap((x) => x.gaps.map((g) => g.key));
-    expect(new Set(all)).toEqual(new Set([...IELTS_POOL.map((w) => w.key), ...EMOTIONS]));
+    expect(new Set(all)).toEqual(new Set(ALL_KEYS));
     for (const k of new Set(all)) expect(all.filter((x) => x === k).length, k).toBeLessThanOrEqual(2);
-    expect(CLOZE_PASSAGES).toHaveLength(37);
+    expect(CLOZE_PASSAGES).toHaveLength(54);
   });
 
   it("asks a pool word in its passage; words not met yet stay printed", () => {
@@ -123,5 +129,25 @@ describe("summary completion passages", () => {
     expect(gradePassage(q.passage!, ["assumed", "theory"], false, true)).toEqual(["wrong", "wrong"]);
     // A word with no passage keeps the one-sentence test.
     expect(reviewPassage(card("temporary"), [card("temporary")], new Map())).toBeNull();
+  });
+
+  it("asks a word with no passage in two or three of its own sentences, counted as one answer", () => {
+    const c = card("scheme", {
+      id: "v-scheme",
+      exampleSentence: "The council started a scheme to plant more trees.",
+      dictionary: { checkedAt: "", definition: "an official plan for doing something", example: "A new recycling scheme begins next month.", senses: [{ definition: "a clever plan", example: "Their schemes to get rich never worked.", pos: "noun" }] },
+    });
+    const q = reviewPassage(c, [c], new Map([[c.id, tried(c.id)]]), () => 0)!;
+    expect(q.type).toBe("summary-completion");
+    expect(q.passage!.gaps.map((g) => g.answer)).toEqual(["scheme", "scheme", "schemes"]);
+    expect(new Set(q.passage!.gaps.map((g) => g.cardId))).toEqual(new Set([c.id]));
+    // The definition is listed once.
+    expect(q.passage!.gaps.filter((g) => g.hint)).toHaveLength(1);
+    // One answer for the card: right only if every gap is.
+    const v = gradePassage(q.passage!, ["scheme", "plan", "schemes"], false);
+    expect(passageResults(q.passage!, v)).toEqual([{ cardId: c.id, index: 0, verdict: "wrong" }]);
+    expect(passageResults(q.passage!, gradePassage(q.passage!, ["scheme", "scheme", "schemes"], false))[0].verdict).toBe("correct");
+    // One sentence only: nothing to build, so the one-sentence test stays.
+    expect(reviewPassage({ ...c, dictionary: undefined }, [c], new Map())).toBeNull();
   });
 });

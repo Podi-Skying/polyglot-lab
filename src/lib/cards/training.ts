@@ -9,6 +9,7 @@ import { READING_ARTICLES } from "@/data/reading";
 import { SCHEMAS } from "@/data/schemas";
 import { CLOSE_GROUPS, DIALOGUES, GRADATIONS, HYPERNYMS, withArticle } from "@/data/questionData";
 import { nextSkillFor, type CardMastery } from "./mastery";
+import { checkJa, normalizeJa } from "@/lib/japanese/vocab";
 import { adverbOf, adverbRule, comparativeOf, ingForm, misspellings, PARTICLES, phrasalParts, posOf, SUFFIXES, suffixOf, verbForms, verbRule } from "./wordForms";
 
 /*
@@ -142,6 +143,10 @@ export interface PassageGap {
   alts?: string[];
   /** The card's definition, shown under the passage while the card is at Level 1–2. */
   hint?: string;
+  /** Japanese: every typed form counted as the answer (as written, its kana, romaji; normalizeJa). */
+  accepted?: string[];
+  /** Japanese: the answer's reading, shown with it after checking. */
+  reading?: string;
   skill: CardSkill;
   activity: CardActivity;
 }
@@ -344,7 +349,7 @@ function passageFrom(x: ClozePassage, all: Vocabulary[], mastery: Map<string, Ca
 const summaryCompletion: Gen = (c, skill) => {
   // A word in two passages gets either, so it is met in more than one context.
   const list = passagesForKey(lower(c.card.word));
-  if (!list.length) return readingCloze(c, skill);
+  if (!list.length) return readingCloze(c, skill) ?? examplesCloze(c, skill);
   const x = pickOne(list, c.rand);
   const all = [c.card, ...c.others];
   const passage = passageFrom(x, all, c.mastery, new Set([c.card.id]), true);
@@ -383,6 +388,62 @@ const readingCloze: Gen = (c, skill) => {
   if (synonyms.length) gap.alts = synonyms;
   return { ...base(c, "summary-completion", skill, "sentence_application", "passage"), passage: { segments: [before, 0, after], gaps: [gap] }, accepted: [form], answerText: form };
 };
+
+/**
+ * A word with no written passage and not from the Reading Room (a mailbox word, a word the learner added):
+ * two or three of its own example sentences (the card's, then the dictionary's), each with a gap for the
+ * same word (Kai, 2026-12-09, option A). Several sentences needing one word narrow it down where one
+ * sentence fits several. Counted as one answer for the card (passageResults).
+ */
+const examplesCloze: Gen = (c, skill) => {
+  const multi = isMultiWord(c.card.word);
+  const seen = new Set<string>();
+  const picked: { before: string; form: string; after: string }[] = [];
+  const all = [c.card.exampleSentence, c.card.dictionary?.example, ...(c.card.dictionary?.senses ?? []).map((x) => x.example)];
+  for (const raw of all) {
+    const sentence = raw?.trim();
+    if (!sentence || sentence.split(/\s+/).length < 4 || seen.has(lower(sentence))) continue;
+    seen.add(lower(sentence));
+    const esc = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const form = multi ? sentence.match(new RegExp(`\\b${esc(c.card.word)}\\b`, "i"))?.[0] : formIn(sentence, c.card.word);
+    if (!form) continue;
+    const at = sentence.search(new RegExp(`\\b${esc(form)}\\b`));
+    if (at < 0) continue;
+    picked.push({ before: sentence.slice(0, at), form, after: sentence.slice(at + form.length) });
+    if (picked.length === 3) break;
+  }
+  if (picked.length < 2) return null;
+  const definition = usableDefinition(c.card);
+  const synonyms = synonymsOf(c.card.word);
+  const gaps: PassageGap[] = picked.map((x, i) => ({
+    cardId: c.card.id,
+    answer: x.form,
+    ...(synonyms.length ? { alts: synonyms } : {}),
+    // The definition once, under the first gap.
+    ...(i === 0 && c.level <= 2 && definition ? { hint: definition } : {}),
+    skill,
+    activity: "sentence_application" as const,
+  }));
+  const segments = picked.flatMap((x, i) => [`${i ? "\n" : ""}${i + 1}. ${x.before}`, i, x.after]);
+  return { ...base(c, "summary-completion", skill, "sentence_application", "passage"), passage: { segments, gaps }, accepted: [picked[0].form], answerText: picked[0].form };
+};
+
+/**
+ * One answer per card from a checked passage: a card with several gaps (examplesCloze) is right only when
+ * every gap is. A card whose gaps are right but one is another word that fits is "synonym": nothing is
+ * recorded. `index` is the card's first gap.
+ */
+export function passageResults(passage: NonNullable<TrainingQuestion["passage"]>, verdicts: AnswerVerdict[]): { cardId: string; index: number; verdict: AnswerVerdict }[] {
+  const out: { cardId: string; index: number; verdict: AnswerVerdict }[] = [];
+  passage.gaps.forEach((gap, i) => {
+    const v = verdicts[i];
+    const had = out.find((o) => o.cardId === gap.cardId);
+    if (!had) return void out.push({ cardId: gap.cardId, index: i, verdict: v });
+    const rank = (x: AnswerVerdict) => (x === "wrong" ? 3 : x === "typo" ? 2 : x === "synonym" ? 1 : 0);
+    if (rank(v) > rank(had.verdict)) had.verdict = v;
+  });
+  return out;
+}
 
 /** Wrong options from the built-in word lists when the learner's own cards aren't enough (same part of speech). */
 function builtInOthers(c: Ctx): Vocabulary[] {
@@ -1015,7 +1076,10 @@ export function passageQuestion(cards: Vocabulary[], rand: () => number = Math.r
  */
 export function gradePassage(passage: NonNullable<TrainingQuestion["passage"]>, picks: string[], fromBox: boolean, revealed = false): AnswerVerdict[] {
   const norm = (s: string | undefined) => (s ?? "").trim().toLowerCase();
-  return passage.gaps.map((gap, i) => (revealed ? "wrong" : fromBox ? (norm(picks[i]) === norm(gap.answer) ? "correct" : "wrong") : checkAnswer(picks[i] ?? "", [gap.answer], gap.alts)));
+  const ja = (gap: PassageGap, pick: string): AnswerVerdict => (checkJa(pick, gap.accepted!) ? "correct" : checkJa(pick, (gap.alts ?? []).map(normalizeJa)) ? "synonym" : "wrong");
+  return passage.gaps.map((gap, i) =>
+    revealed ? "wrong" : fromBox ? (norm(picks[i]) === norm(gap.answer) ? "correct" : "wrong") : gap.accepted ? ja(gap, picks[i] ?? "") : checkAnswer(picks[i] ?? "", [gap.answer], gap.alts),
+  );
 }
 
 /** The sentence holding gap `i`, with every gap filled in (for the round report). */

@@ -57,6 +57,8 @@ export const JA_QUIZ = {
   "reading-type": "Type its reading in kana or romaji.",
   "produce-type": "Type the Japanese word for:",
   "context-type": "Fill the gap with the right word.",
+  passage: "Complete the passage. Type one word in each gap.",
+  passageAlso: "also right: {w}",
   play: "Play",
   answerLabel: "Your answer",
   check: "Check",

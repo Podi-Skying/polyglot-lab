@@ -10,7 +10,7 @@ import { fmt, useI18n } from "@/i18n";
 import type { MasteryLevel, Vocabulary } from "@/types";
 import { PLACEMENT_ROUND, TRAINING_ROUND } from "@/data/realms";
 import { checkAnswer, fillBlank, type AnswerVerdict } from "@/lib/cards/answer";
-import { definitionOf, gapSentence, gradePassage, passageQuestion, pickTrainingCards, QUESTION_TYPES, trainingQuestion, typeOfQuestionId, type TrainingQuestion } from "@/lib/cards/training";
+import { definitionOf, gapSentence, gradePassage, passageQuestion, passageResults, pickTrainingCards, QUESTION_TYPES, trainingQuestion, typeOfQuestionId, type TrainingQuestion } from "@/lib/cards/training";
 import { isClean } from "@/lib/cards/mastery";
 import { recordCardAttempt } from "@/lib/db/cards";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
@@ -275,16 +275,19 @@ function Training() {
     if (!q || !passage || feedback) return;
     const levelBefore = data.mastery.get(q.cardId)?.level ?? 1;
     const verdicts = gradePassage(passage, picks, !!q.bank, revealed);
-    for (const [i, gap] of passage.gaps.entries()) {
+    // One answer per card (a card can have a gap in each of its own sentences).
+    for (const r of passageResults(passage, verdicts)) {
+      const gap = passage.gaps[r.index];
+      const i = r.index;
       const v = data.vocabulary.find((x) => x.id === gap.cardId);
-      if (!v || verdicts[i] === "synonym") continue;
+      if (!v || r.verdict === "synonym") continue;
       await recordCardAttempt({
         cardId: gap.cardId,
         languageId: v.languageId,
         date: today,
         activityType: gap.activity,
         skill: gap.skill,
-        isCorrect: verdicts[i] === "correct",
+        isCorrect: r.verdict === "correct",
         hintUsed: false,
         answerRevealed: revealed,
         questionId: `train-${gap.cardId}-${QUESTION_TYPES[q.type].suffix}`,
