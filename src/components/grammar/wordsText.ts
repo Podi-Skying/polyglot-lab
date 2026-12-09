@@ -59,6 +59,8 @@ export const JA_QUIZ = {
   "context-type": "Fill the gap with the right word.",
   passage: "Complete the passage. Type one word in each gap.",
   passageAlso: "also right: {w}",
+  passageWrong: "Not quite. The missed gaps: {a}",
+  passageRevealed: "The answers: {a}",
   play: "Play",
   answerLabel: "Your answer",
   check: "Check",

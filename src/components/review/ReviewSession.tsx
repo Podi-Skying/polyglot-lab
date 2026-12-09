@@ -7,6 +7,7 @@ import { glossOf } from "@/lib/cards/gloss";
 import { dictionaryExampleOf, gradePassage, passageResults, reviewPassage, type TrainingQuestion } from "@/lib/cards/training";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PassageCloze } from "@/components/learning/PassageCloze";
+import type { AnswerVerdict } from "@/lib/cards/answer";
 import { jaPassage } from "@/lib/japanese/passage";
 import { jaKeyOf } from "@/data/japaneseVocab";
 import { Check, Eye, Timer } from "lucide-react";
@@ -42,6 +43,9 @@ const WORD_QUIZ = {
   prompt: "Type the word.",
   passagePrompt: "Complete the passage. Type one word in each gap.",
   passageAlso: "also right: {w}",
+  passageWrong: "Not quite. The missed gaps: {a}",
+  passageSynonym: "Also right! The passage's words: {a}",
+  passageRevealed: "The answers: {a}",
   meaning: "Meaning",
   sentence: "Sentence",
   answerLabel: "Your answer",
@@ -147,7 +151,7 @@ export function ReviewSession({
     const passage = jaPassage(card.id, pool.cards, pool.mastery);
     return passage ? { passage } : null;
   }, [vocabId, pool]);
-  const [passageResult, setPassageResult] = useState<{ picks: string[]; verdicts: ReturnType<typeof gradePassage> } | null>(null);
+  const [passageResult, setPassageResult] = useState<{ picks: string[]; verdicts: AnswerVerdict[]; missed: string[]; also: string[]; all: string[]; retype: string } | null>(null);
   // Until the cards are loaded, a word waits rather than flash the one-sentence test.
   const test: WordTest | null = current?.kind === "vocabulary" && !passageQ && pool ? wordTest(current.item) : null;
   // An English book sentence (Japanese prompt): an understanding question, never the Japanese, never a self-rating.
@@ -280,10 +284,18 @@ export function ReviewSession({
         }
         const after = await savedMastery(card.id);
         if (before && after && after.mastery.level > before.mastery.level) setEvolution({ card: after.card, mastery: after.mastery, from: before.mastery.level, key: Date.now() });
-        const v = results.find((r) => r.cardId === card.id)?.verdict;
-        const shown = gaveUp ? "revealed" : v === "correct" ? "right" : v === "synonym" ? "synonym" : "wrong";
+        // The verdict is the whole passage's (Kai, 2026-12-09): every gap, not only this card's.
+        const allOk = verdicts.every((v) => v === "correct" || v === "synonym");
+        const shown = gaveUp ? "revealed" : allOk ? (verdicts.includes("synonym") ? "synonym" : "right") : "wrong";
         const ok = shown === "right" || shown === "synonym";
-        setPassageResult({ picks, verdicts });
+        const many = passage.gaps.length > 1;
+        const label = (i: number) => (many ? `(${i + 1}) ${passage.gaps[i].answer}` : passage.gaps[i].answer);
+        const pick = (want: (v: AnswerVerdict) => boolean) => passage.gaps.flatMap((_, i) => (want(verdicts[i]) ? [label(i)] : []));
+        setPassageResult({ picks, verdicts, missed: pick((v) => v !== "correct" && v !== "synonym"), also: pick((v) => v === "synonym"),
+          all: pick(() => true),
+          // Practise the first missed word (this card's if it was missed).
+          retype: (passage.gaps.find((g, i) => g.cardId === card.id && verdicts[i] !== "correct" && verdicts[i] !== "synonym") ?? passage.gaps.find((_, i) => verdicts[i] !== "correct" && verdicts[i] !== "synonym"))?.answer ?? card.word,
+        });
         setVerdict(shown);
         setRevealed(true);
         const nextStreak = ok ? streak + 1 : 0;
@@ -384,11 +396,17 @@ export function ReviewSession({
                 <>
                   <div className="mt-3">
                     <CatVerdict tone={verdict === "right" ? "correct" : verdict === "synonym" ? "assisted" : (verdict ?? "wrong")}>
-                      {verdict === "right" ? WORD_QUIZ.correct : fmt(verdict === "revealed" ? WORD_QUIZ.revealed : verdict === "synonym" ? WORD_QUIZ.synonym : WORD_QUIZ.wrong, { a: current.item.word })}
+                      {verdict === "right"
+                        ? WORD_QUIZ.correct
+                        : passageResult
+                          ? fmt(verdict === "revealed" ? WORD_QUIZ.passageRevealed : verdict === "synonym" ? WORD_QUIZ.passageSynonym : WORD_QUIZ.passageWrong, {
+                              a: (verdict === "revealed" ? passageResult.all : verdict === "synonym" ? passageResult.also : passageResult.missed).join(", "),
+                            })
+                          : fmt(verdict === "revealed" ? WORD_QUIZ.revealed : verdict === "synonym" ? WORD_QUIZ.synonym : WORD_QUIZ.wrong, { a: current.item.word })}
                     </CatVerdict>
                   </div>
                   {/* Missed or shown: type the word right once, straight away (practice only, not recorded). */}
-                  {verdict !== "right" && verdict !== "synonym" && <RetypeDrill key={current.card.id} target={current.item.word} lang={lang?.code} onDone={nextAfterTest} />}
+                  {verdict !== "right" && verdict !== "synonym" && <RetypeDrill key={current.card.id} target={passageResult?.retype ?? current.item.word} lang={lang?.code} onDone={nextAfterTest} />}
                   <div className="mt-4 border-t border-border pt-4">
                     <p className="flex items-center gap-1 text-2xl font-semibold" lang={lang?.code}>
                       <span className="min-w-0 break-words">

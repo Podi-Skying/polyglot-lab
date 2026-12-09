@@ -274,8 +274,11 @@ function Round() {
         responseDurationMs: Date.now() - startedAt.current,
       });
     }
-    const ok = mine === "correct" || mine === "synonym";
-    if (ok && !revealed) setScore((s) => s + 1);
+    if ((mine === "correct" || mine === "synonym") && !revealed) setScore((s) => s + 1);
+    // The verdict shown is the whole passage's: every gap, not only the asked card's.
+    const ok = verdicts.every((v) => v === "correct" || v === "synonym");
+    const many = passage.gaps.length > 1;
+    const listed = passage.gaps.flatMap((g, i) => (revealed || (verdicts[i] !== "correct" && verdicts[i] !== "synonym") ? [`${many ? `(${i + 1}) ` : ""}${g.reading && g.reading !== g.answer ? `${g.answer}（${g.reading}）` : g.answer}`] : []));
     const combo = quest.react(revealed ? "revealed" : ok ? "correct" : "wrong");
     requestAnimationFrame(() => {
       const el = document.querySelector("[data-fx-answer]");
@@ -283,7 +286,7 @@ function Round() {
       if (ok) fx.success(el, null, combo);
       else fx.error(el);
     });
-    return { verdicts, mine: revealed ? ("revealed" as const) : ok ? ("correct" as const) : ("wrong" as const), picks };
+    return { verdicts, mine: revealed ? ("revealed" as const) : ok ? ("correct" as const) : ("wrong" as const), picks, listed };
   };
 
   return (
@@ -350,20 +353,18 @@ function PassageQuestion({
 }: {
   q: JaQuestion;
   level: MasteryLevel;
-  onCheck: (picks: string[], revealed: boolean) => Promise<{ verdicts: AnswerVerdict[]; mine: Verdict; picks: string[] }>;
+  onCheck: (picks: string[], revealed: boolean) => Promise<{ verdicts: AnswerVerdict[]; mine: Verdict; picks: string[]; listed: string[] }>;
   onNext: () => void;
   last: boolean;
 }) {
   const Q = JA_QUIZ;
   const w = q.word;
-  const [result, setResult] = useState<{ verdicts: AnswerVerdict[]; mine: Verdict; picks: string[] } | null>(null);
+  const [result, setResult] = useState<{ verdicts: AnswerVerdict[]; mine: Verdict; picks: string[]; listed: string[] } | null>(null);
   const busy = useRef(false);
   const nextBtn = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (result) nextBtn.current?.focus();
   }, [result]);
-  const gap = q.passage!.gaps.find((g) => g.cardId === q.cardId)!;
-  const shown = gap.reading && gap.reading !== gap.answer ? `${gap.answer}（${gap.reading}）` : gap.answer;
   return (
     <div>
       <div className="flex items-center justify-between gap-3 text-xs text-muted">
@@ -383,7 +384,7 @@ function PassageQuestion({
       />
       {result && (
         <div className="realm-rise mt-5 space-y-3" aria-live="polite">
-          <CatVerdict tone={result.mine}>{result.mine === "correct" ? Q.correct : fmt(result.mine === "revealed" ? Q.revealed : Q.wrong, { a: shown })}</CatVerdict>
+          <CatVerdict tone={result.mine}>{result.mine === "correct" ? Q.correct : fmt(result.mine === "revealed" ? Q.passageRevealed : Q.passageWrong, { a: result.listed.join("、") })}</CatVerdict>
           <p className="rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm">
             <b lang="ja" className="text-lg">{w.surface}</b> {w.kana !== w.surface && <span lang="ja" className="text-muted">{w.kana}</span>} <span className="text-[var(--mist)]">{toRomaji(w.kana)}</span> · {w.meaningEn}
           </p>
