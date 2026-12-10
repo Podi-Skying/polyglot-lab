@@ -52,7 +52,7 @@ Original 2D game art for a calm language-learning card game. Hand-painted storyb
 Character design sheet subject: a small original traveller named Shiori. Her head is a round washi-paper lantern with soft vertical paper folds, glowing warm amber from inside, with two small glowing dot eyes and no mouth, no horns. Small body in a short deep-indigo coat, a long lavender scarf trailing behind, a little leather satchel full of cards at her hip, holding a calligraphy brush like a wand. Cute, brave, gentle. Full body, side three-quarter view facing right. Transparent background.
 ```
 
-## 五、素材清單（第一批，共 16 張）
+## 五、素材清單（第一批，共 17 張，含三視圖）
 
 格式：PNG。「透明」欄寫「是」的圖要透明背景。尺寸是交付尺寸；生成時可以更大，Claude 會縮放。
 
@@ -73,7 +73,20 @@ Wide side-view battle stage, 21:9. An underground grotto library: worn stone flo
 Quiet resting place in the same underground grotto library: a small mossy clearing under a crack of moonlight, a single warm lantern on a stone, floating dust motes, scroll shelves fading into violet darkness. Calm, lots of empty space in the middle.
 ```
 
-### 2. 主角シオリ（4 張，512×512，透明）
+### 2. 主角シオリ：先畫三視圖，再畫姿勢
+
+**第 0 步：三視圖（一定要先做）**。照網站的美術規則，角色要先定好正面、側面、背面的官方造型，通過驗收後，所有姿勢都用這張當參考圖生成。姿勢圖如果和三視圖的比例、配色、燈籠形狀、圍巾長度不一致，就退件重畫。
+
+| 檔名 | 尺寸 | 透明 | 用途 |
+| --- | --- | --- | --- |
+| `hero-turnaround.png` | 1536×768 | 否（平光淺灰底） | 角色定稿參考，不放進遊戲 |
+
+`hero-turnaround` 提示詞（接在共用風格和第四節角色提示詞後面）：
+```
+Character turnaround sheet of the same character: three full-body views side by side at the same scale and on the same ground line, front view, side view facing right, back view. Neutral standing pose, arms relaxed, brush held at the side. Identical proportions, colours, lantern shape and scarf length in every view. Plain flat light grey background, even lighting, no shadows on the ground, no labels, no text.
+```
+
+**第 1 步：姿勢（4 張，512×512，透明）**：把通過的三視圖一起貼給 ChatGPT 當參考圖，再接下面的姿勢。
 
 | 檔名 | 姿勢 |
 | --- | --- |
