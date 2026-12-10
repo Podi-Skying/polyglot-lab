@@ -1,14 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, Crown, Lightbulb, RotateCcw, Swords, Trash2 } from "lucide-react";
+import { BookOpen, Clock, CupSoda, Film, Landmark, Languages, Lightbulb, Mail, Swords, TrainFront, User, Users, Utensils, X, type LucideIcon } from "lucide-react";
 import { fmt } from "@/i18n";
 import { SpeakButton } from "@/components/game/SayButton";
-import { realmGhost, realmPrimary, realmSecondary } from "@/components/game/ui";
-import { CHAPTER_PARTICLES, nounById, verbById, type MissionDef } from "@/data/japanese";
+import { realmGhost, realmSecondary } from "@/components/game/ui";
+import { nounById, type MissionDef, type NounDef } from "@/data/japanese";
 import type { SwappedMission } from "@/lib/japanese/missionSwap";
-import { canonical, checkSentence, PARTICLES, renderSentence, seededShuffle, verbSurface, type CheckResult, type Assembly, type Part, type Particle, type VerbForm } from "@/lib/japanese/sentence";
-import { assemble, damageFor, isNewOrder, ORDER_COMBO, type Field } from "@/lib/japanese/battle";
+import { canonical, checkSentence, renderSentence, verbSurface, type CheckResult, type Part, type Particle, type VerbForm } from "@/lib/japanese/sentence";
+import { assemble, damageFor, dealHand, isNewOrder, ORDER_COMBO, type Strip } from "@/lib/japanese/battle";
 import type { MistakeCategory } from "@/types";
 import type { AnswerRecord } from "./MissionTask";
 import { Jp, type Reading } from "./Jp";
@@ -17,40 +17,48 @@ import { useQuizText } from "./useQuizText";
 
 /** Inside a battle: Japanese and English only (quiz rule). */
 const B = {
-  topicSlot: "Topic slot",
-  topicHint: "A card here wears は",
-  middle: "Free zone · any order",
-  middleEmpty: "Tap a noun card to play it here",
-  verbSlot: "Verb",
-  hand: "Your noun cards",
-  badges: "Particle badge for",
-  toTopic: "To topic slot",
-  toMiddle: "Back to free zone",
-  remove: "Back to hand",
-  left: "Move left",
-  right: "Move right",
+  mission: "Mission",
+  strip: "Your sentence",
+  stripEmpty: "Tap cards below to build the sentence",
+  how: "Tap a noun, then a particle to pin it on. Tap two nouns in the sentence to swap them.",
+  hand: "Your hand",
   attack: "Attack",
   hint: "Hint",
+  removeCard: "Take back {w}",
+  removeParticle: "Take {p} off",
   hit: "Hit! The sentence works.",
-  fizzle: "Fizzle! The sentence didn't hold. Fix the glowing card and attack again.",
-  lost: "The guardian blocked it. Here is a sentence that works:",
-  comboOffer: "Free-order combo: swap the free-zone cards into another order and attack again (+{n}).",
-  comboTry: "Combo attack",
+  tryAgain: "Fizzle. Fix it and attack again:",
+  lost: "Blocked. A sentence that works:",
+  comboOffer: "Combo: swap two nouns in the sentence and attack again (+{n}).",
   comboHit: "Free-order combo! Same meaning, new order (+{n}).",
-  comboMiss: "That order changed something else. The combo didn't land, but the hit counts.",
-  comboNeedsOrder: "Change the order first.",
+  comboMiss: "That order isn't a clean sentence, so no combo. Your hit still counts.",
+  comboNeedsOrder: "Swap two nouns first.",
   next: "Next guardian",
   finish: "See the result",
-  modelAnswer: "A sentence that works",
-  verbForm: "Charge the verb",
 } as const;
 
+const ICON: Record<NounDef["kind"], LucideIcon> = {
+  self: User,
+  person: Users,
+  place: Landmark,
+  vehicle: TrainFront,
+  food: Utensils,
+  drink: CupSoda,
+  reading: BookOpen,
+  letter: Mail,
+  film: Film,
+  language: Languages,
+  timeRel: Clock,
+  timeAbs: Clock,
+};
+
 const categoryOf = (r: CheckResult): MistakeCategory => (r.issues.find((i) => i.level !== "natural")?.code === "register" ? "natural_expression" : "grammar");
+const formKey = (f: VerbForm) => `${f.polarity}-${f.tense}-${f.politeness}`;
 
 /**
- * One guardian in the particle card battle: the sentence-mission checker in a battlefield of three slots
- * (topic は | free zone | verb). A sentence that says what the guardian asks is a hit; a wrong badge is a
- * fizzle that lights up the card, says why, and lets the learner fix it (one retry, then the model answer).
+ * One guardian in the particle card battle (Kai's layout, 2026-12-10): the mission on top, one sentence strip,
+ * a hand of noun, particle and verb cards below, and Attack at the bottom right. A wrong sentence fizzles with
+ * one short hint and the wrong card lit up; one retry, then the model answer.
  */
 export function BattleTask({
   mission,
@@ -72,33 +80,77 @@ export function BattleTask({
 }) {
   const t = useQuizText();
   const G = t.grammar;
-  const [field, setField] = useState<Field>({ topic: null, middle: [] });
-  const [form, setForm] = useState<Partial<VerbForm>>({});
+  const hand = useMemo(() => dealHand(mission), [mission]);
+  const [strip, setStrip] = useState<Strip>({ parts: [], verb: null });
   const [selected, setSelected] = useState<number | null>(null);
   const [hint, setHint] = useState(false);
   const [tries, setTries] = useState(0);
   const [result, setResult] = useState<CheckResult | null>(null);
-  const [phase, setPhase] = useState<"build" | "fizzle" | "hit" | "lost" | "combo" | "comboDone">("build");
+  const [phase, setPhase] = useState<"build" | "hit" | "lost" | "combo" | "comboDone">("build");
   const [played, setPlayed] = useState<Part[]>([]);
   const [comboNote, setComboNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const verb = verbById(mission.verb)!;
   const model = canonical(mission);
   const modelText = renderSentence(model);
-  const hand = useMemo(
-    () => seededShuffle([...new Set([...Object.values(mission.roles), ...mission.distractors, "watashi"])], mission.id).filter((id) => nounById(id)),
-    [mission],
-  );
-  const complete = form.polarity && form.tense && form.politeness;
-  const assembly: Assembly | null = complete ? assemble(field, mission.verb, form as VerbForm) : null;
-  const editable = phase === "build" || phase === "combo";
-  const cardsEditable = phase === "build";
-  const badges = PARTICLES.filter((p) => CHAPTER_PARTICLES[mission.chapter].includes(p));
-  const wrongNouns = new Set(phase === "fizzle" && result ? result.issues.filter((i) => i.level !== "natural" && i.noun).map((i) => i.noun!) : []);
+  const assembly = assemble(strip, mission.verb);
+  const building = phase === "build";
+  const swapping = building || phase === "combo";
+  // The cards the last check found wrong, lit up until the sentence changes.
+  const wrong = new Set(building && result && !result.pass ? result.issues.filter((i) => i.level !== "natural" && i.noun).map((i) => i.noun!) : []);
+  const firstIssue = building && result && !result.pass ? result.issues.find((i) => i.level !== "natural") : undefined;
+
+  const changed = (next: Strip) => {
+    setStrip(next);
+    if (result && !result.pass) setResult(null);
+  };
+
+  /* ---- playing cards ---- */
+  const playNoun = (noun: string) => {
+    if (!building) return;
+    changed({ ...strip, parts: [...strip.parts, { noun, particle: "" }] });
+    setSelected(strip.parts.length);
+  };
+  const playParticle = (p: Particle) => {
+    if (!building || strip.parts.length === 0) return;
+    const at = selected ?? strip.parts.length - 1;
+    changed({ ...strip, parts: strip.parts.map((x, i) => (i === at ? { ...x, particle: p } : x)) });
+    setSelected(null);
+  };
+  const playVerb = (f: VerbForm) => {
+    if (building) changed({ ...strip, verb: f });
+  };
+  const tapPart = (i: number) => {
+    if (!swapping) return;
+    if (selected === null || selected === i) return setSelected(selected === i ? null : i);
+    const parts = [...strip.parts];
+    [parts[selected], parts[i]] = [parts[i], parts[selected]];
+    changed({ ...strip, parts });
+    setSelected(null);
+  };
+  const removePart = (i: number) => {
+    changed({ ...strip, parts: strip.parts.filter((_, j) => j !== i) });
+    setSelected(null);
+  };
+  const clearParticle = (i: number) => changed({ ...strip, parts: strip.parts.map((x, j) => (j === i ? { ...x, particle: "" } : x)) });
+
+  /* ---- attacking ---- */
+  const comboAttack = () => {
+    if (!assembly) return;
+    if (!isNewOrder(played, strip.parts)) return setComboNote(B.comboNeedsOrder);
+    const r = checkSentence(assembly, mission);
+    setPhase("comboDone");
+    setSelected(null);
+    // Only a clean sentence: moving the topic out of first place is allowed, but it isn't a combo.
+    if (r.verdict === "correct") {
+      setComboNote(fmt(B.comboHit, { n: ORDER_COMBO }));
+      onHit(ORDER_COMBO, "combo");
+    } else setComboNote(B.comboMiss);
+  };
 
   const attack = async () => {
-    if (!assembly || busy || (!field.topic && field.middle.length === 0)) return;
+    if (!assembly || busy) return;
+    if (phase === "combo") return comboAttack();
     setBusy(true);
     const r = checkSentence(assembly, mission);
     const n = tries + 1;
@@ -122,303 +174,182 @@ export function BattleTask({
     setResult(r);
     setSelected(null);
     if (r.pass) {
-      setPlayed(field.middle);
+      setPlayed(strip.parts);
       setPhase("hit");
       onHit(damageFor(true, n), "hit");
-    } else setPhase(n >= 2 ? "lost" : "fizzle");
+    } else if (n >= 2) setPhase("lost");
     setBusy(false);
   };
 
-  const comboAttack = () => {
-    if (!assembly) return;
-    if (!isNewOrder(played, field.middle)) {
-      setComboNote(B.comboNeedsOrder);
-      return;
-    }
-    const r = checkSentence(assembly, mission);
-    setPhase("comboDone");
-    // Only a clean sentence: moving the topic out of first place is allowed, but it isn't a combo.
-    if (r.verdict === "correct") {
-      setComboNote(fmt(B.comboHit, { n: ORDER_COMBO }));
-      onHit(ORDER_COMBO, "combo");
-    } else setComboNote(B.comboMiss);
-  };
-
-  /* ---- the field ---- */
-  const play = (noun: string) => {
-    if (!cardsEditable) return;
-    setField((f) => ({ ...f, middle: [...f.middle, { noun, particle: "" }] }));
-    setSelected(field.middle.length);
-  };
-  const setBadge = (i: number, particle: Particle) => setField((f) => ({ ...f, middle: f.middle.map((p, j) => (j === i ? { ...p, particle } : p)) }));
-  const move = (i: number, d: -1 | 1) => {
-    const j = i + d;
-    if (j < 0 || j >= field.middle.length) return;
-    setField((f) => {
-      const m = [...f.middle];
-      [m[i], m[j]] = [m[j], m[i]];
-      return { ...f, middle: m };
-    });
-    setSelected(j);
-  };
-  const toTopic = (i: number) =>
-    setField((f) => ({ topic: f.middle[i].noun, middle: [...f.middle.filter((_, j) => j !== i), ...(f.topic ? [{ noun: f.topic, particle: "" as Particle }] : [])] }));
-  const topicBack = () => setField((f) => (f.topic ? { topic: null, middle: [...f.middle, { noun: f.topic, particle: "" }] } : f));
-  const removeCard = (i: number) => {
-    setField((f) => ({ ...f, middle: f.middle.filter((_, j) => j !== i) }));
-    setSelected(null);
-  };
-  const vs = verbSurface({ verb: mission.verb, form: { polarity: form.polarity ?? "positive", tense: form.tense ?? "nonpast", politeness: form.politeness ?? "plain" } });
-
-  const card = (noun: string, particle: string, opts: { selected?: boolean; wrong?: boolean; topic?: boolean }) => {
-    const n = nounById(noun)!;
-    return (
-      <span className={`pcb-card ${opts.selected ? "pcb-card--selected" : ""} ${opts.wrong ? "pcb-card--wrong" : ""} ${opts.topic ? "pcb-card--topic" : ""}`}>
-        <Jp text={n.surface} kana={n.kana} reading={reading} className="text-xl" />
-        <span className="pcb-badge" data-empty={!particle || undefined}>
-          <Jp text={particle || "·"} reading={reading} particle={!!particle} placeholder={!particle} />
-        </span>
-      </span>
-    );
-  };
+  const canAttack = !!assembly && !busy && (building || phase === "combo");
+  const done = phase === "hit" || phase === "lost" || phase === "comboDone";
 
   return (
     <div>
-      {/* The guardian's demand. */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <span className="rounded-full bg-white/5 px-3 py-1 text-muted">{fmt(G.talkingTo, { who: G.listeners[mission.listener] })}</span>
-      </div>
-      <p className="mt-2 text-xl leading-relaxed font-semibold">{mission.sayEn}</p>
-      {!!(mission as SwappedMission).uses?.length && (
-        <p className="mt-1 text-xs text-[var(--gold)]/80">
-          your words: <span lang="ja">{(mission as SwappedMission).uses!.map((id) => nounById(id)?.surface).join("、")}</span>
+      {/* Mission. */}
+      <div className="pcb-mission">
+        <p className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+          <span>{B.mission}</span>
+          <span>{fmt(G.talkingTo, { who: G.listeners[mission.listener] })}</span>
         </p>
-      )}
-      {hint && phase === "build" && (
-        <ul className="mt-3 space-y-1 rounded-xl bg-[var(--primary)]/10 px-4 py-3 text-sm">
-          {hintText(mission, t).map((h) => (
-            <li key={h}>{h}</li>
-          ))}
-        </ul>
-      )}
-
-      {/* The battlefield: topic | free zone | verb. */}
-      <div className={`pcb-field mt-4 ${phase === "fizzle" || phase === "lost" ? "realm-hit" : ""}`}>
-        <div className="pcb-slot pcb-slot--topic">
-          <p className="pcb-label">{B.topicSlot}</p>
-          {field.topic ? (
-            <button type="button" disabled={!cardsEditable} onClick={topicBack} title={B.toMiddle} aria-label={`${nounById(field.topic)?.surface}は · ${B.toMiddle}`}>
-              {card(field.topic, "は", { topic: true, wrong: wrongNouns.has(field.topic) })}
-            </button>
-          ) : (
-            <p className="pcb-empty">{B.topicHint}</p>
-          )}
-        </div>
-        <div className="pcb-slot pcb-slot--middle">
-          <p className="pcb-label">{B.middle}</p>
-          <div className="flex flex-wrap items-end gap-2">
-            {field.middle.length === 0 && <p className="pcb-empty">{B.middleEmpty}</p>}
-            {field.middle.map((p, i) => (
-              <button
-                key={`${p.noun}-${i}`}
-                type="button"
-                disabled={!editable}
-                onClick={() => setSelected(selected === i ? null : i)}
-                aria-pressed={selected === i}
-                aria-label={`${nounById(p.noun)?.surface}${p.particle}`}
-              >
-                {card(p.noun, p.particle, { selected: selected === i, wrong: wrongNouns.has(p.noun) })}
-              </button>
+        <p className="mt-1 text-lg leading-snug font-semibold">{mission.sayEn}</p>
+        {!!(mission as SwappedMission).uses?.length && (
+          <p className="mt-1 text-xs text-[var(--gold)]/80">
+            your words: <span lang="ja">{(mission as SwappedMission).uses!.map((id) => nounById(id)?.surface).join("、")}</span>
+          </p>
+        )}
+        {hint && building && (
+          <ul className="mt-2 space-y-0.5 text-sm text-text/85">
+            {hintText(mission, t).map((h) => (
+              <li key={h}>{h}</li>
             ))}
-          </div>
-        </div>
-        <div className="pcb-slot pcb-slot--verb">
-          <p className="pcb-label">{B.verbSlot}</p>
-          <span className="pcb-card pcb-card--verb">
-            <Jp text={vs.surface} kana={vs.kana} reading={reading} className={`text-xl ${complete ? "" : "text-text/60"}`} />
-          </span>
-        </div>
+          </ul>
+        )}
       </div>
 
-      {/* The selected card: its badge, its place. */}
-      {selected !== null && editable && field.middle[selected] && (
-        <div className="realm-rise mt-3 rounded-2xl bg-black/30 p-3">
-          {cardsEditable && (
-            <>
-              <p className="text-xs text-muted">{B.badges} <span lang="ja">{nounById(field.middle[selected].noun)?.surface}</span></p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {badges.map((pt) => (
-                  <button
-                    key={pt || "none"}
-                    type="button"
-                    onClick={() => setBadge(selected, pt)}
-                    aria-pressed={field.middle[selected].particle === pt}
-                    aria-label={pt || G.noParticle}
-                    className={`pcb-badge-pick ${field.middle[selected].particle === pt ? "pcb-badge-pick--on" : ""}`}
-                  >
-                    <span lang="ja">{pt || G.noParticle}</span>
+      {/* The sentence strip. */}
+      <div className={`pcb-strip mt-3 ${firstIssue || phase === "lost" ? "realm-hit" : ""}`} role="group" aria-label={B.strip}>
+        {strip.parts.length === 0 && !strip.verb && <p className="pcb-empty">{B.stripEmpty}</p>}
+        {strip.parts.map((p, i) => {
+          const n = nounById(p.noun)!;
+          return (
+            <span key={`${p.noun}-${i}`} className="inline-flex items-stretch gap-1">
+              <span className="relative inline-flex">
+                <button
+                  type="button"
+                  disabled={!swapping}
+                  onClick={() => tapPart(i)}
+                  aria-pressed={selected === i}
+                  aria-label={n.surface}
+                  className={`pcb-chip pcb-chip--noun ${selected === i ? "pcb-chip--selected" : ""} ${wrong.has(p.noun) ? "pcb-chip--wrong" : ""}`}
+                >
+                  <Jp text={n.surface} kana={n.kana} reading={reading} />
+                </button>
+                {building && selected === i && (
+                  <button type="button" onClick={() => removePart(i)} className="pcb-x" aria-label={fmt(B.removeCard, { w: n.surface })}>
+                    <X className="size-3.5" aria-hidden />
                   </button>
-                ))}
-              </div>
-            </>
-          )}
-          <div className="mt-2 flex flex-wrap gap-1">
-            <button type="button" onClick={() => move(selected, -1)} disabled={selected === 0} className={realmGhost}>
-              <ArrowLeft className="size-4" aria-hidden />
-              {B.left}
-            </button>
-            <button type="button" onClick={() => move(selected, 1)} disabled={selected === field.middle.length - 1} className={realmGhost}>
-              <ArrowRight className="size-4" aria-hidden />
-              {B.right}
-            </button>
-            {cardsEditable && (
-              <>
-                <button type="button" onClick={() => toTopic(selected)} className={realmGhost}>
-                  <Crown className="size-4" aria-hidden />
-                  {B.toTopic}
+                )}
+              </span>
+              {p.particle && (
+                <button type="button" disabled={!building} onClick={() => clearParticle(i)} className={`pcb-chip pcb-chip--particle ${wrong.has(p.noun) ? "pcb-chip--wrong" : ""}`} aria-label={fmt(B.removeParticle, { p: p.particle })}>
+                  <Jp text={p.particle} reading={reading} particle />
                 </button>
-                <button type="button" onClick={() => removeCard(selected)} className={realmGhost}>
-                  <Trash2 className="size-4" aria-hidden />
-                  {B.remove}
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      )}
+              )}
+            </span>
+          );
+        })}
+        {strip.verb && (
+          <button type="button" disabled={!building} onClick={() => changed({ ...strip, verb: null })} className="pcb-chip pcb-chip--verb" aria-label={verbSurface({ verb: mission.verb, form: strip.verb }).surface}>
+            <VerbText verb={mission.verb} form={strip.verb} reading={reading} />
+          </button>
+        )}
+      </div>
 
-      {phase === "build" && (
+      {/* Feedback: one short line. */}
+      <div aria-live="polite">
+        {firstIssue && (
+          <p className="pcb-hint mt-2">
+            <Lightbulb className="size-4 shrink-0 text-[var(--gold)]" aria-hidden />
+            <span>
+              <span className="text-muted">{B.tryAgain}</span> {issueText(firstIssue, mission, t)}
+            </span>
+          </p>
+        )}
+        {!building && result && (
+          <div className="realm-rise mt-3 space-y-2">
+            <p className={`rounded-xl px-4 py-2.5 text-sm font-medium ${result.pass ? "bg-[var(--success)]/15 text-[var(--success)]" : "bg-[var(--error)]/10"}`}>{result.pass ? B.hit : B.lost}</p>
+            <p className="flex items-center gap-2 rounded-xl bg-black/25 px-4 py-2.5 text-xl" lang="ja">
+              {modelText}
+              {canSpeak && <SpeakButton text={modelText} lang="ja" label={G.speak} />}
+            </p>
+            {result.pass &&
+              result.issues.map((i, k) => (
+                <p key={k} className="rounded-lg bg-white/5 px-3 py-2 text-sm text-muted">
+                  {issueText(i, mission, t)}
+                </p>
+              ))}
+            {phase === "hit" && played.filter((p) => p.particle !== "は").length >= 2 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPhase("combo");
+                  setComboNote(null);
+                }}
+                className={`${realmSecondary} w-full`}
+              >
+                <Swords className="size-4" aria-hidden />
+                {fmt(B.comboOffer, { n: ORDER_COMBO })}
+              </button>
+            )}
+            {comboNote && <p className="rounded-xl bg-[var(--gold)]/10 px-4 py-2.5 text-sm">{comboNote}</p>}
+          </div>
+        )}
+      </div>
+
+      {/* The hand. */}
+      {building && (
         <>
-          <p className="mt-4 text-xs text-muted">{B.hand}</p>
-          <div className="mt-1 flex flex-wrap gap-2">
-            {hand
-              .filter((id) => id !== field.topic && !field.middle.some((p) => p.noun === id))
+          <p className="mt-4 flex items-center justify-between gap-2 text-xs text-muted">
+            <span>{B.hand}</span>
+            <span className="hidden sm:inline">{B.how}</span>
+          </p>
+          <div className="pcb-hand mt-1.5">
+            {hand.nouns
+              .filter((id) => !strip.parts.some((p) => p.noun === id))
               .map((id) => {
                 const n = nounById(id)!;
+                const Icon = ICON[n.kind];
                 return (
-                  <button key={id} type="button" onClick={() => play(id)} className="pcb-hand" aria-label={`${n.surface} · ${n.meaningEn}`}>
-                    <Jp text={n.surface} kana={n.kana} reading={reading} className="text-lg" />
-                    <span className="text-xs text-muted">{n.meaningEn}</span>
+                  <button key={id} type="button" onClick={() => playNoun(id)} className="pcb-card pcb-card--noun" aria-label={`${n.surface} · ${n.meaningEn}`}>
+                    <Icon className="size-6 opacity-70" aria-hidden />
+                    <Jp text={n.surface} kana={n.kana} reading={reading} className="text-xl" />
+                    <span className="text-[0.7rem] opacity-70">{n.meaningEn}</span>
                   </button>
                 );
               })}
-          </div>
-
-          <p className="mt-4 text-xs text-muted">
-            {B.verbForm} · <span lang="ja">{verb.dict}</span> {verb.meaningEn}
-          </p>
-          <div className="mt-1 grid gap-2 sm:grid-cols-3">
-            <Dim label={G.dims.polarity} value={form.polarity} options={["positive", "negative"] as const} names={G.polarity} onPick={(polarity) => setForm((f) => ({ ...f, polarity }))} />
-            <Dim label={G.dims.tense} value={form.tense} options={["nonpast", "past"] as const} names={G.tense} onPick={(tense) => setForm((f) => ({ ...f, tense }))} />
-            <Dim label={G.dims.politeness} value={form.politeness} options={["plain", "polite"] as const} names={G.politeness} onPick={(politeness) => setForm((f) => ({ ...f, politeness }))} />
-          </div>
-
-          <div className="mt-5 flex flex-wrap gap-2">
-            <button type="button" onClick={() => void attack()} disabled={!assembly || (!field.topic && field.middle.length === 0) || busy} className={`${realmPrimary} flex-1`}>
-              <Swords className="size-5" aria-hidden />
-              {B.attack}
-            </button>
-            {!hint && tries === 0 && (
-              <button type="button" onClick={() => setHint(true)} className={realmGhost}>
-                <Lightbulb className="size-4" aria-hidden />
-                {B.hint}
+            {hand.particles.map((p) => (
+              <button key={p} type="button" onClick={() => playParticle(p)} disabled={strip.parts.length === 0} className="pcb-card pcb-card--particle" aria-label={p}>
+                <Jp text={p} reading={reading} particle className="text-2xl" />
               </button>
-            )}
+            ))}
+            {hand.verbs
+              .filter((f) => !strip.verb || formKey(f) !== formKey(strip.verb))
+              .map((f) => (
+                <button key={formKey(f)} type="button" onClick={() => playVerb(f)} className="pcb-card pcb-card--verb" aria-label={verbSurface({ verb: mission.verb, form: f }).surface}>
+                  <Swords className="size-5 opacity-60" aria-hidden />
+                  <VerbText verb={mission.verb} form={f} reading={reading} className="text-lg" />
+                </button>
+              ))}
           </div>
+          <p className="mt-1.5 text-xs text-muted sm:hidden">{B.how}</p>
         </>
       )}
 
-      {result && phase !== "build" && (
-        <div className="realm-rise mt-5" aria-live="polite">
-          <p className={`rounded-xl px-4 py-3 text-sm font-medium ${result.pass ? "bg-[var(--success)]/15 text-[var(--success)]" : "bg-[var(--error)]/10"}`}>
-            {result.pass ? B.hit : phase === "lost" ? B.lost : B.fizzle}
-          </p>
-          {!result.pass && (
-            <ul className="mt-2 space-y-1.5 text-sm">
-              {result.issues
-                .filter((i) => i.level !== "natural")
-                .map((i, k) => (
-                  <li key={k} className="rounded-lg bg-[var(--error)]/10 px-3 py-2">
-                    {issueText(i, mission, t)}
-                  </li>
-                ))}
-            </ul>
-          )}
-          {result.pass && result.issues.length > 0 && (
-            <ul className="mt-2 space-y-1.5 text-sm">
-              {result.issues.map((i, k) => (
-                <li key={k} className="rounded-lg bg-white/5 px-3 py-2 text-muted">
-                  {issueText(i, mission, t)}
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {phase === "fizzle" && (
-            <button type="button" onClick={() => setPhase("build")} className={`${realmSecondary} mt-3 w-full`}>
-              <RotateCcw className="size-4" aria-hidden />
-              {G.retry}
-            </button>
-          )}
-
-          {(phase === "lost" || result.pass) && (
-            <div className="mt-3 rounded-xl bg-black/25 p-3">
-              <p className="text-xs text-muted">{B.modelAnswer}</p>
-              <p className="mt-1 flex items-center gap-2 text-xl" lang="ja">
-                {modelText}
-                {canSpeak && <SpeakButton text={modelText} lang="ja" label={G.speak} />}
-              </p>
-            </div>
-          )}
-
-          {phase === "hit" && played.length >= 2 && (
-            <div className="mt-3 rounded-xl border border-[var(--gold)]/40 bg-[var(--gold)]/10 p-3 text-sm">
-              <p>{fmt(B.comboOffer, { n: ORDER_COMBO })}</p>
-              <button type="button" onClick={() => { setPhase("combo"); setSelected(0); setComboNote(null); }} className={`${realmSecondary} mt-2 w-full`}>
-                <Swords className="size-4" aria-hidden />
-                {B.comboTry}
-              </button>
-            </div>
-          )}
-          {phase === "combo" && (
-            <div className="mt-3 space-y-2">
-              {comboNote && <p className="text-sm text-muted">{comboNote}</p>}
-              <button type="button" onClick={comboAttack} className={`${realmPrimary} w-full`}>
-                <Swords className="size-5" aria-hidden />
-                {B.attack}
-              </button>
-            </div>
-          )}
-          {phase === "comboDone" && comboNote && <p className="mt-3 rounded-xl bg-[var(--gold)]/10 px-4 py-3 text-sm">{comboNote}</p>}
-
-          {(phase === "hit" || phase === "lost" || phase === "combo" || phase === "comboDone") && (
-            <button type="button" onClick={() => onNext(tries === 1 && result.pass)} className={`${phase === "combo" ? realmGhost : realmPrimary} mt-3 w-full`}>
-              {last ? B.finish : B.next}
-            </button>
-          )}
-        </div>
-      )}
+      {/* Bottom bar: Hint on the left, Attack at the bottom right. */}
+      <div className="mt-4 flex items-center justify-end gap-2">
+        {building && !hint && tries === 0 && (
+          <button type="button" onClick={() => setHint(true)} className={`${realmGhost} mr-auto`}>
+            <Lightbulb className="size-4" aria-hidden />
+            {B.hint}
+          </button>
+        )}
+        {done ? (
+          <button type="button" onClick={() => onNext(tries === 1 && !!result?.pass)} className="pcb-attack" autoFocus>
+            {last ? B.finish : B.next}
+          </button>
+        ) : (
+          <button type="button" onClick={() => void attack()} disabled={!canAttack} className="pcb-attack">
+            <Swords className="size-6" aria-hidden />
+            {B.attack}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
 
-function Dim<T extends string>({ label, value, options, names, onPick }: { label: string; value?: T; options: readonly T[]; names: Record<T, string>; onPick: (v: T) => void }) {
-  return (
-    <div role="group" aria-label={label}>
-      <span className="text-xs text-muted">{label}</span>
-      <div className="mt-0.5 grid grid-cols-2 gap-1 rounded-xl bg-black/30 p-1 ring-1 ring-white/5">
-        {options.map((o) => (
-          <button
-            key={o}
-            type="button"
-            onClick={() => onPick(o)}
-            aria-pressed={value === o}
-            className={`min-h-11 rounded-lg text-sm font-medium transition-[color,background-color,transform] active:scale-[0.97] ${value === o ? "bg-[var(--lavender)]/20 text-text ring-1 ring-[var(--lavender)]/60" : "text-muted hover:text-text"}`}
-          >
-            {names[o]}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
+function VerbText({ verb, form, reading, className = "" }: { verb: string; form: VerbForm; reading: Reading; className?: string }) {
+  const v = verbSurface({ verb, form });
+  return <Jp text={v.surface} kana={v.kana} reading={reading} className={className} />;
 }

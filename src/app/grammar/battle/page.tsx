@@ -32,13 +32,14 @@ import type { CardAttempt } from "@/types";
 /** Inside the battle: Japanese and English only (quiz rule). */
 const T = {
   title: "Particle Card Battle",
-  intro: "Each guardian says what to tell someone. Lay noun cards with particle badges between the topic slot and the verb. A sentence that says it is a hit.",
+  intro: "Each guardian tells you what to say. Build the Japanese sentence from your hand and attack.",
   rules: [
-    "Topic slot: the card there wears は.",
-    "Free zone: cards with を, に, で, と … in any order. Japanese doesn't mind the order; the badges carry the meaning.",
-    "Verb: always last. Charge it with the right form.",
-    "A wrong badge fizzles: the card glows and you get one more try.",
-    "Hit again with the free-zone cards in another order for a combo.",
+    "Tap a noun card, then a particle card to pin it on: 本 + を.",
+    "The nouns can go in any order; the particles carry the meaning.",
+    "Finish with one verb card. Each verb card is one form: choose the one that fits.",
+    "Some cards don't belong. Leave them in your hand.",
+    "Wrong? One short hint, then attack again.",
+    "Hit, then swap two nouns and hit again for a free-order combo.",
   ],
   start: "Start the battle",
   guardian: "Guardian",

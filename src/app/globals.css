@@ -1428,44 +1428,54 @@ html[data-fx="reduced"] .qh__cat--oops { animation: none !important; }
 }
 
 /* ---------------------- Particle card battle (grammar/battle) ---------------------- */
-/* Three slots in sentence order: topic は | free zone | verb. On a phone they stack, verb still last. */
-.pcb-field { display: grid; gap: 0.5rem; grid-template-columns: 1fr; }
-@media (min-width: 640px) { .pcb-field { grid-template-columns: minmax(7.5rem, auto) 1fr auto; align-items: stretch; } }
-.pcb-slot { border-radius: 1rem; border: 1px dashed rgba(255, 255, 255, 0.15); background: rgba(0, 0, 0, 0.25); padding: 0.5rem 0.6rem 0.6rem; min-height: 5.25rem; }
-.pcb-slot--topic { border-color: rgba(235, 201, 143, 0.4); }
-.pcb-slot--verb { border-color: rgba(198, 179, 240, 0.4); background: rgba(198, 179, 240, 0.06); }
-.pcb-label { font-size: 0.7rem; letter-spacing: 0.02em; color: var(--muted, #9aa4b2); margin-bottom: 0.35rem; }
-.pcb-empty { font-size: 0.8rem; color: var(--muted, #9aa4b2); padding: 0.4rem 0; }
+/* Kai's direction (2026-12-10): deep blue and violet, warm lantern light, room to breathe, few gold frames.
+   Noun cards are pale parchment, particle cards violet, verb cards warm parchment; Japanese large. */
+.pcb-mission { border-radius: 1rem; background: rgba(12, 14, 30, 0.55); border: 1px solid rgba(198, 179, 240, 0.18); padding: 0.75rem 1rem; }
+.pcb-strip {
+  display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.4rem; min-height: 4.25rem; padding: 0.6rem 0.75rem;
+  border-radius: 999px; border: 1px solid rgba(198, 179, 240, 0.3); background: rgba(8, 9, 22, 0.6);
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.45);
+}
+@media (max-width: 639px) { .pcb-strip { border-radius: 1.25rem; } }
+.pcb-empty { align-self: center; font-size: 0.85rem; color: var(--muted, #9aa4b2); padding: 0 0.5rem; }
+.pcb-chip {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 2.9rem; padding: 0.25rem 0.8rem; border-radius: 0.55rem;
+  font-size: 1.3rem; line-height: 1.1; transition: transform 120ms ease-out, box-shadow 120ms;
+}
+.pcb-chip:active:not(:disabled) { transform: scale(0.96); }
+.pcb-chip--noun, .pcb-chip--verb { background: #ece3d0; color: #241d2e; border: 1px solid #c9bb9d; }
+.pcb-chip--verb { background: #f3e2bd; }
+.pcb-chip--particle { min-width: 2.9rem; padding: 0.25rem 0.5rem; background: #4b3a78; color: #f1eaff; border: 1px solid #8f78cc; }
+.pcb-chip--selected { box-shadow: 0 0 0 3px rgba(198, 179, 240, 0.85); }
+.pcb-chip--wrong { box-shadow: 0 0 0 2px var(--error), 0 0 16px rgba(227, 154, 154, 0.7); animation: pcb-glow 1.1s ease-in-out 2; }
+.pcb-x {
+  position: absolute; top: -0.55rem; right: -0.55rem; display: inline-flex; width: 1.6rem; height: 1.6rem; align-items: center; justify-content: center;
+  border-radius: 999px; background: #1b1830; color: #f1eaff; border: 1px solid rgba(198, 179, 240, 0.6);
+}
+.pcb-x::after { content: ""; position: absolute; inset: -0.5rem; } /* a 44px touch target around the small dot */
+.pcb-hint { display: flex; align-items: flex-start; gap: 0.5rem; border-radius: 0.85rem; background: rgba(75, 58, 120, 0.35); padding: 0.55rem 0.8rem; font-size: 0.9rem; }
+.pcb-hand { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .pcb-card {
-  display: inline-flex; align-items: flex-end; gap: 0.15rem; min-height: 3rem; padding: 0.4rem 0.55rem 0.4rem 0.7rem;
-  border-radius: 0.8rem; border: 1px solid rgba(255, 255, 255, 0.15); background: linear-gradient(#1a212b, #121820);
-  transition: transform 120ms ease-out, border-color 120ms, box-shadow 120ms;
+  display: flex; min-width: 4.6rem; min-height: 6.4rem; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem;
+  border-radius: 0.8rem; padding: 0.5rem 0.6rem; text-align: center; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+  transition: transform 140ms ease-out, box-shadow 140ms;
 }
-button:active > .pcb-card { transform: scale(0.97); }
-.pcb-card--selected { border-color: var(--primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 55%, transparent); }
-.pcb-card--topic { border-color: rgba(235, 201, 143, 0.7); }
-.pcb-card--verb { border-color: rgba(198, 179, 240, 0.6); background: linear-gradient(#211d33, #171426); }
-.pcb-card--wrong { border-color: var(--error); box-shadow: 0 0 14px rgba(227, 154, 154, 0.55); animation: pcb-glow 1.2s ease-in-out 2; }
-/* The badge: a small round seal pinned to the card. */
-.pcb-badge {
-  display: inline-flex; min-width: 1.9rem; height: 1.9rem; align-items: center; justify-content: center; border-radius: 999px;
-  border: 1px solid rgba(235, 201, 143, 0.75); background: rgba(235, 201, 143, 0.14); color: var(--gold); font-size: 1rem; margin-left: 0.2rem;
+.pcb-card:hover:not(:disabled) { transform: translateY(-4px); box-shadow: 0 10px 20px rgba(0, 0, 0, 0.45); }
+.pcb-card:active:not(:disabled) { transform: translateY(-1px) scale(0.97); }
+.pcb-card:disabled { opacity: 0.45; }
+.pcb-card--noun { background: linear-gradient(#f1e9d8, #ddd0b6); color: #241d2e; border: 1px solid #c9bb9d; }
+.pcb-card--particle { min-width: 3.4rem; background: linear-gradient(#5a478c, #3c2e63); color: #f1eaff; border: 1px solid #8f78cc; }
+.pcb-card--verb { background: linear-gradient(#f6e6c3, #e3cd9e); color: #2a1f14; border: 1px solid #c9a96b; }
+.pcb-attack {
+  display: inline-flex; min-height: 3.5rem; min-width: 9rem; align-items: center; justify-content: center; gap: 0.5rem; border-radius: 1rem; padding: 0 1.4rem;
+  font-size: 1.1rem; font-weight: 600; color: #1b1426; background: linear-gradient(#f4d9a4, #e2b36b);
+  box-shadow: 0 0 22px rgba(244, 196, 120, 0.35); transition: transform 120ms ease-out, opacity 120ms, box-shadow 120ms;
 }
-.pcb-badge[data-empty] { border-style: dashed; border-color: rgba(255, 255, 255, 0.25); background: transparent; color: rgba(255, 255, 255, 0.4); }
-.pcb-badge-pick {
-  min-height: 2.75rem; min-width: 2.75rem; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.05);
-  padding: 0 0.6rem; font-size: 1.1rem; transition: transform 100ms ease-out;
-}
-.pcb-badge-pick:active { transform: scale(0.95); }
-.pcb-badge-pick--on { border-color: var(--gold); background: rgba(235, 201, 143, 0.16); color: var(--gold); }
-.pcb-hand {
-  display: flex; min-height: 3rem; flex-direction: column; align-items: flex-start; border-radius: 0.8rem; border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.05); padding: 0.35rem 0.75rem; text-align: left; transition: transform 100ms ease-out, border-color 120ms;
-}
-.pcb-hand:hover { border-color: color-mix(in srgb, var(--primary) 60%, transparent); }
-.pcb-hand:active { transform: scale(0.97); }
-@keyframes pcb-glow { 50% { box-shadow: 0 0 22px rgba(227, 154, 154, 0.85); } }
+.pcb-attack:active:not(:disabled) { transform: scale(0.97); }
+.pcb-attack:disabled { opacity: 0.4; box-shadow: none; }
+@keyframes pcb-glow { 50% { box-shadow: 0 0 0 2px var(--error), 0 0 26px rgba(227, 154, 154, 0.95); } }
 @media (prefers-reduced-motion: reduce) {
-  .pcb-card--wrong { animation: none; }
-  .pcb-card, .pcb-hand, .pcb-badge-pick { transition: none; }
+  .pcb-chip--wrong { animation: none; }
+  .pcb-card, .pcb-chip, .pcb-attack { transition: none; }
+  .pcb-card:hover:not(:disabled) { transform: none; }
 }
