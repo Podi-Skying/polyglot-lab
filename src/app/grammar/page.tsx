@@ -4,7 +4,7 @@ import { ArchiveLandmark } from "@/components/game/ArchiveLandmark";
 import { Loading } from "@/components/ui/Loading";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { BookOpen, Blocks, Check, Hammer, Library, Lock, ScrollText, Tent } from "lucide-react";
+import { BookOpen, Blocks, Check, Hammer, Library, Lock, ScrollText, Swords, Tent } from "lucide-react";
 import { useSentenceText } from "@/components/grammar/sentencesText";
 import { JA_BOOK_COURSE, stagesOf } from "@/lib/japanese/bookSentences";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -58,6 +58,7 @@ export default function GrammarPage() {
     { key: "verbs", icon: Blocks, title: VG.title, body: guideDone < guideTotal ? fmt(VG.hubBody, { done: guideDone, total: guideTotal }) : VG.hubDone, href: "/grammar/verbs/", cta: G.play },
     { key: "learn", icon: BookOpen, title: fmt(G.continueChapter, { chapter: en ? learnChapter.nameEn : learnChapter.name }), body: en ? learnChapter.loreEn : learnChapter.lore, href: learnChapter.id === "forge" ? null : `/grammar/play/?chapter=${learnChapter.id}`, cta: G.play },
     { key: "forge", icon: Hammer, title: G.forgeTitle, body: forgeState.unlocked ? fmt(G.nodeForgeBody, { done: forgeState.done, total: forgeState.total }) : G.locked, href: forgeState.unlocked ? "/grammar/play/?chapter=forge" : null, cta: G.play },
+    { key: "battle", icon: Swords, title: en ? "Particle Card Battle" : "助詞卡牌對戰", body: en ? "Lay noun cards with particle badges and hit the guardian with sentences that work." : "替名詞卡配上助詞徽章，排出正確的句子攻擊守衛。", href: "/grammar/battle/", cta: G.play },
     { key: "sentences", icon: ScrollText, title: S.hubTitle, body: book.n ? fmt(S.hubBody, book) : S.hubEmpty, href: "/grammar/sentences/", cta: G.play },
     { key: "words", icon: Library, title: W.shelfLink, body: fmt(W.shelfBody, { n: shelf, total: JA_WORDS.length }), href: "/grammar/words/", cta: G.play },
     { key: "review", icon: Tent, title: G.nodeReview, body: due.size ? fmt(G.nodeReviewDue, { n: due.size }) : G.nodeReviewNone, href: due.size ? "/grammar/play/?review=1" : null, cta: G.play },

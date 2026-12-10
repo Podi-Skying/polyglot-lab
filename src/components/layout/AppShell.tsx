@@ -35,7 +35,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
   const { t } = useI18n();
   // Training and battles are focus screens: no tab bar to tap by mistake, the screen has its own way out.
-  const focus = ["/train", "/battle", "/grammar/play", "/english-grammar/play"].some((p) => pathname.startsWith(p));
+  const focus = ["/train", "/battle", "/grammar/play", "/grammar/battle", "/english-grammar/play"].some((p) => pathname.startsWith(p));
   // Walking through a language portal changes the whole page's backdrop to that world.
   // Drifting dust only where you look around (home, world map, workshop hub), never behind a question.
   const ambient = !focus && (pathname === "/" || pathname.startsWith("/world") || pathname === "/grammar/" || pathname === "/grammar");
