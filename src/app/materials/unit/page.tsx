@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ArrowLeft, ChevronLeft, ChevronRight, Eye, Pencil } from "lucide-react";
-import { ASSESSMENT_DIMENSIONS, REVIEW_GRADES, type AssessmentDimension, type LearningUnit, type ReviewCard, type ReviewGrade } from "@/types";
+import { ASSESSMENT_DIMENSIONS, type AssessmentDimension, type LearningUnit, type ReviewCard, type ReviewGrade } from "@/types";
 import { useAppData } from "@/components/layout/AppProvider";
 import { Badge, Button, Card, Disclosure, Field, Notice, textareaClass, inputClass } from "@/components/ui";
 import { ChunkForm, VocabularyForm } from "@/components/learning/forms";
@@ -18,7 +18,8 @@ import { getDB } from "@/lib/db";
 import { recordActivity, recordRecall, updateUnit } from "@/lib/db/learning";
 import { isUnitReady } from "@/lib/scheduling/units";
 import { previewIntervals } from "@/lib/scheduling/srs";
-import { scoreRecall } from "@/lib/evidence/recall";
+import { scoreRecall, type RecallScore } from "@/lib/evidence/recall";
+import { gradeFromRecall } from "@/lib/review/autoGrade";
 import { IDLE_AFTER_MS } from "@/lib/evidence/timer";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
 import { StudyTimerBar } from "@/components/learning/StudyTimerBar";
@@ -332,11 +333,17 @@ function Recall({ unit, card, langCode, nextHref }: { unit: LearningUnit; card?:
   const [revealed, setRevealed] = useState(false);
   const [graded, setGraded] = useState<ReviewGrade | null>(null);
   const intervals = previewIntervals(card ?? { step: 0 }, settings.reviewIntervals);
-  const score = revealed && answer.trim() && unit.content ? scoreRecall(answer, unit.content) : null;
+  const [score, setScore] = useState<RecallScore | null>(null);
 
   const [round, setRound] = useState(0);
   const [quizDone, setQuizDone] = useState(false);
-  async function grade(g: ReviewGrade) {
+  /** The typed answer sets the grade (lib/review/autoGrade); showing the answer first is Again. No self-rating. */
+  async function check(gaveUp: boolean) {
+    if (revealed || (!gaveUp && !answer.trim())) return;
+    const s = !gaveUp && unit.content ? scoreRecall(answer, unit.content) : null;
+    const g = gradeFromRecall(s?.verdict, gaveUp);
+    setScore(s);
+    setRevealed(true);
     await recordRecall(unit, answer, g, today, settings.reviewIntervals);
     setGraded(g);
   }
@@ -357,15 +364,27 @@ function Recall({ unit, card, langCode, nextHref }: { unit: LearningUnit; card?:
   }
   if (graded) {
     return (
-      <div className="flex flex-wrap items-center gap-3">
-        <p className="text-sm text-success" role="status">{L.grades[graded]} ✓</p>
-        <Button size="sm" variant="ghost" onClick={() => { setGraded(null); setRevealed(false); setAnswer(""); }}>{L.review.again}</Button>
+      <div>
+        <div className="rounded-xl border border-success/30 bg-success/5 px-3 py-2">
+          <p className="text-xs text-muted">{L.review.reference}</p>
+          <div className="flex items-start gap-1">
+            <p lang={langCode} className="flex-1 font-medium">{unit.content}</p>
+            <LangSay text={unit.content} lang={langCode} className="-mt-1.5 -mr-1.5" />
+          </div>
+        </div>
+        {score && <RecallFeedback score={score} />}
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <p className={`text-sm ${graded === "again" ? "text-error" : graded === "hard" ? "text-warning" : "text-success"}`} role="status">
+          {L.grades[graded]} · {intervals[graded] === 0 ? L.common.today : fmt(L.common.inDays, { n: intervals[graded] })}
+        </p>
+        <Button size="sm" variant="ghost" onClick={() => { setGraded(null); setRevealed(false); setAnswer(""); setScore(null); }}>{L.review.again}</Button>
         {nextHref && (
           <Link href={nextHref} className="ml-auto inline-flex h-11 items-center gap-1 rounded-xl bg-primary px-4 text-sm font-medium text-on-primary transition-transform active:scale-[0.97]">
             {L.unit.nextSentence}
             <ChevronRight className="size-4" aria-hidden />
           </Link>
         )}
+      </div>
       </div>
     );
   }
@@ -374,32 +393,15 @@ function Recall({ unit, card, langCode, nextHref }: { unit: LearningUnit; card?:
       <p className="mb-2 rounded-xl bg-surface-muted px-3 py-2 text-base">{unit.prompt}</p>
       <label htmlFor="u-recall" className="sr-only">{L.review.typeAnswer}</label>
       <textarea id="u-recall" lang={langCode} placeholder={L.review.typeAnswer} className={textareaClass} value={answer} readOnly={revealed} onChange={(e) => setAnswer(e.target.value)} spellCheck={false} autoComplete="off" />
-      {!revealed ? (
-        <Button variant="primary" className="mt-3" onClick={() => setRevealed(true)}>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <Button variant="secondary" onClick={() => void check(true)}>
           <Eye className="size-4" aria-hidden />
           {L.review.showAnswer}
         </Button>
-      ) : (
-        <>
-          <div className="mt-3 rounded-xl border border-success/30 bg-success/5 px-3 py-2">
-            <p className="text-xs text-muted">{L.review.reference}</p>
-            <div className="flex items-start gap-1">
-              <p lang={langCode} className="flex-1 font-medium">{unit.content}</p>
-              <LangSay text={unit.content} lang={langCode} className="-mt-1.5 -mr-1.5" />
-            </div>
-          </div>
-          {score && <RecallFeedback score={score} />}
-          <p className="mt-3 text-xs font-medium">{L.evidence.selfRating}</p>
-          <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {REVIEW_GRADES.map((g) => (
-              <Button key={g} variant="secondary" className="h-auto min-h-12 flex-col gap-0 py-1.5" onClick={() => grade(g)} title={L.gradeHelp[g]}>
-                {L.grades[g]}
-                <span className="text-xs font-normal text-muted">{intervals[g] === 0 ? L.common.today : fmt(L.common.inDays, { n: intervals[g] })}</span>
-              </Button>
-            ))}
-          </div>
-        </>
-      )}
+        <Button variant="primary" disabled={!answer.trim()} onClick={() => void check(false)}>
+          {L.game.check}
+        </Button>
+      </div>
     </div>
   );
 }

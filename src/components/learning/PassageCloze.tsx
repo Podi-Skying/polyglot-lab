@@ -79,7 +79,9 @@ export function PassageCloze({
                   lang={lang}
                   spellCheck={false}
                   onChange={(e) => set(i, e.target.value)}
-                  className={`mx-0.5 h-10 w-36 rounded-lg border bg-black/40 px-2 align-baseline text-base text-text focus:outline-none disabled:opacity-100 ${border}`}
+                  // Wide enough for the answer (a phrase needs more than a word), without giving its length away exactly.
+                  style={{ width: `min(100%, ${Math.max(9, Math.ceil((gap.answer.length + 3) / 4) * 4)}ch)` }}
+                  className={`mx-0.5 h-10 rounded-lg border bg-black/40 px-2 align-baseline text-base text-text focus:outline-none disabled:opacity-100 ${border}`}
                 />
               ) : (
                 <Select

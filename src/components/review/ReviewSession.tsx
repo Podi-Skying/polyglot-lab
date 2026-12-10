@@ -2,30 +2,26 @@
 
 import { isJapanesePromptUnit } from "@/lib/japanese/bookSentences";
 import { SentenceQuiz } from "@/components/review/SentenceQuiz";
+import { TypedReview } from "@/components/review/TypedReview";
 import { LangSay } from "@/components/game/SayButton";
-import { glossOf } from "@/lib/cards/gloss";
-import { dictionaryExampleOf, gradePassage, passageResults, reviewPassage, type TrainingQuestion } from "@/lib/cards/training";
+import { gradePassage, passageResults, reviewPassage, type TrainingQuestion } from "@/lib/cards/training";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PassageCloze } from "@/components/learning/PassageCloze";
 import type { AnswerVerdict } from "@/lib/cards/answer";
 import { jaPassage } from "@/lib/japanese/passage";
 import { jaKeyOf } from "@/data/japaneseVocab";
 import { Check, Eye, Timer } from "lucide-react";
-import { REVIEW_GRADES, type Language, type ReviewGrade } from "@/types";
-import { Badge, Button, Card, LanguageDot, ProgressBar, Select, inputClass, textareaClass } from "@/components/ui";
+import type { Language, ReviewGrade } from "@/types";
+import { Badge, Button, Card, LanguageDot, ProgressBar, Select, inputClass } from "@/components/ui";
 import { fmt, useI18n } from "@/i18n";
 import type { ReviewItem } from "@/lib/review/queue";
-import { previewIntervals } from "@/lib/scheduling/srs";
 import { recordRecall, reviewCard, saveMistake } from "@/lib/db/learning";
 import { methodForReview } from "@/lib/evidence/tasks";
-import { scoreRecall } from "@/lib/evidence/recall";
 import { IDLE_AFTER_MS } from "@/lib/evidence/timer";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
 import { StudyTimerBar } from "@/components/learning/StudyTimerBar";
-import { RecallFeedback } from "@/components/learning/RecallFeedback";
 import { QuestHud, type Mood } from "@/components/learning/QuestHud";
 import { fx } from "@/lib/fx";
-import { sfx } from "@/lib/sfx";
 import { MISTAKE_CATEGORIES, type MasteryLevel, type MistakeCategory, type Vocabulary } from "@/types";
 import { getDB } from "@/lib/db";
 import { masteryMap, type CardMastery } from "@/lib/cards/mastery";
@@ -36,7 +32,6 @@ import { ReportButton } from "@/components/learning/ReportButton";
 import { checkWord, isSynonymAnswer, wordTest, type WordTest } from "@/lib/review/wordTest";
 import { TodayNext } from "@/components/learning/RoundReport";
 import { CatVerdict } from "@/components/learning/CatVerdict";
-import { WordStudyPanel } from "@/components/learning/WordStudyPanel";
 
 /** Inside a word test: English only (quiz rule). */
 const WORD_QUIZ = {
@@ -168,38 +163,44 @@ export function ReviewSession({
     today,
     current?.kind === "unit" ? IDLE_AFTER_MS.recall : IDLE_AFTER_MS.flashcards,
   );
-  const score = revealed && current?.kind === "unit" && answer.trim() && current.item.content ? scoreRecall(answer, current.item.content) : null;
 
-  const grade = useCallback(
-    async (g: ReviewGrade) => {
+  /**
+   * Save a typed review's grade, set by the answer (components/review/TypedReview, lib/review/autoGrade):
+   * a course sentence as a recall, a word as a recall answer, a chunk or mistake on its review card.
+   */
+  const saveTyped = useCallback(
+    async (g: ReviewGrade, typed: string, gaveUp: boolean) => {
       if (!current || busy) return;
       setBusy(true);
       try {
-        if (current.kind === "unit") await recordRecall(current.item, answer, g, today, ladder);
-        else {
-          const vocabId = current.card.itemType === "vocabulary" ? current.card.itemId : null;
-          const before = vocabId ? await savedMastery(vocabId) : null;
-          await reviewCard(current.card.id, g, today, ladder);
-          // Only when the saved review, replayed, puts the card on a higher Box.
-          const after = vocabId ? await savedMastery(vocabId) : null;
+        if (current.kind === "unit") await recordRecall(current.item, typed, g, today, ladder);
+        else if (current.kind === "vocabulary") {
+          const before = await savedMastery(current.item.id);
+          await recordCardAttempt({
+            cardId: current.item.id,
+            languageId: current.item.languageId,
+            date: today,
+            activityType: "delayed_review",
+            skill: "recall",
+            isCorrect: g === "good",
+            hintUsed: false,
+            answerRevealed: gaveUp,
+            questionId: `review:${current.item.id}`,
+            answer: typed.trim().slice(0, 200) || undefined,
+          });
+          const after = await savedMastery(current.item.id);
           if (before && after && after.mastery.level > before.mastery.level) setEvolution({ card: after.card, mastery: after.mastery, from: before.mastery.level, key: Date.now() });
-        }
-        // A self-rated card: "again" ends the streak quietly; any other grade is a card remembered.
+        } else await reviewCard(current.card.id, g, today, ladder);
         const remembered = g !== "again";
         const nextStreak = remembered ? streak + 1 : 0;
         setStreak(nextStreak);
         setMood({ kind: remembered ? "happy" : "oops", key: ++moodKey.current });
-        if (remembered) sfx.correct(nextStreak);
-        setReviewed((r) => [...r, current]);
-        setIndex((i) => i + 1);
-        setRevealed(false);
-        setAnswer("");
-        setMistakeSaved(false);
+        if (!gaveUp) requestAnimationFrame(() => (remembered ? fx.success(document.querySelector("[data-fx-answer]"), null, nextStreak) : fx.error(document.querySelector("[data-fx-answer]"))));
       } finally {
         setBusy(false);
       }
     },
-    [current, busy, answer, today, ladder, streak],
+    [current, busy, today, ladder, streak],
   );
 
   /** Check a typed word (or give up): recorded as a recall answer, the same evidence a training answer is. */
@@ -312,6 +313,7 @@ export function ReviewSession({
   const nextAfterTest = useCallback(() => {
     if (!current) return;
     setPassageResult(null);
+    setMistakeSaved(false);
     setReviewed((r) => [...r, current]);
     setIndex((i) => i + 1);
     setRevealed(false);
@@ -324,23 +326,14 @@ export function ReviewSession({
       const target = e.target as HTMLElement;
       if (target.tagName === "TEXTAREA" || target.tagName === "INPUT" || target.tagName === "SELECT") return;
       if (!current || bookQuiz) return;
-      if (test || passageQ) {
-        if (revealed && e.key === "Enter") {
-          e.preventDefault();
-          nextAfterTest();
-        }
-        return;
-      }
-      if (!revealed && (e.key === " " || e.key === "Enter")) {
+      if ((test || passageQ) && revealed && e.key === "Enter") {
         e.preventDefault();
-        setRevealed(true);
-      } else if (revealed && ["1", "2", "3", "4"].includes(e.key)) {
-        grade(REVIEW_GRADES[Number(e.key) - 1]);
+        nextAfterTest();
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [current, revealed, grade, test, passageQ, nextAfterTest, bookQuiz]);
+  }, [current, revealed, test, passageQ, nextAfterTest, bookQuiz]);
 
   if (finished || !current) {
     const minutes = Math.round(timer.activeMs / 6_000) / 10;
@@ -370,16 +363,14 @@ export function ReviewSession({
     );
   }
 
-  const intervals = previewIntervals(current.card, ladder);
-  const label = (d: number) => (d === 0 ? L.common.today : fmt(L.common.inDays, { n: d }));
 
-  async function addMistake() {
-    if (!current || current.kind !== "unit" || !answer.trim()) return;
+  async function addMistake(typed: string) {
+    if (!current || current.kind !== "unit" || !typed.trim()) return;
     await saveMistake(
       {
         languageId: current.item.languageId,
         context: "recall",
-        original: answer.trim().slice(0, 5000),
+        original: typed.trim().slice(0, 5000),
         correction: current.item.content ?? "",
         category: mistakeCat,
         materialId: current.item.materialId,
@@ -544,218 +535,46 @@ export function ReviewSession({
           </div>
         ) : bookQuiz && current.kind === "unit" ? (
           <SentenceQuiz key={current.card.id} unit={current.item} today={today} ladder={ladder} onNext={nextAfterTest} />
-        ) : (
-          <Front item={current} langName={lang?.name ?? ""} langCode={lang?.code} />
-        )}
-
-        {current.kind === "unit" && !bookQuiz && (
-          <div className="mt-4">
-            <label htmlFor="recall" className="mb-1.5 block text-sm font-medium">
-              {L.review.typeAnswer}
-            </label>
-            <textarea
-              id="recall"
-              lang={lang?.code}
-              className={textareaClass}
-              value={answer}
-              onChange={(e) => setAnswer(e.target.value)}
-              readOnly={revealed}
-              autoComplete="off"
-              spellCheck={false}
-            />
-          </div>
-        )}
-
-        {test || passageQ || bookQuiz || (vocabCard && !pool) ? null : !revealed ? (
-          <Button variant="primary" className="mt-5 w-full" onClick={() => setRevealed(true)}>
-            <Eye className="size-4" aria-hidden />
-            {L.review.showAnswer}
-          </Button>
-        ) : (
-          <>
-            <div className="mt-5 border-t border-border pt-5">
-              <Back item={current} langCode={lang?.code} />
-              {current.kind === "unit" && (
-                <>
-                  {score && <RecallFeedback score={score} />}
-                  {answer.trim() && (
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      {mistakeSaved ? (
-                        <p className="text-sm text-success" role="status">
-                          {L.review.mistakeAdded}
-                        </p>
-                      ) : (
-                        <>
-                          <Select
-                            ariaLabel={L.common.category}
-                            value={mistakeCat}
-                            onChange={setMistakeCat}
-                            className="h-9 w-auto"
-                            options={MISTAKE_CATEGORIES.map((c) => ({ value: c, label: L.mistakeCategories[c] }))}
-                          />
-                          <Button size="sm" variant="secondary" onClick={addMistake}>
-                            {L.review.addToMistakes}
-                          </Button>
-                        </>
-                      )}
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-            <p className="mt-5 text-xs font-medium">{L.evidence.selfRating}</p>
-            {current.kind === "vocabulary" && <p className="mt-1 text-xs text-muted">{L.review.selfNoLevel}</p>}
-            <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {REVIEW_GRADES.map((g, i) => (
-                <button
-                  key={g}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => grade(g)}
-                  title={L.gradeHelp[g]}
-                  className={`flex min-h-14 flex-col items-center justify-center rounded-xl border px-2 py-2 text-sm font-medium transition-colors disabled:opacity-50 ${
-                    g === "again"
-                      ? "border-error/40 text-error hover:bg-error/10"
-                      : g === "hard"
-                        ? "border-warning/40 text-warning hover:bg-warning/10"
-                        : g === "good"
-                          ? "border-primary/40 text-primary hover:bg-primary/10"
-                          : "border-success/40 text-success hover:bg-success/10"
-                  }`}
-                >
-                  <span>
-                    <span className="mr-1 hidden text-xs opacity-60 sm:inline">{i + 1}</span>
-                    {L.grades[g]}
-                  </span>
-                  <span className="text-xs font-normal opacity-80">{label(intervals[g])}</span>
-                </button>
-              ))}
-            </div>
-          </>
+        ) : vocabCard && !pool ? null : (
+          // Everything else is typed too, and the answer sets the grade: no self-rating (Kai, 2026-12-10).
+          <TypedReview
+            key={current.card.id}
+            item={current}
+            langCode={lang?.code}
+            langName={lang?.name ?? ""}
+            busy={busy}
+            onGrade={saveTyped}
+            onNext={nextAfterTest}
+            extra={
+              current.kind === "unit"
+                ? (typed) =>
+                    typed.trim() ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {mistakeSaved ? (
+                          <p className="text-sm text-success" role="status">
+                            {L.review.mistakeAdded}
+                          </p>
+                        ) : (
+                          <>
+                            <Select
+                              ariaLabel={L.common.category}
+                              value={mistakeCat}
+                              onChange={setMistakeCat}
+                              className="h-9 w-auto"
+                              options={MISTAKE_CATEGORIES.map((c) => ({ value: c, label: L.mistakeCategories[c] }))}
+                            />
+                            <Button size="sm" variant="secondary" onClick={() => void addMistake(typed)}>
+                              {L.review.addToMistakes}
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    ) : null
+                : undefined
+            }
+          />
         )}
       </Card>
-      {!test && !passageQ && !bookQuiz && <p className="mt-3 hidden text-center text-xs text-muted sm:block">{L.review.keyboard}</p>}
     </div>
   );
-}
-
-function Front({ item, langName, langCode }: { item: ReviewItem; langName: string; langCode?: string }) {
-  const { t } = useI18n();
-  const L = t.learn;
-  switch (item.kind) {
-    case "chunk":
-      return (
-        <p className="flex items-center gap-2 text-2xl font-semibold" lang={langCode}>
-          <span className="min-w-0 break-words">{item.item.expression}</span>
-          <LangSay text={item.item.expression} lang={langCode} />
-        </p>
-      );
-    case "vocabulary":
-      return (
-        <p className="flex items-center gap-2 text-3xl font-semibold" lang={langCode}>
-          <span className="min-w-0 break-words">{item.item.word}</span>
-          <LangSay text={item.item.word} lang={langCode} />
-        </p>
-      );
-    case "unit":
-      return (
-        <>
-          <p className="mb-2 text-xs text-muted">{fmt(L.review.recallPrompt, { lang: langName })}</p>
-          <p className="text-xl leading-relaxed font-medium break-words">{item.item.prompt}</p>
-        </>
-      );
-    case "mistake":
-      return (
-        <>
-          <p className="mb-2 text-xs text-muted">{L.review.fixMistake}</p>
-          <p className="text-xl break-words">{item.item.original}</p>
-        </>
-      );
-  }
-}
-
-function Back({ item, langCode }: { item: ReviewItem; langCode?: string }) {
-  const { t } = useI18n();
-  const L = t.learn;
-  const row = (label: string, value?: string, say = false) =>
-    value ? (
-      <div className="mt-2">
-        <dt className="text-xs text-muted">{label}</dt>
-        <dd className="flex items-start gap-2">
-          <span className="min-w-0 flex-1 break-words">{value}</span>
-          {say && <LangSay text={value} lang={langCode} />}
-        </dd>
-      </div>
-    ) : null;
-  switch (item.kind) {
-    case "chunk":
-      return (
-        <dl>
-          <p className="text-lg font-medium">{item.item.translation}</p>
-          {item.item.examples.slice(0, 3).map((ex) => (
-            <p key={ex} className="mt-1 flex items-start gap-2 text-sm italic text-muted" lang={langCode}>
-              <span className="min-w-0 flex-1">{ex}</span>
-              <LangSay text={ex} lang={langCode} />
-            </p>
-          ))}
-          {row(L.library.usageNotes, item.item.usageNotes)}
-        </dl>
-      );
-    case "vocabulary":
-      // English words are reviewed in English: the definition, never a Chinese translation.
-      if (item.item.languageId === "lang-en")
-        return (
-          <dl lang="en">
-            <p className="flex items-start gap-2 text-lg font-medium">
-              <span className="min-w-0 flex-1">{[item.item.partOfSpeech, glossOf(item.item)].filter(Boolean).join(" · ") || item.item.word}</span>
-              {glossOf(item.item) && <LangSay text={glossOf(item.item)} lang="en" />}
-            </p>
-            {row("Pronunciation", item.item.pronunciation)}
-            {row("Example", item.item.exampleSentence ?? dictionaryExampleOf(item.item), true)}
-            {row("Synonyms", item.item.dictionary?.synonyms?.join(" · "))}
-            <WordStudyPanel word={item.item.word} pos={item.item.partOfSpeech} own={item.item.collocations} className="mt-3" />
-          </dl>
-        );
-      return (
-        <dl>
-          <p className="text-lg font-medium">{[item.item.partOfSpeech, item.item.translation].filter(Boolean).join(" · ")}</p>
-          {row(L.review.pronunciation, item.item.pronunciation)}
-          {item.item.exampleSentence && (
-            <div className="mt-2">
-              <dt className="text-xs text-muted">{L.review.example}</dt>
-              <dd className="flex items-start gap-2">
-                <span className="min-w-0 flex-1 break-words">
-                  <span lang={langCode}>{item.item.exampleSentence}</span>
-                  {item.item.exampleTranslation && <span className="text-muted"> — {item.item.exampleTranslation}</span>}
-                </span>
-                <LangSay text={item.item.exampleSentence} lang={langCode} />
-              </dd>
-            </div>
-          )}
-          {row(L.review.mnemonic, item.item.mnemonic)}
-        </dl>
-      );
-    case "unit":
-      return (
-        <dl>
-          <dt className="text-xs text-muted">{L.review.reference}</dt>
-          <dd className="flex items-start gap-2 text-lg font-medium" lang={langCode}>
-            <span className="min-w-0 flex-1 break-words">{item.item.content}</span>
-            <LangSay text={item.item.content} lang={langCode} />
-          </dd>
-          {row(L.unit.pattern, item.item.pattern, true)}
-          {row(L.unit.grammarNotes, item.item.grammarNotes)}
-        </dl>
-      );
-    case "mistake":
-      return (
-        <dl>
-          <p className="flex items-start gap-2 text-lg font-medium text-success" lang={langCode}>
-            <span className="min-w-0 flex-1 break-words">{item.item.correction}</span>
-            <LangSay text={item.item.correction} lang={langCode} />
-          </p>
-          {row(L.review.explanation, item.item.explanation)}
-        </dl>
-      );
-  }
 }

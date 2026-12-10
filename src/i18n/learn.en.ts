@@ -297,7 +297,7 @@ export const learnEn: typeof learnZh = {
     verdicts: { correct: "Correct", almost: "Close", incorrect: "Far off" },
     missing: "Missing",
     extra: "Extra",
-    autoNote: "The auto check only compares words. If your sentence means the same with different wording, grade it on your own judgement.",
+    autoNote: "The check compares words only: a different wording that means the same can show as \"almost\", and the card simply comes back sooner.",
     selfRating: "Your grade (self-assessment)",
     quick: "Just 5 minutes",
     sourceTimer: "Timed",

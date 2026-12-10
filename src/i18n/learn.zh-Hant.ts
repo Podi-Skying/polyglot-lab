@@ -301,7 +301,7 @@ export const learnZh = {
     verdicts: { correct: "正確", almost: "接近", incorrect: "差距較大" },
     missing: "少了",
     extra: "多了",
-    autoNote: "自動比對只看用字是否一致。意思正確但說法不同時，可以依自己的判斷評分。",
+    autoNote: "比對只看用字：意思一樣但說法不同時，可能判成「差一點」，這張卡只是提早再出現，不會打回原點。",
     selfRating: "你的評分（自我評估）",
     quick: "只學 5 分鐘",
     sourceTimer: "自動計時",
