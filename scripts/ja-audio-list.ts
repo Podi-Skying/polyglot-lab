@@ -34,7 +34,7 @@ for (const st of STORIES) {
   for (const [ja, , who] of st.scenes.flatMap((sc) => sc.lines)) {
     const t = parseLine(ja);
     lines.set(lineText(t), lineSpoken(t));
-    voices.set(lineText(t), { voice: st.speakers[who].voice, speed: who === "n" ? 0.85 : 0.9 });
+    voices.set(lineText(t), { voice: st.speakers[who].voice, speed: st.speakers[who].speed ?? (who === "n" ? 0.85 : 0.9) });
   }
   for (const q of st.recall) {
     const t = parseLine(q.qJa);

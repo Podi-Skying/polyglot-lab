@@ -31,6 +31,8 @@ export interface StorySpeaker {
   nameEn: string;
   /** Kokoro voice the line is recorded in (scripts/ja_audio.py). */
   voice: string;
+  /** Speaking pace for the recording; two characters can share a voice at different paces. */
+  speed?: number;
   /** Usual place in the pictures (percent from the left); the speech bubble's tail points there. */
   at?: number;
 }

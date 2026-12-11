@@ -1690,6 +1690,9 @@ html[data-fx="reduced"] .jb-card--drawn { animation: none; }
   .st-card { padding: 1.75rem; }
 }
 .st-picwrap { position: relative; }
+.st-cover { transition: transform 160ms ease-out, box-shadow 160ms ease-out; }
+.st-cover:hover { transform: translateY(-2px); }
+.st-cover:active { transform: scale(0.98); }
 .st-pic {
   display: block;
   width: 100%;

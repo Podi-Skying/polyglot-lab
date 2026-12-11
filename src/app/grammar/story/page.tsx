@@ -21,6 +21,10 @@ import { sfx } from "@/lib/sfx";
 /** Inside the story: Japanese and English only (quiz rule). */
 const T = {
   back: "Back to the workshop",
+  shelf: "Picture stories",
+  shelfHint: "Pick a story. Each one is a Japanese folk tale told scene by scene.",
+  scenes: "{n} scenes",
+  allStories: "All stories",
   summary: "Story in English",
   summaryHint: "Reading the English summary first makes the story much easier.",
   start: "Start reading",
@@ -62,7 +66,7 @@ export default function StoryPage() {
 
 function StoryInner() {
   const params = useSearchParams();
-  const story = storyById(params.get("id") ?? "") ?? STORIES[0];
+  const story = storyById(params.get("id") ?? "");
   const { japanese, today } = useGrammarData();
   const [reading, setReading] = useJaReading();
   const [step, setStep] = useState<"intro" | number | "recall" | "end">("intro");
@@ -70,6 +74,7 @@ function StoryInner() {
   const [result, setResult] = useState<{ right: number; order: boolean } | null>(null);
   const started = useRef(Date.now());
 
+  if (!story) return <Shelf />;
   if (!japanese) return <RealmFrame backdrop={false}><Loading label="Loading" /></RealmFrame>;
 
   const onStrike = async (scene: number, firstTry: boolean, answer: string, retry: boolean) => {
@@ -133,8 +138,8 @@ function StoryInner() {
               <li>{result.order ? T.orderOk : T.orderNo}</li>
             </ul>
             <div className="mt-5 flex flex-wrap justify-center gap-3">
-              <Link href="/grammar/" className={realmSecondary}>
-                {T.back}
+              <Link href="/grammar/story/" className={realmSecondary}>
+                {T.allStories}
               </Link>
               <button
                 type="button"
@@ -150,6 +155,37 @@ function StoryInner() {
             </div>
           </section>
         )}
+      </div>
+    </RealmFrame>
+  );
+}
+
+/** The bookshelf: every picture story, its first picture as the cover. */
+function Shelf() {
+  return (
+    <RealmFrame backdrop={false} className="st-frame">
+      <div lang="en" className="mx-auto flex max-w-3xl flex-col gap-4">
+        <Link href="/grammar/" className="inline-flex min-h-11 items-center gap-1.5 self-start text-sm text-muted hover:text-text">
+          <ArrowLeft className="size-4" aria-hidden /> {T.back}
+        </Link>
+        <h1 className="font-display text-3xl">{T.shelf}</h1>
+        <p className="text-sm text-muted">{T.shelfHint}</p>
+        <ul className="grid gap-4 sm:grid-cols-2">
+          {STORIES.map((s) => (
+            <li key={s.id}>
+              <Link href={`/grammar/story/?id=${s.id}`} className="st-card st-cover block">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={art(s.scenes[0].art)} alt="" aria-hidden className="st-pic" />
+                <p className="mt-3 font-display text-xl" lang="ja">
+                  {s.title}
+                </p>
+                <p className="text-sm text-muted">
+                  {s.titleEn} · {fmt(T.scenes, { n: s.scenes.length })}
+                </p>
+              </Link>
+            </li>
+          ))}
+        </ul>
       </div>
     </RealmFrame>
   );
@@ -397,6 +433,11 @@ function Strike({ scene, quiz: q, reading, onStrike, onNext, last }: { scene: St
   const [ja, en] = scene.lines[q.line];
   const tokens = useMemo(() => parseLine(ja), [ja]);
   const blank = blankIndex(tokens, q.particle);
+  // The answer is written first in the story data; turn the row so its place changes from scene to scene.
+  const options = useMemo(() => {
+    const turn = [...ja].reduce((h, ch) => h + ch.charCodeAt(0), 0) % q.options.length;
+    return [...q.options.slice(turn), ...q.options.slice(0, turn)];
+  }, [ja, q.options]);
   const [tries, setTries] = useState(0);
   const [wrong, setWrong] = useState<string[]>([]);
   const [state, setState] = useState<"ask" | "won" | "lost">("ask");
@@ -446,7 +487,7 @@ function Strike({ scene, quiz: q, reading, onStrike, onNext, last }: { scene: St
       </div>
       {state === "ask" && (
         <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={T.strikeAsk}>
-          {q.options.map((p) => (
+          {options.map((p) => (
             <button key={p} type="button" className={`st-pcard ${wrong.includes(p) ? "is-wrong" : ""}`} disabled={busy || wrong.includes(p)} onClick={() => pick(p)} lang="ja">
               <Jp text={p} reading={reading} particle />
               {wrong.includes(p) && <X className="st-pcard__x size-4" aria-hidden />}
