@@ -15,9 +15,9 @@ export const KASAJIZO: Story = {
     "A poor old man and woman have no rice cakes for New Year. The old man makes straw hats to sell in town, but nobody buys one. On the snowy road home he meets six stone Jizo statues and gives them his hats, and his own towel for the last one. That night, someone sings outside their door.",
   speakers: {
     n: { nameEn: "Narrator", voice: "jf_alpha" },
-    ojii: { name: "おじいさん", nameEn: "Old man", voice: "jm_kumo" },
-    obaa: { name: "おばあさん", nameEn: "Old woman", voice: "jf_gongitsune" },
-    jizo: { name: "お地蔵さま", nameEn: "Jizo", voice: "jf_tebukuro" },
+    ojii: { name: "おじいさん", nameEn: "Old man", voice: "jm_kumo", at: 24 },
+    obaa: { name: "おばあさん", nameEn: "Old woman", voice: "jf_gongitsune", at: 68 },
+    jizo: { name: "お地蔵さま", nameEn: "Jizo", voice: "jf_tebukuro", at: 75 },
   },
   scenes: [
     {
@@ -27,6 +27,7 @@ export const KASAJIZO: Story = {
     },
     {
       art: "story-kasajizo-nomochi",
+      at: { obaa: 54 },
       titleEn: "No money",
       lines: [
         ["二人|ふたり _は お金|おかね _が ありませんでした。", "The two of them had no money.", "n"],
@@ -72,6 +73,7 @@ export const KASAJIZO: Story = {
     },
     {
       art: "story-kasajizo-cold",
+      at: { ojii: 32 },
       titleEn: "Snow on their heads",
       lines: [
         ["お地蔵|おじぞう さま _の 頭|あたま _に 雪|ゆき _が ありました。", "There was snow on their heads.", "n"],
@@ -135,6 +137,7 @@ export const KASAJIZO: Story = {
     },
     {
       art: "story-kasajizo-newyear",
+      at: { obaa: 82 },
       titleEn: "A happy New Year",
       lines: [
         ["「お地蔵|おじぞう さま、 ありがとう。」", "\"Thank you, Jizo.\"", "obaa"],

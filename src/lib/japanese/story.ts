@@ -21,6 +21,8 @@ export interface StoryScene {
   lines: [string, string, string][];
   /** Some scenes end with an ink creature: fill a particle gap in one of the scene's lines. */
   quiz?: StoryQuiz;
+  /** Where a speaker stands in this picture (percent from the left), when not at their usual place. */
+  at?: Record<string, number>;
 }
 
 export interface StorySpeaker {
@@ -29,6 +31,8 @@ export interface StorySpeaker {
   nameEn: string;
   /** Kokoro voice the line is recorded in (scripts/ja_audio.py). */
   voice: string;
+  /** Usual place in the pictures (percent from the left); the speech bubble's tail points there. */
+  at?: number;
 }
 
 export interface StoryRecall {

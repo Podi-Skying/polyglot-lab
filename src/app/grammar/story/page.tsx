@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, BookOpen, Check, ChevronRight, Eye, Languages, Play, Square, Swords, X } from "lucide-react";
@@ -299,9 +299,10 @@ function useAutoPlay() {
   return [auto, setAuto] as const;
 }
 
-/** What is said, over the picture: a speech bubble with the speaker's name, or the narrator's caption. */
-function Bubble({ story, line, reading }: { story: Story; line: [string, string, string]; reading: Reading }) {
+/** What is said, under the picture so no face is covered: a speech bubble whose tail points up at the speaker, or the narrator's caption. */
+function Bubble({ story, scene, line, reading }: { story: Story; scene: StoryScene; line: [string, string, string]; reading: Reading }) {
   const who = story.speakers[line[2]];
+  const x = scene.at?.[line[2]] ?? who.at ?? 50;
   const tokens = parseLine(line[0]).map((t, i, all) =>
     // Inside the bubble the brackets go: the bubble already says someone is talking.
     ({ ...t, before: i === 0 ? t.before.replace("「", "") : t.before, after: i === all.length - 1 ? t.after.replace("」", "") : t.after }),
@@ -320,7 +321,7 @@ function Bubble({ story, line, reading }: { story: Story; line: [string, string,
       </div>
     );
   return (
-    <div key={line[0]} className={`st-bubble st-bubble--${line[2]}`} aria-live="polite">
+    <div key={line[0]} className={`st-bubble ${x > 55 ? "st-bubble--right" : ""}`} style={{ "--x": `${x}%` } as CSSProperties} aria-live="polite">
       <span className="st-bubble__name" lang="ja">
         {who.name}
       </span>
@@ -353,8 +354,8 @@ function SceneView({ story, index, reading, onStrike, onNext }: { story: Story; 
           <div className="st-picwrap mt-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img key={scene.art} src={art(scene.art)} alt="" aria-hidden className="st-pic st-pic--in" />
-            {player.at >= 0 && <Bubble story={story} line={scene.lines[player.at]} reading={reading} />}
           </div>
+          <div className="st-say">{player.at >= 0 && <Bubble story={story} scene={scene} line={scene.lines[player.at]} reading={reading} />}</div>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {player.done ? (
               <button type="button" className={realmSecondary} onClick={() => player.play(0)}>
