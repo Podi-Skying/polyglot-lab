@@ -1,5 +1,5 @@
 /**
- * Japanese summary completion passages (Kai, 2026-12-09): the Word Workshop's 38 words, each in a short
+ * Japanese summary completion passages (Kai, 2026-12-09): the Word Workshop's words, each in a short
  * passage of three linked sentences instead of one sentence, so the sentences around a gap point at one
  * word ("改札の前で" points at 駅; "黒くて熱い" at コーヒー). Written for Polyglot Lab, original, with
  * beginner grammar and mostly the workshop's own words. Every workshop word is in one passage.
@@ -96,6 +96,24 @@ export const JA_PASSAGES: JaClozePassage[] = [
     g("kau", "買います", "かいます"),
     g("nomu", "飲みます", "のみます"),
     g("hon", "本", "ほん"),
+  ),
+  p(
+    "kasa",
+    "{0}は毎年、冬になると、わらで{1}を{2}。雪の日には、それを持って{3}へ行き、市場で{4}。たくさん売れた日は、帰りに魚を買います。",
+    g("ojiisan", "おじいさん", "おじいさん", ["おばあさん", "父", "ちち"]),
+    g("kasa", "笠", "かさ", ["帽子", "ぼうし"]),
+    g("tsukuru", "作ります", "つくります"),
+    g("machi", "町", "まち"),
+    g("uru", "売ります", "うります"),
+  ),
+  p(
+    "oshougatsu",
+    "お正月に、山の{0}に住んでいる{1}の家へ行きました。外は白い{2}でいっぱいで、道の横の{3}も白い帽子をかぶっているようでした。家に入ると、温かい{4}を焼いて、みんなで食べました。",
+    g("mura", "村", "むら", ["田舎", "いなか"]),
+    g("obaasan", "おばあさん", "おばあさん", ["おじいさん", "祖母", "そぼ"]),
+    g("yuki", "雪", "ゆき"),
+    g("jizou", "お地蔵さま", "おじぞうさま", ["地蔵", "じぞう", "お地蔵さん", "おじぞうさん"]),
+    g("mochi", "お餅", "おもち", ["餅", "もち"]),
   ),
 ];
 

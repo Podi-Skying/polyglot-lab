@@ -6,7 +6,8 @@ Setup (once, outside the repo):
 Run:
   npx vite-node --config vitest.config.ts scripts/ja-audio-list.ts > /tmp/ja-lines.json
   v/bin/python scripts/ja_audio.py /tmp/ja-lines.json <model dir> public/audio/ja
-Existing clips are kept, so re-running only records new lines.
+Existing clips are kept, so re-running only records new lines. A line may name its own "voice" and
+"speed" (picture-story characters each have a voice).
 """
 import json, os, subprocess, sys, tempfile
 
@@ -24,7 +25,7 @@ for line in json.load(open(lines_path)):
     # The kana reading (particles spelled as spoken) avoids kanji misreadings such as 七時 → ななじ.
     ph = g2p(line["kana"])
     ph = ph[0] if isinstance(ph, tuple) else ph
-    samples, rate = kokoro.create(ph, voice="jf_alpha", speed=0.9, lang="ja", is_phonemes=True)
+    samples, rate = kokoro.create(ph, voice=line.get("voice", "jf_alpha"), speed=line.get("speed", 0.9), lang="ja", is_phonemes=True)
     with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
         sf.write(tmp.name, samples, rate)
         subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", tmp.name, "-ac", "1", "-b:a", "40k", dest], check=True)

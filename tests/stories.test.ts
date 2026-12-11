@@ -24,6 +24,7 @@ describe("picture stories", () => {
       it("every scene's strike blanks a particle that is in the line, with the answer among three options", () => {
         for (const sc of s.scenes) {
           const q = sc.quiz;
+          if (!q) continue;
           expect(blankIndex(parseLine(sc.lines[q.line][0]), q.particle), sc.titleEn).toBeGreaterThanOrEqual(0);
           expect(q.options).toContain(q.particle);
           expect(new Set(q.options).size).toBe(3);
@@ -37,12 +38,23 @@ describe("picture stories", () => {
           expect(existsSync(`public/audio/ja/${audioKey(l)}.mp3`), l).toBe(true);
         }
       });
+      it("every scene is short (one or two lines) with its own picture, and every line has a known speaker", () => {
+        expect(new Set(s.scenes.map((sc) => sc.art)).size).toBe(s.scenes.length);
+        for (const sc of s.scenes) {
+          expect(sc.lines.length, sc.titleEn).toBeGreaterThanOrEqual(1);
+          expect(sc.lines.length, sc.titleEn).toBeLessThanOrEqual(2);
+          for (const l of sc.lines) expect(s.speakers[l[2]], l[0]).toBeDefined();
+        }
+      });
+      it("every scene picture exists", () => {
+        for (const sc of s.scenes) expect(existsSync(`public/art/${sc.art}.webp`), sc.art).toBe(true);
+      });
       it("recall answers point at an option", () => {
         for (const r of s.recall) expect(r.options[r.answer]).toBeDefined();
       });
       it("no Chinese in the English text", () => {
         const chinese = /[的是這們個裡麼說還沒對學讀寫]/;
-        const en = [s.titleEn, s.summaryEn, ...s.scenes.flatMap((sc) => [sc.titleEn, sc.quiz.whyEn, ...sc.lines.map((l) => l[1])]), ...s.recall.map((r) => r.qEn), ...Object.values(s.glossary)];
+        const en = [s.titleEn, s.summaryEn, ...s.scenes.flatMap((sc) => [sc.titleEn, sc.quiz?.whyEn ?? "x", ...sc.lines.map((l) => l[1])]), ...s.recall.map((r) => r.qEn), ...Object.values(s.glossary)];
         expect(en.filter((x) => chinese.test(x))).toEqual([]);
       });
     });

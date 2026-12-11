@@ -1,9 +1,9 @@
 "use client";
 
-import { Suspense, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, BookOpen, Check, ChevronRight, Eye, Languages, Swords, X } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, ChevronRight, Eye, Languages, Play, Square, Swords, X } from "lucide-react";
 import { RealmFrame, realmPrimary, realmSecondary } from "@/components/game/ui";
 import { art } from "@/components/game/Art";
 import { SpeakButton } from "@/components/game/SayButton";
@@ -14,7 +14,8 @@ import { useGrammarData } from "@/components/grammar/useGrammarData";
 import { recordGrammarAnswer } from "@/lib/db/grammar";
 import { gid } from "@/data/japanese";
 import { STORIES, storyById } from "@/data/stories";
-import { blankIndex, lineText, parseLine, type Story, type StoryScene, type StoryToken } from "@/lib/japanese/story";
+import { blankIndex, lineText, parseLine, type Story, type StoryQuiz, type StoryScene, type StoryToken } from "@/lib/japanese/story";
+import { speak, stopSpeaking } from "@/lib/speech/speak";
 import { sfx } from "@/lib/sfx";
 
 /** Inside the story: Japanese and English only (quiz rule). */
@@ -26,6 +27,9 @@ const T = {
   scene: "Scene {i} of {n}",
   meaning: "Meaning",
   tapHint: "Tap a word to see what it means.",
+  auto: "Auto-play",
+  replay: "Play again",
+  stop: "Stop",
   face: "An ink creature blocks the page",
   strikeAsk: "Which particle fills the gap?",
   felled: "Felled! The page is clear.",
@@ -71,7 +75,7 @@ function StoryInner() {
   const onStrike = async (scene: number, firstTry: boolean, answer: string, retry: boolean) => {
     if (firstTry) setFirsts((n) => n + 1);
     const q = story.scenes[scene].quiz;
-    if (!q.point) return;
+    if (!q?.point) return;
     await recordGrammarAnswer({
       languageId: japanese.id,
       date: today,
@@ -124,7 +128,7 @@ function StoryInner() {
             <img src={art(story.scenes.at(-1)!.art)} alt="" aria-hidden className="st-pic" />
             <h1 className="mt-4 font-display text-2xl">{T.done}</h1>
             <ul className="mt-3 space-y-1 text-sm text-muted">
-              <li>{fmt(T.strikes, { n: firsts, m: story.scenes.length })}</li>
+              <li>{fmt(T.strikes, { n: firsts, m: story.scenes.filter((x) => x.quiz).length })}</li>
               <li>{fmt(T.recallScore, { n: result.right, m: story.recall.length })}</li>
               <li>{result.order ? T.orderOk : T.orderNo}</li>
             </ul>
@@ -176,14 +180,15 @@ function Intro({ story, onStart }: { story: Story; onStart: () => void }) {
 }
 
 /** One line: tappable words with their readings, read-aloud, and the English meaning on request. */
-function Line({ ja, en, reading, gloss, blank, filled }: { ja: string; en?: string; reading: Reading; gloss?: Record<string, string>; blank?: number; filled?: string | null }) {
+function Line({ ja, en, who, speaking, reading, gloss, blank, filled }: { ja: string; en?: string; who?: string; speaking?: boolean; reading: Reading; gloss?: Record<string, string>; blank?: number; filled?: string | null }) {
   const tokens = useMemo(() => parseLine(ja), [ja]);
   const [picked, setPicked] = useState<number | null>(null);
   const [meaning, setMeaning] = useState(false);
   const text = lineText(tokens);
   const word = picked !== null ? tokens[picked] : null;
   return (
-    <div className="st-line">
+    <div className={`st-line ${speaking ? "is-speaking" : ""}`}>
+      {who && <p className="st-who">{who}</p>}
       <div className="flex items-start gap-2">
         <p className="st-ja flex-1" lang="ja">
           {tokens.map((t, i) => (
@@ -231,39 +236,163 @@ function Word({ t, reading, active, blank, filled, onTap }: { t: StoryToken; rea
   );
 }
 
+/** Plays the scene's lines one after another in each speaker's voice; `at` is the line being spoken. */
+function useScenePlayer(lines: string[], auto: boolean) {
+  const [at, setAt] = useState(-1);
+  const [done, setDone] = useState(false);
+  const run = useRef(0);
+  const play = useCallback(
+    (from = 0) => {
+      const id = ++run.current;
+      setDone(false);
+      const step = (i: number) => {
+        if (run.current !== id) return;
+        if (i >= lines.length) {
+          setAt(-1);
+          setDone(true);
+          return;
+        }
+        setAt(i);
+        void speak({ text: lines[i], lang: "ja", auto: true, onEnd: () => setTimeout(() => step(i + 1), 450) });
+      };
+      step(from);
+    },
+    [lines],
+  );
+  useEffect(() => {
+    const runs = run;
+    if (auto) play(0);
+    else setDone(true);
+    return () => {
+      runs.current++;
+      stopSpeaking();
+    };
+  }, [auto, play]);
+  const stop = useCallback(() => {
+    run.current++;
+    stopSpeaking();
+    setAt(-1);
+    setDone(true);
+  }, []);
+  return { at, done, play, stop };
+}
+
+/** Auto-play is on unless turned off (kept in this browser). */
+const AUTO_KEY = "pl-story-autoplay";
+function useAutoPlay() {
+  const [auto, setAutoState] = useState(true);
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(AUTO_KEY) === "off") setAutoState(false);
+    } catch {
+      // storage blocked: keep auto-play on
+    }
+  }, []);
+  const setAuto = (on: boolean) => {
+    setAutoState(on);
+    try {
+      localStorage.setItem(AUTO_KEY, on ? "on" : "off");
+    } catch {
+      // the choice lasts for this visit
+    }
+  };
+  return [auto, setAuto] as const;
+}
+
+/** What is said, over the picture: a speech bubble with the speaker's name, or the narrator's caption. */
+function Bubble({ story, line, reading }: { story: Story; line: [string, string, string]; reading: Reading }) {
+  const who = story.speakers[line[2]];
+  const tokens = parseLine(line[0]).map((t, i, all) =>
+    // Inside the bubble the brackets go: the bubble already says someone is talking.
+    ({ ...t, before: i === 0 ? t.before.replace("「", "") : t.before, after: i === all.length - 1 ? t.after.replace("」", "") : t.after }),
+  );
+  const said = (
+    <p className="st-ja st-ja--bubble" lang="ja">
+      {tokens.map((t, i) => (
+        <Word key={i} t={t} reading={reading} active={false} blank={false} />
+      ))}
+    </p>
+  );
+  if (!who.name)
+    return (
+      <div key={line[0]} className="st-caption" aria-live="polite">
+        {said}
+      </div>
+    );
+  return (
+    <div key={line[0]} className={`st-bubble st-bubble--${line[2]}`} aria-live="polite">
+      <span className="st-bubble__name" lang="ja">
+        {who.name}
+      </span>
+      {said}
+    </div>
+  );
+}
+
 function SceneView({ story, index, reading, onStrike, onNext }: { story: Story; index: number; reading: Reading; onStrike: (firstTry: boolean, answer: string, retry: boolean) => Promise<void>; onNext: () => void }) {
   const scene = story.scenes[index];
   const [phase, setPhase] = useState<"read" | "strike">("read");
+  const [auto, setAuto] = useAutoPlay();
+  const texts = useMemo(() => scene.lines.map(([ja]) => lineText(parseLine(ja))), [scene]);
+  const player = useScenePlayer(texts, auto);
+  const last = index + 1 >= story.scenes.length;
   return (
     <section className="st-card">
-      <p className="text-xs tracking-wide text-muted uppercase">{fmt(T.scene, { i: index + 1, n: story.scenes.length })}</p>
-      <h2 className="font-display text-xl">{scene.titleEn}</h2>
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="text-xs tracking-wide text-muted uppercase">{fmt(T.scene, { i: index + 1, n: story.scenes.length })}</p>
+          <h2 className="font-display text-xl">{scene.titleEn}</h2>
+        </div>
+        <label className="flex min-h-11 cursor-pointer items-center gap-1.5 text-sm text-muted">
+          <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} className="size-4 accent-[var(--primary)]" />
+          {T.auto}
+        </label>
+      </div>
       {phase === "read" ? (
         <>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={art(scene.art)} alt="" aria-hidden className="st-pic mt-3" />
-          <p className="mt-3 text-xs text-muted">{T.tapHint}</p>
-          <div className="mt-2 space-y-3">
-            {scene.lines.map(([ja, en], i) => (
-              <Line key={i} ja={ja} en={en} reading={reading} gloss={story.glossary} />
+          <div className="st-picwrap mt-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img key={scene.art} src={art(scene.art)} alt="" aria-hidden className="st-pic st-pic--in" />
+            {player.at >= 0 && <Bubble story={story} line={scene.lines[player.at]} reading={reading} />}
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {player.done ? (
+              <button type="button" className={realmSecondary} onClick={() => player.play(0)}>
+                <Play className="size-4" aria-hidden /> {T.replay}
+              </button>
+            ) : (
+              <button type="button" className={realmSecondary} onClick={player.stop}>
+                <Square className="size-4" aria-hidden /> {T.stop}
+              </button>
+            )}
+            <p className="text-xs text-muted">{T.tapHint}</p>
+          </div>
+          <div className="mt-3 space-y-3">
+            {scene.lines.map(([ja, en, who], i) => (
+              <Line key={i} ja={ja} en={en} who={story.speakers[who].nameEn} speaking={player.at === i} reading={reading} gloss={story.glossary} />
             ))}
           </div>
           <div className="mt-5">
-            <button type="button" className={realmPrimary} onClick={() => setPhase("strike")}>
-              <Swords className="size-4" aria-hidden /> {T.face}
-            </button>
+            {scene.quiz ? (
+              <button type="button" className={realmPrimary} onClick={() => (player.stop(), setPhase("strike"))}>
+                <Swords className="size-4" aria-hidden /> {T.face}
+              </button>
+            ) : (
+              <button type="button" className={realmPrimary} onClick={() => (player.stop(), onNext())}>
+                {last ? T.toRecall : T.next} <ChevronRight className="size-4" aria-hidden />
+              </button>
+            )}
           </div>
         </>
       ) : (
-        <Strike scene={scene} reading={reading} onStrike={onStrike} onNext={onNext} last={index + 1 >= story.scenes.length} />
+        <Strike scene={scene} quiz={scene.quiz!} reading={reading} onStrike={onStrike} onNext={onNext} last={last} />
       )}
     </section>
   );
 }
 
 /** The scene's ink creature: fill the particle gap in one of the scene's lines. Two tries, then the answer. */
-function Strike({ scene, reading, onStrike, onNext, last }: { scene: StoryScene; reading: Reading; onStrike: (firstTry: boolean, answer: string, retry: boolean) => Promise<void>; onNext: () => void; last: boolean }) {
-  const q = scene.quiz;
+function Strike({ scene, quiz: q, reading, onStrike, onNext, last }: { scene: StoryScene; quiz: StoryQuiz; reading: Reading; onStrike: (firstTry: boolean, answer: string, retry: boolean) => Promise<void>; onNext: () => void; last: boolean }) {
   const [ja, en] = scene.lines[q.line];
   const tokens = useMemo(() => parseLine(ja), [ja]);
   const blank = blankIndex(tokens, q.particle);
@@ -367,11 +496,13 @@ function shuffled(n: number) {
 }
 
 function Recall({ story, reading, onDone }: { story: Story; reading: Reading; onDone: (r: { right: number; order: boolean }) => void }) {
-  const deck = useMemo(() => shuffled(story.scenes.length), [story]);
+  // A few key scenes to put in order (story.orderScenes); positions here, scene indexes in orderScenes.
+  const keys = story.orderScenes;
+  const deck = useMemo(() => shuffled(keys.length), [keys]);
   const [order, setOrder] = useState<number[]>([]);
   const [answers, setAnswers] = useState<(number | null)[]>(() => story.recall.map(() => null));
   const [checked, setChecked] = useState(false);
-  const ready = order.length === story.scenes.length && answers.every((a) => a !== null);
+  const ready = order.length === keys.length && answers.every((a) => a !== null);
   const right = answers.filter((a, i) => a === story.recall[i].answer).length;
   const orderOk = order.every((x, i) => x === i);
 
@@ -389,11 +520,11 @@ function Recall({ story, reading, onDone }: { story: Story; reading: Reading; on
               type="button"
               className={`st-thumb ${at >= 0 ? "is-picked" : ""} ${bad ? "is-wrong" : ""}`}
               disabled={checked || at >= 0}
-              aria-label={story.scenes[s].titleEn}
+              aria-label={story.scenes[keys[s]].titleEn}
               onClick={() => setOrder((cur) => (cur.includes(s) ? cur : [...cur, s]))}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={art(story.scenes[s].art)} alt="" aria-hidden />
+              <img src={art(story.scenes[keys[s]].art)} alt="" aria-hidden />
               {at >= 0 && <span className="st-thumb__n">{at + 1}</span>}
             </button>
           );

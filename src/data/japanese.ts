@@ -8,7 +8,7 @@ import type { VerbDef, FormSpec } from "@/lib/japanese/verbs";
 
 /* ---------------------------------- words ---------------------------------- */
 
-export type NounKind = "person" | "self" | "timeRel" | "timeAbs" | "place" | "food" | "drink" | "reading" | "letter" | "film" | "language" | "vehicle";
+export type NounKind = "person" | "self" | "timeRel" | "timeAbs" | "place" | "food" | "drink" | "reading" | "letter" | "film" | "language" | "vehicle" | "wear" | "statue" | "weather";
 
 export interface NounDef {
   id: string;
@@ -47,6 +47,15 @@ export const NOUNS: NounDef[] = [
   { id: "nihongo", surface: "日本語", kana: "にほんご", meaning: "日文", meaningEn: "Japanese", kind: "language" },
   { id: "densha", surface: "電車", kana: "でんしゃ", meaning: "電車", meaningEn: "train", kind: "vehicle" },
   { id: "basu", surface: "バス", kana: "バス", meaning: "公車", meaningEn: "bus", kind: "vehicle" },
+  // From the picture story かさじぞう (src/data/stories).
+  { id: "ojiisan", surface: "おじいさん", kana: "おじいさん", meaning: "老爺爺", meaningEn: "old man", kind: "person" },
+  { id: "obaasan", surface: "おばあさん", kana: "おばあさん", meaning: "老奶奶", meaningEn: "old woman", kind: "person" },
+  { id: "kasa", surface: "笠", kana: "かさ", meaning: "斗笠", meaningEn: "straw hat", kind: "wear" },
+  { id: "jizou", surface: "お地蔵さま", kana: "おじぞうさま", meaning: "地藏菩薩石像", meaningEn: "Jizo statue", kind: "statue" },
+  { id: "yuki", surface: "雪", kana: "ゆき", meaning: "雪", meaningEn: "snow", kind: "weather" },
+  { id: "machi", surface: "町", kana: "まち", meaning: "城鎮", meaningEn: "town", kind: "place" },
+  { id: "mura", surface: "村", kana: "むら", meaning: "村子", meaningEn: "village", kind: "place" },
+  { id: "mochi", surface: "お餅", kana: "おもち", meaning: "年糕", meaningEn: "rice cake", kind: "food" },
 ];
 
 /** What a verb accepts around it. Anything not listed is flagged with a reason. */
@@ -76,10 +85,12 @@ export const VERBS: JaVerb[] = [
   { id: "kaku", dict: "書く", kana: "かく", cls: "godan", meaning: "寫", meaningEn: "write", frame: { object: ["letter"], place: true, means: ["language"] } },
   { id: "hanasu", dict: "話す", kana: "はなす", cls: "godan", meaning: "說", meaningEn: "speak", frame: { object: ["language"], place: true, with: true, means: ["language"] } },
   { id: "matsu", dict: "待つ", kana: "まつ", cls: "godan", meaning: "等", meaningEn: "wait for", frame: { object: ["person"], place: true } },
-  { id: "kau", dict: "買う", kana: "かう", cls: "godan", meaning: "買", meaningEn: "buy", frame: { object: ["food", "drink", "reading"], place: true, with: true } },
+  { id: "kau", dict: "買う", kana: "かう", cls: "godan", meaning: "買", meaningEn: "buy", frame: { object: ["food", "drink", "reading", "wear"], place: true, with: true } },
   { id: "iku", dict: "行く", kana: "いく", cls: "godan", meaning: "去", meaningEn: "go", frame: { motion: true, with: true, means: ["vehicle"] } },
   { id: "kaeru", dict: "帰る", kana: "かえる", cls: "godan", meaning: "回去", meaningEn: "go home", frame: { motion: true, with: true, means: ["vehicle"] } },
   { id: "kuru", dict: "来る", kana: "くる", cls: "kuru", meaning: "來", meaningEn: "come", frame: { motion: true, with: true, means: ["vehicle"] } },
+  { id: "uru", dict: "売る", kana: "うる", cls: "godan", meaning: "賣", meaningEn: "sell", frame: { object: ["food", "drink", "reading", "wear"], place: true, with: true } },
+  { id: "tsukuru", dict: "作る", kana: "つくる", cls: "godan", meaning: "做", meaningEn: "make", frame: { object: ["food", "wear"], place: true, with: true } },
   { id: "benkyou", dict: "勉強する", kana: "べんきょうする", cls: "suru", meaning: "學習", meaningEn: "study", frame: { object: ["language"], place: true, with: true } },
 ];
 
@@ -231,7 +242,7 @@ export const missionById = (id: string) => MISSIONS.find((m) => m.id === id);
 /* ----------------------------------- balance --------------------------------- */
 
 /** Verbs the forge draws from, in the order they appear. */
-export const FORGE_VERBS = ["taberu", "nomu", "iku", "kaeru", "miru", "kaku", "hanasu", "matsu", "kau", "benkyou", "kuru", "yomu"];
+export const FORGE_VERBS = ["taberu", "nomu", "iku", "kaeru", "miru", "kaku", "hanasu", "matsu", "kau", "benkyou", "kuru", "yomu", "uru", "tsukuru"];
 export const FORGE_ROUND = 6;
 /** A chapter counts as cleared for the next one when each card has at least one clean answer. */
 export const MISSION_ROUND = 4;

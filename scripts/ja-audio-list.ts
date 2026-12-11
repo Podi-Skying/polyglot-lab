@@ -11,6 +11,8 @@ import { STORIES } from "@/data/stories";
 import { lineSpoken, lineText, parseLine } from "@/lib/japanese/story";
 
 const lines = new Map<string, string>();
+/** Story lines spoken by a character: their voice (and a slower pace for the narrator's storytelling). */
+const voices = new Map<string, { voice: string; speed: number }>();
 const PHONETIC: Record<string, string> = { は: "わ", へ: "え", を: "お" };
 
 for (const m of MISSIONS) {
@@ -28,9 +30,15 @@ for (const v of VERBS) {
   }
 }
 // Picture stories: every scene line and recall question (read-aloud buttons).
-for (const st of STORIES)
-  for (const l of [...st.scenes.flatMap((sc) => sc.lines.map(([ja]) => ja)), ...st.recall.map((r) => r.qJa)]) {
-    const t = parseLine(l);
+for (const st of STORIES) {
+  for (const [ja, , who] of st.scenes.flatMap((sc) => sc.lines)) {
+    const t = parseLine(ja);
+    lines.set(lineText(t), lineSpoken(t));
+    voices.set(lineText(t), { voice: st.speakers[who].voice, speed: who === "n" ? 0.85 : 0.9 });
+  }
+  for (const q of st.recall) {
+    const t = parseLine(q.qJa);
     lines.set(lineText(t), lineSpoken(t));
   }
-console.log(JSON.stringify([...lines].map(([text, kana]) => ({ text, kana, file: audioKey(text) })), null, 1));
+}
+console.log(JSON.stringify([...lines].map(([text, kana]) => ({ text, kana, file: audioKey(text), ...voices.get(text) })), null, 1));

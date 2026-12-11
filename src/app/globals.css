@@ -1796,3 +1796,48 @@ html[data-fx="reduced"] .jb-card--drawn { animation: none; }
 }
 html[data-fx="reduced"] .st-ink, html[data-fx="reduced"] .st-blank.is-filled, html[data-fx="reduced"] .st-foe img { animation: none; }
 html[data-fx="reduced"] .st-foe.is-down img { animation: jb-fade 300ms ease-out forwards; }
+
+/* Picture stories: who is talking, over the picture */
+.st-pic--in { animation: st-pic-in 500ms ease-out both; }
+@keyframes st-pic-in { from { opacity: 0; transform: scale(1.03); } }
+.st-bubble, .st-caption { position: absolute; animation: st-bubble-in 260ms ease-out both; }
+@keyframes st-bubble-in { from { opacity: 0; transform: translateY(6px) scale(0.96); } }
+.st-bubble {
+  top: 5%; max-width: 70%;
+  border-radius: 1.1rem;
+  background: rgb(255 251 240 / 0.95);
+  color: #2a2233;
+  padding: 0.55rem 0.9rem 0.6rem;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+}
+.st-bubble::after {
+  content: ""; position: absolute; bottom: -10px; width: 18px; height: 18px;
+  background: inherit; transform: rotate(45deg); border-radius: 3px;
+}
+.st-bubble--ojii, .st-bubble--jizo { left: 4%; }
+.st-bubble--ojii::after, .st-bubble--jizo::after { left: 1.5rem; }
+.st-bubble--obaa { right: 4%; }
+.st-bubble--obaa::after { right: 1.5rem; }
+.st-bubble__name {
+  position: absolute; top: -0.75rem; left: 0.8rem;
+  border-radius: 999px; background: var(--primary); color: var(--on-primary);
+  font-size: 0.75rem; font-weight: 600; padding: 0.05rem 0.55rem;
+}
+.st-bubble--obaa .st-bubble__name { left: auto; right: 0.8rem; }
+.st-caption {
+  left: 3%; right: 3%; bottom: 4%;
+  border-radius: 0.8rem;
+  background: rgb(14 12 30 / 0.78);
+  backdrop-filter: blur(6px);
+  color: #f3ecdf;
+  padding: 0.45rem 0.9rem;
+}
+.st-ja--bubble { font-size: clamp(0.95rem, 2.6vw, 1.3rem); line-height: 1.9; }
+.st-bubble .st-particle { color: #a0522d; }
+.st-bubble .text-muted { color: #6b5f73; }
+.st-who { font-size: 0.7rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.st-line.is-speaking { border-left-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, transparent); border-radius: 0 0.6rem 0.6rem 0; }
+@media (prefers-reduced-motion: reduce) {
+  .st-pic--in, .st-bubble, .st-caption { animation: none; }
+}
+html[data-fx="reduced"] .st-pic--in, html[data-fx="reduced"] .st-bubble, html[data-fx="reduced"] .st-caption { animation: none; }

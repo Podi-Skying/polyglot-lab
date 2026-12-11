@@ -17,9 +17,18 @@ export interface StoryQuiz {
 export interface StoryScene {
   art: string;
   titleEn: string;
-  /** [Japanese line, English meaning]. */
-  lines: [string, string][];
-  quiz: StoryQuiz;
+  /** [Japanese line, English meaning, speaker key]. One or two lines per scene, each scene its own picture. */
+  lines: [string, string, string][];
+  /** Some scenes end with an ink creature: fill a particle gap in one of the scene's lines. */
+  quiz?: StoryQuiz;
+}
+
+export interface StorySpeaker {
+  /** Shown over the speech bubble (Japanese); the narrator has none. */
+  name?: string;
+  nameEn: string;
+  /** Kokoro voice the line is recorded in (scripts/ja_audio.py). */
+  voice: string;
 }
 
 export interface StoryRecall {
@@ -35,7 +44,10 @@ export interface Story {
   titleKana: string;
   titleEn: string;
   summaryEn: string;
+  speakers: Record<string, StorySpeaker>;
   scenes: StoryScene[];
+  /** Scenes (indexes, in story order) shown shuffled at the end to be put back in order. */
+  orderScenes: number[];
   recall: StoryRecall[];
   /** English meaning per word as written in the story (conjugated forms included). */
   glossary: Record<string, string>;

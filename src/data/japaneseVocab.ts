@@ -69,6 +69,16 @@ const EXAMPLES: Record<string, Extra> = {
   iku: { example: "学校に行きます。", exampleEn: "I go to school.", blank: "行きます", blankKana: "いきます" },
   kaeru: { example: "電車で家に帰ります。", exampleEn: "I go home by train.", blank: "帰ります", blankKana: "かえります" },
   kuru: { example: "友達が家に来ます。", exampleEn: "A friend is coming to my house.", blank: "来ます", blankKana: "きます" },
+  ojiisan: { example: "おじいさんは雪の道を町へ行きました。", exampleEn: "The old man walked along the snowy road to town.", blank: "おじいさん", blankKana: "おじいさん" },
+  obaasan: { example: "おばあさんと村に帰ります。", exampleEn: "I go back to the village with the old woman.", blank: "おばあさん", blankKana: "おばあさん" },
+  kasa: { example: "町で笠を買います。", exampleEn: "I buy a straw hat in town.", blank: "笠", blankKana: "かさ" },
+  jizou: { example: "道にお地蔵さまが六人いました。", exampleEn: "Six Jizo statues stood by the road.", blank: "お地蔵さま", blankKana: "おじぞうさま" },
+  yuki: { example: "村に雪がたくさんあります。", exampleEn: "There is a lot of snow in the village.", blank: "雪", blankKana: "ゆき" },
+  machi: { example: "日曜日に町へ行きます。", exampleEn: "I go to town on Sunday.", blank: "町", blankKana: "まち" },
+  mura: { example: "母は村に帰りました。", exampleEn: "My mother went back to the village.", blank: "村", blankKana: "むら" },
+  mochi: { example: "お正月にお餅を食べます。", exampleEn: "We eat rice cakes at New Year.", blank: "お餅", blankKana: "おもち" },
+  uru: { example: "おじいさんは町で笠を売ります。", exampleEn: "The old man sells straw hats in town.", blank: "売ります", blankKana: "うります" },
+  tsukuru: { example: "母と家でパンを作ります。", exampleEn: "I make bread at home with my mother.", blank: "作ります", blankKana: "つくります" },
   benkyou: { example: "学校で日本語を勉強します。", exampleEn: "I study Japanese at school.", blank: "勉強します", blankKana: "べんきょうします" },
 };
 
@@ -77,6 +87,7 @@ const ORDER = [
   "watashi", "koohii", "nomu", "sushi", "taberu", "eiga", "miru", "hon", "yomu",
   "gakkou", "iku", "toshokan", "tomodachi", "haha", "kouen", "shichiji", "okiru", "ie", "kaeru", "densha", "basu", "nihongo", "benkyou",
   "kinou", "kyou", "ashita", "maiasa", "nichiyoubi", "kuru", "eki", "matsu", "tegami", "kaku", "sensei", "hanasu", "pan", "mizu", "kau",
+  "ojiisan", "obaasan", "kasa", "tsukuru", "machi", "uru", "mochi", "yuki", "mura", "jizou",
 ];
 
 export const JA_WORDS: JaWord[] = ORDER.map((key) => {
