@@ -3,7 +3,7 @@
 import { Loading } from "@/components/ui/Loading";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Swords, X } from "lucide-react";
+import { Brush, Flame, Lightbulb, Swords, X, type LucideIcon } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { fmt, useI18n } from "@/i18n";
 import { getDB } from "@/lib/db";
@@ -22,13 +22,22 @@ import { useStudyTimer } from "@/hooks/useStudyTimer";
 import { IDLE_AFTER_MS } from "@/lib/evidence/timer";
 import { recordGrammarAnswer, saveGrammarMistake } from "@/lib/db/grammar";
 import { chapterStates } from "@/lib/japanese/progress";
-import { advanceFoe, BATTLE_FOES, intentOf, LANTERNS, battleMissions, buildDeck, dealFor, discardPlayed, firstFoe, strike, waveCleared, without, type CardKey, type FoeState, type Piles } from "@/lib/japanese/battle";
+import { advanceFoe, BATTLE_FOES, boonEarned, BOONS, intentOf, isBoon, LANTERNS, ORDER_COMBO, type Boon, battleMissions, buildDeck, dealFor, discardPlayed, firstFoe, strike, waveCleared, without, type CardKey, type FoeState, type Piles } from "@/lib/japanese/battle";
 import { swapMission } from "@/lib/japanese/missionSwap";
 import { masteryFor } from "@/lib/cards/mastery";
 import { JA_VOCAB_THEME, jaKeyOf } from "@/data/japaneseVocab";
 import type { MissionDef } from "@/data/japanese";
 import type { Part } from "@/lib/japanese/sentence";
 import type { CardAttempt } from "@/types";
+
+/** The boons (docs/CARD_BATTLE_MECHANICS.md 三-6): one is picked after a good battle and used in the next. */
+const BOON: Record<Boon, { name: string; text: string; Icon: LucideIcon }> = {
+  lantern: { name: "Spare Lantern", text: "Start the next battle with 4 lanterns.", Icon: Flame },
+  insight: { name: "Insight", text: "After your first fizzle on a sentence, the hint opens by itself.", Icon: Lightbulb },
+  brush: { name: "Ink Brush", text: "Free-order combos deal double damage.", Icon: Brush },
+};
+/** The picked boon waits here (this browser only) until the next battle starts. */
+const BOON_KEY = "pl-jb-boon";
 
 /** Inside the battle: Japanese and English only (quiz rule). */
 const T = {
@@ -60,6 +69,11 @@ const T = {
   back: "Back to the workshop",
   leave: "Leave the battle",
   hp: "Foe HP",
+  boonPick: "You earned a boon for your next battle. Pick one:",
+  boonSkip: "Skip",
+  boonReady: "{name} is ready for your next battle.",
+  boonMissed: "Hit at least half the sentences on the first try to earn a boon.",
+  boonActive: "Boon: {name}. {text}",
   wave: "Foes",
   lanterns: "Lanterns",
   combos: "{n} free-order combos",
@@ -81,6 +95,8 @@ export default function GrammarBattlePage() {
   const [index, setIndex] = useState(0);
   const [foe, setFoe] = useState<FoeState>(firstFoe);
   const [lights, setLights] = useState(LANTERNS);
+  const [boon, setBoon] = useState<Boon | null>(null);
+  const [picked, setPicked] = useState<Boon | "skip" | null>(null);
   const [hurt, setHurt] = useState(0);
   const [retreated, setRetreated] = useState(false);
   const [dealt, setDealt] = useState(0);
@@ -104,7 +120,18 @@ export default function GrammarBattlePage() {
     setPiles(dealt);
     setFresh(dealt.hand);
     setFoe(firstFoe());
-    setLights(LANTERNS);
+    // A boon picked after the last battle is used up by this one.
+    let ready: Boon | null = null;
+    try {
+      const saved = localStorage.getItem(BOON_KEY);
+      if (isBoon(saved)) ready = saved;
+      localStorage.removeItem(BOON_KEY);
+    } catch {
+      /* storage blocked: no boon */
+    }
+    setBoon(ready);
+    setPicked(null);
+    setLights(LANTERNS + (ready === "lantern" ? 1 : 0));
     setRetreated(false);
     setIndex(0);
     setDealt(0);
@@ -149,6 +176,15 @@ export default function GrammarBattlePage() {
     setDealt((d) => d + landed);
     setBeat({ kind: "attack", key: ++beatKey.current, damage: landed, multiplier: kind === "combo" ? 1.5 : 1 });
   };
+  const choose = (b: Boon | "skip") => {
+    setPicked(b);
+    try {
+      if (b === "skip") localStorage.removeItem(BOON_KEY);
+      else localStorage.setItem(BOON_KEY, b);
+    } catch {
+      /* storage blocked: the boon is lost */
+    }
+  };
   const onBlocked = () => {
     setLights((l) => Math.max(0, l - 1));
     setHurt((h) => h + 1);
@@ -187,6 +223,7 @@ export default function GrammarBattlePage() {
             <span className="block text-base font-normal text-[#cbbfa8]">{T.title}</span>
           </h1>
           <p className="mt-3 text-sm text-[#efe6d2]/90">{T.intro}</p>
+          {boon && <p className="mt-2 text-sm text-[var(--gold)]">{fmt(T.boonActive, { name: BOON[boon].name, text: BOON[boon].text })}</p>}
           <ul className="jb-rules mt-3">
             {T.rules.map((r) => (
               <li key={r}>{r}</li>
@@ -216,6 +253,32 @@ export default function GrammarBattlePage() {
           <p className="mt-1 text-[#efe6d2]/90">{fmt(T.summary, { c: firsts, n: index, d: dealt })}</p>
           {combos > 0 && <p className="mt-1 text-sm text-[var(--gold)]">{fmt(T.combos, { n: combos })}</p>}
           <p className="mt-3 text-sm text-[#cbbfa8]">{T.keep}</p>
+          {boonEarned(firsts, index) ? (
+            picked === null ? (
+              <div className="mt-4">
+                <p className="text-sm text-[#efe6d2]/90">{T.boonPick}</p>
+                <div className="jb-boons mt-2">
+                  {BOONS.map((b) => {
+                    const { name, text, Icon } = BOON[b];
+                    return (
+                      <button key={b} type="button" className="jb-boon" onClick={() => choose(b)}>
+                        <Icon className="size-6 text-[var(--gold)]" aria-hidden />
+                        <span className="font-semibold">{name}</span>
+                        <span className="text-xs text-[#cbbfa8]">{text}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <button type="button" className="jb-pill mt-2" onClick={() => choose("skip")}>
+                  {T.boonSkip}
+                </button>
+              </div>
+            ) : (
+              picked !== "skip" && <p className="mt-3 text-sm text-[var(--gold)]">{fmt(T.boonReady, { name: BOON[picked].name })}</p>
+            )
+          ) : (
+            <p className="mt-3 text-xs text-[#cbbfa8]">{T.boonMissed}</p>
+          )}
           <div className="mt-5 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
             <Link href="/grammar/" className="jb-pill">
               {T.back}
@@ -239,7 +302,15 @@ export default function GrammarBattlePage() {
           <span lang="ja" className="jb-jp hidden whitespace-nowrap min-[420px]:inline">助詞バトル</span>
           <span className="hidden text-xs text-[#cbbfa8] lg:inline">{T.title}</span>
           <JbWave label={T.wave} felled={felled} foes={BATTLE_FOES} />
-          <JbLanterns lit={lights} total={LANTERNS} label={T.lanterns} />
+          <JbLanterns lit={lights} total={LANTERNS + (boon === "lantern" ? 1 : 0)} label={T.lanterns} />
+          {boon && boon !== "lantern" && (
+            <span className="jb-chip jb-chip--icon jb-chip--boon" title={fmt(T.boonActive, { name: BOON[boon].name, text: BOON[boon].text })} aria-label={fmt(T.boonActive, { name: BOON[boon].name, text: BOON[boon].text })}>
+              {(() => {
+                const Icon = BOON[boon].Icon;
+                return <Icon className="size-4" aria-hidden />;
+              })()}
+            </span>
+          )}
         </span>
         <span className="flex items-center gap-2">
           <ReadingToggles reading={reading} onChange={setReading} kanaLabel={G.furigana} romajiLabel={G.romaji} />
@@ -259,6 +330,8 @@ export default function GrammarBattlePage() {
         onNext={onNext}
         foeDown={down}
         inked={out.boss}
+        comboDamage={ORDER_COMBO * (boon === "brush" ? 2 : 1)}
+        autoHint={boon === "insight"}
         onBlocked={onBlocked}
         held={piles.hand}
         fresh={fresh}

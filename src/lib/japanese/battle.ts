@@ -281,3 +281,13 @@ export function intentOf(m: MissionDef): Intent {
 }
 
 export const LANTERNS = 3;
+
+/* ---------------------------------------------------------------------------------------------------------
+ * After the battle (docs/CARD_BATTLE_MECHANICS.md 三-6): pick one boon for the next battle, or skip. Only a
+ * battle where at least half the sentences hit on the first try earns the pick, so it rewards knowing.
+ * --------------------------------------------------------------------------------------------------------- */
+
+export type Boon = "lantern" | "insight" | "brush";
+export const BOONS: readonly Boon[] = ["lantern", "insight", "brush"];
+export const boonEarned = (firsts: number, sentences: number) => sentences > 0 && firsts * 2 >= sentences;
+export const isBoon = (x: unknown): x is Boon => typeof x === "string" && (BOONS as readonly string[]).includes(x);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { intentOf, advanceFoe, assemble, buildDeck, cardsFor, dealFor, discardPlayed, HAND_SIZE, without, BATTLE_FOES, BATTLE_LIMIT, battleMissions, damageFor, dealHand, firstFoe, HIT, isNewOrder, strike, waveCleared } from "@/lib/japanese/battle";
+import { boonEarned, isBoon, intentOf, advanceFoe, assemble, buildDeck, cardsFor, dealFor, discardPlayed, HAND_SIZE, without, BATTLE_FOES, BATTLE_LIMIT, battleMissions, damageFor, dealHand, firstFoe, HIT, isNewOrder, strike, waveCleared } from "@/lib/japanese/battle";
 import { canonical, checkSentence, verbSurface } from "@/lib/japanese/sentence";
 import { MISSIONS, missionById } from "@/data/japanese";
 
@@ -114,5 +114,14 @@ describe("particle card battle", () => {
       if (i === "past") expect(model.form.tense).toBe("past");
       if (i === "object") expect(ps).toContain("を");
     }
+  });
+
+  it("the boon pick needs half the sentences right the first time", () => {
+    expect(boonEarned(0, 0)).toBe(false);
+    expect(boonEarned(2, 5)).toBe(false);
+    expect(boonEarned(3, 5)).toBe(true);
+    expect(boonEarned(3, 6)).toBe(true);
+    expect(isBoon("brush")).toBe(true);
+    expect(isBoon("gold")).toBe(false);
   });
 });

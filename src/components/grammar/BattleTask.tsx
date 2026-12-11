@@ -9,7 +9,7 @@ import { frame, JbPanel } from "./jaBattleUi";
 import { nounById, type MissionDef, type NounDef } from "@/data/japanese";
 import type { SwappedMission } from "@/lib/japanese/missionSwap";
 import { canonical, checkSentence, renderSentence, verbSurface, type CheckResult, type Part, type Particle, type VerbForm } from "@/lib/japanese/sentence";
-import { assemble, damageFor, dealHand, isNewOrder, nounOf, ORDER_COMBO, particleOf, without, type CardKey, type Strip } from "@/lib/japanese/battle";
+import { assemble, damageFor, dealHand, isNewOrder, nounOf, particleOf, without, type CardKey, type Strip } from "@/lib/japanese/battle";
 import type { MistakeCategory } from "@/types";
 import type { AnswerRecord } from "./MissionTask";
 import { Jp, type Reading } from "./Jp";
@@ -85,6 +85,8 @@ export function BattleTask({
   fresh,
   inked,
   onBlocked,
+  comboDamage,
+  autoHint,
   piles,
   index,
 }: {
@@ -111,6 +113,10 @@ export function BattleTask({
   inked: boolean;
   /** The sentence was missed twice: the foe strikes back. */
   onBlocked: () => void;
+  /** Damage of a free-order combo (the Brush boon doubles it). */
+  comboDamage: number;
+  /** The Insight boon: the hint opens by itself after the first fizzle. */
+  autoHint: boolean;
 }) {
   const t = useQuizText();
   const G = t.grammar;
@@ -177,8 +183,8 @@ export function BattleTask({
     setSelected(null);
     // Only a clean sentence: moving the topic out of first place is allowed, but it isn't a combo.
     if (r.verdict === "correct") {
-      setComboNote(foeDown ? B.comboHitDown : fmt(B.comboHit, { n: ORDER_COMBO }));
-      onHit(ORDER_COMBO, "combo");
+      setComboNote(foeDown ? B.comboHitDown : fmt(B.comboHit, { n: comboDamage }));
+      onHit(comboDamage, "combo");
     } else setComboNote(B.comboMiss);
   };
 
@@ -211,7 +217,8 @@ export function BattleTask({
       setPlayed(strip.parts);
       setPhase("hit");
       onHit(damageFor(true, n), "hit");
-    } else if (n >= 2) {
+    } else if (n === 1 && autoHint) setHint(true);
+    else if (n >= 2) {
       setPhase("lost");
       onBlocked();
     }
@@ -303,7 +310,7 @@ export function BattleTask({
                 className="jb-pill mt-2 w-full justify-center"
               >
                 <Swords className="size-4" aria-hidden />
-                {foeDown ? B.comboOfferDown : fmt(B.comboOffer, { n: ORDER_COMBO })}
+                {foeDown ? B.comboOfferDown : fmt(B.comboOffer, { n: comboDamage })}
               </button>
             )}
             {comboNote && <p className="mt-2 text-sm text-[var(--gold)]">{comboNote}</p>}
