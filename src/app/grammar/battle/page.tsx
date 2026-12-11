@@ -12,7 +12,7 @@ import { useQuizText } from "@/components/grammar/useQuizText";
 import { RealmFrame, realmPrimary } from "@/components/game/ui";
 import { art } from "@/components/game/Art";
 import type { Beat } from "@/components/battle/CombatHud";
-import { JbHelp, JbPanel, JbScreen, JbStage, JbTimer } from "@/components/grammar/jaBattleUi";
+import { JbHelp, JbPanel, JbScreen, JbStage, JbTimer, JbWave } from "@/components/grammar/jaBattleUi";
 import { useGrammarData } from "@/components/grammar/useGrammarData";
 import { BattleTask } from "@/components/grammar/BattleTask";
 import type { AnswerRecord } from "@/components/grammar/MissionTask";
@@ -22,7 +22,7 @@ import { useStudyTimer } from "@/hooks/useStudyTimer";
 import { IDLE_AFTER_MS } from "@/lib/evidence/timer";
 import { recordGrammarAnswer, saveGrammarMistake } from "@/lib/db/grammar";
 import { chapterStates } from "@/lib/japanese/progress";
-import { battleMissions, guardianHp } from "@/lib/japanese/battle";
+import { advanceFoe, BATTLE_FOES, battleMissions, firstFoe, strike, waveCleared, type FoeState } from "@/lib/japanese/battle";
 import { swapMission } from "@/lib/japanese/missionSwap";
 import { masteryFor } from "@/lib/cards/mastery";
 import { JA_VOCAB_THEME, jaKeyOf } from "@/data/japaneseVocab";
@@ -32,26 +32,30 @@ import type { CardAttempt } from "@/types";
 /** Inside the battle: Japanese and English only (quiz rule). */
 const T = {
   title: "Particle Card Battle",
-  intro: "Each guardian tells you what to say. Build the Japanese sentence from your hand and attack.",
+  intro: "Three ink creatures, then the Silent Book. Each one tells you what to say: build the Japanese sentence from your hand and attack.",
   rules: [
     "Tap a noun card, then a particle card to pin it on: 本 + を.",
     "The nouns can go in any order; the particles carry the meaning.",
     "Finish with one verb card. Each verb card is one form: choose the one that fits.",
     "Some cards don't belong. Leave them in your hand.",
     "Wrong? One short hint, then attack again.",
+    "A clean hit fells an ink creature. A hit on the second try only wounds it: it stays for another sentence.",
+    "Each foe must fall before the next one steps out. The Silent Book takes two clean hits.",
     "Hit, then swap two nouns and hit again for a free-order combo.",
   ],
   start: "Start the battle",
   guardian: "Guardian",
-  of: "{i} / {n}",
-  won: "The guardian falls!",
-  survived: "The guardian holds on, for now.",
+  of: "{i}",
+  won: "The Silent Book falls! The ink is cleared.",
+  survived: "The ink holds on, for now.",
   summary: "{c} of {n} sentences hit on the first try · {d} damage",
+  felled: "{k} of {m} foes felled",
   keep: "Every answer is saved: the cards you missed come back in your review.",
   again: "Battle again",
   back: "Back to the workshop",
   leave: "Leave the battle",
-  hp: "Guardian HP",
+  hp: "Foe HP",
+  wave: "Foes",
   combos: "{n} free-order combos",
 } as const;
 
@@ -64,10 +68,10 @@ export default function GrammarBattlePage() {
   const [reading, setReading] = useJaReading();
   const timerNote = useI18n().t.learn.evidence.timerNote;
 
-  const [battle, setBattle] = useState<{ missions: MissionDef[]; hp: number } | null>(null);
+  const [battle, setBattle] = useState<{ missions: MissionDef[] } | null>(null);
   const [started, setStarted] = useState(false);
   const [index, setIndex] = useState(0);
-  const [hp, setHp] = useState(0);
+  const [foe, setFoe] = useState<FoeState>(firstFoe);
   const [dealt, setDealt] = useState(0);
   const [firsts, setFirsts] = useState(0);
   const [combos, setCombos] = useState(0);
@@ -84,9 +88,8 @@ export default function GrammarBattlePage() {
     const open = chapterStates(attempts).filter((c) => c.unlocked && c.chapter.id !== "forge").map((c) => c.chapter.id);
     const words = learningJa(wordAttempts);
     const missions = battleMissions(open.length ? open : ["engine"]).map((m) => swapMission(m, words));
-    const max = guardianHp(missions.length);
-    setBattle({ missions, hp: max });
-    setHp(max);
+    setBattle({ missions });
+    setFoe(firstFoe());
     setIndex(0);
     setDealt(0);
     setFirsts(0);
@@ -97,7 +100,7 @@ export default function GrammarBattlePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempts, battleKey, !!wordAttempts]);
 
-  const timer = useStudyTimer(japanese && started && battle && index < battle.missions.length && hp > 0 ? { languageId: japanese.id, method: "chunks" } : null, today, IDLE_AFTER_MS.recall);
+  const timer = useStudyTimer(japanese && started && battle && index < battle.missions.length && !waveCleared(foe) ? { languageId: japanese.id, method: "chunks" } : null, today, IDLE_AFTER_MS.recall);
 
   if (!attempts || !battle) return <RealmFrame backdrop={false}><Loading label={t.loading} /></RealmFrame>;
   if (!japanese)
@@ -124,19 +127,26 @@ export default function GrammarBattlePage() {
     if (kind === "hit") setStreak(next);
     else setCombos((c) => c + 1);
     sfx.correct(next);
-    setHp((h) => Math.max(0, h - damage));
-    setDealt((d) => d + damage);
-    setBeat({ kind: "attack", key: ++beatKey.current, damage, multiplier: kind === "combo" ? 1.5 : 1 });
+    // A foe already down takes nothing more (a combo after the felling hit still counts as a combo).
+    const landed = Math.min(damage, foe.hp);
+    setFoe((f) => strike(f, damage));
+    setDealt((d) => d + landed);
+    setBeat({ kind: "attack", key: ++beatKey.current, damage: landed, multiplier: kind === "combo" ? 1.5 : 1 });
   };
   const onNext = (firstTry: boolean) => {
     if (firstTry) setFirsts((f) => f + 1);
     setIndex((i) => i + 1);
+    setFoe(advanceFoe);
     setBeat(null);
     startedAt.current = Date.now();
   };
 
   const n = battle.missions.length;
-  const over = hp <= 0 || index >= n;
+  const won = waveCleared(foe);
+  const over = won || index >= n;
+  const out = BATTLE_FOES[foe.at];
+  const down = !!out && foe.hp <= 0;
+  const felled = foe.at + (down ? 1 : 0);
 
   const help = <JbHelp title={T.title} rules={T.rules} />;
 
@@ -172,9 +182,10 @@ export default function GrammarBattlePage() {
       <JbScreen grid={false}>
         <JbPanel as="section" className="jb-dialog realm-rise text-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={art(hp <= 0 ? "hero-victory" : "hero-idle")} alt="" aria-hidden draggable={false} className="mx-auto -mt-2 size-36 object-contain" />
-          <h1 className="jb-heading mt-1">{hp <= 0 ? T.won : T.survived}</h1>
-          <p className="mt-2 text-[#efe6d2]/90">{fmt(T.summary, { c: firsts, n, d: dealt })}</p>
+          <img src={art(won ? "hero-victory" : "hero-idle")} alt="" aria-hidden draggable={false} className="mx-auto -mt-2 size-36 object-contain" />
+          <h1 className="jb-heading mt-1">{won ? T.won : T.survived}</h1>
+          <p className="mt-2 text-[#efe6d2]/90">{fmt(T.felled, { k: Math.min(foe.at, BATTLE_FOES.length), m: BATTLE_FOES.length })}</p>
+          <p className="mt-1 text-[#efe6d2]/90">{fmt(T.summary, { c: firsts, n: index, d: dealt })}</p>
           {combos > 0 && <p className="mt-1 text-sm text-[var(--gold)]">{fmt(T.combos, { n: combos })}</p>}
           <p className="mt-3 text-sm text-[#cbbfa8]">{T.keep}</p>
           <div className="mt-5 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
@@ -199,6 +210,7 @@ export default function GrammarBattlePage() {
           </Link>
           <span lang="ja" className="jb-jp hidden whitespace-nowrap min-[420px]:inline">助詞バトル</span>
           <span className="hidden text-xs text-[#cbbfa8] lg:inline">{T.title}</span>
+          <JbWave label={T.wave} felled={felled} foes={BATTLE_FOES} />
         </span>
         <span className="flex items-center gap-2">
           <ReadingToggles reading={reading} onChange={setReading} kanaLabel={G.furigana} romajiLabel={G.romaji} />
@@ -206,8 +218,19 @@ export default function GrammarBattlePage() {
           {help}
         </span>
       </header>
-      <JbStage foe={foeFor(index, n)} hp={hp} max={battle.hp} hpLabel={T.hp} beat={beat?.kind === "attack" ? beat : null} combo={streak} />
-      <BattleTask key={`${battleKey}-${index}`} mission={battle.missions[index]} index={fmt(T.of, { i: index + 1, n })} reading={reading} canSpeak={canSpeak} onAnswer={onAnswer} onHit={onHit} onNext={onNext} last={index + 1 >= n} />
+      <JbStage foe={out.art} boss={out.boss} hp={foe.hp} max={out.max} hpLabel={T.hp} beat={beat?.kind === "attack" ? beat : null} combo={streak} />
+      <BattleTask
+        key={`${battleKey}-${index}`}
+        mission={battle.missions[index]}
+        index={fmt(T.of, { i: index + 1 })}
+        reading={reading}
+        canSpeak={canSpeak}
+        onAnswer={onAnswer}
+        onHit={onHit}
+        onNext={onNext}
+        foeDown={down}
+        last={(down && out.boss) || index + 1 >= n}
+      />
     </JbScreen>
   );
 }
@@ -218,7 +241,3 @@ function learningJa(attempts: CardAttempt[]): Set<string> {
   for (const a of attempts) (by.get(a.cardId) ?? by.set(a.cardId, []).get(a.cardId)!).push(a);
   return new Set([...by].filter(([, rows]) => masteryFor(rows).level < 7).map(([id]) => jaKeyOf(id)!).filter(Boolean));
 }
-
-/** The ink creatures take turns on the early missions; the Silent Book itself guards the last one. */
-const INK_FOES = ["enemy-blot", "enemy-knot", "enemy-moth"];
-const foeFor = (index: number, n: number) => (index + 1 >= n ? "boss-silent-book" : INK_FOES[index % INK_FOES.length]);

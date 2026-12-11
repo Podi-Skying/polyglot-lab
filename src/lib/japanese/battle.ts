@@ -8,10 +8,44 @@ import { canonical, seededShuffle, verbSurface, type Assembly, type Part, type P
  * checker (sentence.ts) decides; this file deals the hand and keeps score.
  */
 
-export const BATTLE_ROUND = 5;
 export const HIT = 20;
-/** One clean hit fewer than there are sentences: one miss can be made up with order combos. */
-export const guardianHp = (sentences: number) => HIT * Math.max(1, sentences - 1);
+/** A clean hit fells an ink creature; a hit on the second try only wounds it, so it stays for another sentence. */
+export const MINION_HP = HIT;
+/** The Silent Book takes two clean hits (or order combos on top of retry hits). */
+export const BOSS_HP = HIT * 2;
+/** The most sentences one battle asks for: three creatures and the book need five clean hits; four more cover misses. */
+export const BATTLE_LIMIT = 9;
+
+/** One foe in the wave: the art it uses and its HP. Each foe has its own HP bar and must fall before the next steps out. */
+export interface Foe {
+  art: string;
+  max: number;
+  boss: boolean;
+}
+export const BATTLE_FOES: readonly Foe[] = [
+  { art: "enemy-blot", max: MINION_HP, boss: false },
+  { art: "enemy-knot", max: MINION_HP, boss: false },
+  { art: "enemy-moth", max: MINION_HP, boss: false },
+  { art: "boss-silent-book", max: BOSS_HP, boss: true },
+];
+
+/** Where the fight stands: which foe is out and how much HP it has left. */
+export interface FoeState {
+  at: number;
+  hp: number;
+}
+export const firstFoe = (): FoeState => ({ at: 0, hp: BATTLE_FOES[0].max });
+/** Damage lands on the foe that is out; a foe already at 0 takes nothing more. */
+export const strike = (s: FoeState, damage: number): FoeState => ({ ...s, hp: Math.max(0, s.hp - damage) });
+/** After a sentence: a fallen foe makes way for the next one; a standing foe stays for another sentence. */
+export const advanceFoe = (s: FoeState): FoeState => {
+  if (s.hp > 0) return s;
+  const at = s.at + 1;
+  return { at, hp: BATTLE_FOES[at]?.max ?? 0 };
+};
+/** Every foe in the wave has fallen. */
+export const waveCleared = (s: FoeState) => s.at >= BATTLE_FOES.length;
+
 /** Right on the second try: the hint did part of the work. */
 export const HIT_RETRY = 10;
 /** The same sentence again with two noun cards swapped: Japanese lets them move. */
@@ -78,18 +112,32 @@ export function dealHand(m: MissionDef): Hand {
   return { nouns, particles, verbs: seededShuffle([right, ...wrong], `${m.id}-f`) };
 }
 
-/** The guardians for a battle: missions from the open chapters, at least half from the newest one. */
-export function battleMissions(open: ChapterDef["id"][], random: () => number = Math.random): MissionDef[] {
-  const pool = MISSIONS.filter((m) => open.includes(m.chapter));
-  const shuffled = [...pool];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-  }
+/**
+ * The sentences for a battle, in order: missions from the open chapters, at least half from the newest one,
+ * mixed. A small pool (only the first chapter open) repeats, never the same mission twice in a row.
+ */
+export function battleMissions(open: ChapterDef["id"][], random: () => number = Math.random, count = BATTLE_LIMIT): MissionDef[] {
+  const shuffle = <T,>(xs: T[]) => {
+    const out = [...xs];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  };
+  const shuffled = shuffle(MISSIONS.filter((m) => open.includes(m.chapter)));
+  if (!shuffled.length) return [];
   const newest = open.filter((c) => c !== "forge").at(-1);
   const fresh = shuffled.filter((m) => m.chapter === newest);
   const rest = shuffled.filter((m) => m.chapter !== newest);
-  const take = Math.min(fresh.length, Math.ceil(BATTLE_ROUND / 2));
-  const picked = [...fresh.slice(0, take), ...rest].slice(0, BATTLE_ROUND);
-  return picked.length < BATTLE_ROUND ? [...picked, ...fresh.slice(take)].slice(0, BATTLE_ROUND) : picked;
+  const take = Math.min(fresh.length, Math.ceil(count / 2));
+  const unique = shuffle([...fresh.slice(0, take), ...rest, ...fresh.slice(take)].slice(0, count));
+  const out = [...unique];
+  while (out.length < count) {
+    for (const m of shuffle(unique)) {
+      if (out.length >= count) break;
+      if (unique.length === 1 || out.at(-1)?.id !== m.id) out.push(m);
+    }
+  }
+  return out;
 }

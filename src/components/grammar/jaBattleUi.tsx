@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { CircleHelp, Hourglass, Pause, Play, Skull, X } from "lucide-react";
+import { BookOpen, CircleHelp, Hourglass, Pause, Play, Skull, X } from "lucide-react";
 import { Shippori_Mincho } from "next/font/google";
 import { art } from "@/components/game/Art";
 import type { TimerStatus } from "@/lib/evidence/timer";
@@ -42,28 +42,63 @@ export function JbPanel({ children, className = "", as: Tag = "div" }: { childre
   );
 }
 
-const HERO = { idle: "hero-idle", attack: "hero-attack", hurt: "hero-hurt" };
+const HERO = { idle: "hero-idle", attack: "hero-attack", victory: "hero-victory" };
 
-/** Shiori and the foe on the stage floor, the foe's HP over its head, the damage number and the combo. */
-export function JbStage({ foe, hp, max, hpLabel, beat, combo }: { foe: string; hp: number; max: number; hpLabel: string; beat: { key: number; damage: number } | null; combo: number }) {
+/** The wave as a row of marks: one per foe, the fallen ones struck through, the one that is out lit. */
+export function JbWave({ label, felled, foes }: { label: string; felled: number; foes: readonly { boss: boolean }[] }) {
+  return (
+    <p className="jb-wave" aria-label={`${label}: ${felled} / ${foes.length}`}>
+      {foes.map((f, i) => (
+        <span key={i} className={`jb-wave__mark ${f.boss ? "jb-wave__mark--boss" : ""} ${i < felled ? "is-down" : i === felled ? "is-out" : ""}`} aria-hidden>
+          {f.boss ? <BookOpen className="size-3.5" /> : <Skull className="size-3" />}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/**
+ * Shiori and the foe on the stage floor, the foe's HP under it, the damage number and the combo. A foe at 0 HP
+ * plays its fall (hit stop, flash, ink melting into a pool) and stays down until the next one steps out.
+ */
+export function JbStage({
+  foe,
+  boss,
+  hp,
+  max,
+  hpLabel,
+  beat,
+  combo,
+}: {
+  foe: string;
+  boss: boolean;
+  hp: number;
+  max: number;
+  hpLabel: string;
+  beat: { key: number; damage: number } | null;
+  combo: number;
+}) {
   const attacking = !!beat;
   const h = Math.max(0, Math.min(1, hp / max));
+  const down = hp <= 0;
+  const hero = down && boss ? HERO.victory : attacking ? HERO.attack : HERO.idle;
   return (
     <div className="jb-stage" aria-hidden={false}>
       <div key={`p${beat?.key ?? 0}`} className={`jb-hero ${attacking ? "cb-lunge" : ""}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={art(attacking ? HERO.attack : HERO.idle)} alt="" aria-hidden draggable={false} decoding="async" />
+        <img src={art(hero)} alt="" aria-hidden draggable={false} decoding="async" />
         {combo >= 2 && (
           <p key={combo} className="jb-combo" aria-live="polite">
             Combo ×{combo}
           </p>
         )}
       </div>
-      <div key={foe} className="jb-foe">
-        <div key={`b${beat?.key ?? 0}`} className={attacking ? "cb-struck" : ""}>
+      <div key={foe} className={`jb-foe ${boss ? "jb-foe--boss" : ""} ${down ? "is-down" : ""}`}>
+        <div key={`b${beat?.key ?? 0}`} className={down ? "jb-foe__fall" : attacking ? "jb-foe__struck" : ""}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={art(foe)} alt="" aria-hidden draggable={false} decoding="async" style={{ opacity: 0.6 + 0.4 * h }} />
+          <img src={art(foe)} alt="" aria-hidden draggable={false} decoding="async" style={{ opacity: down ? undefined : 0.6 + 0.4 * h }} />
         </div>
+        {down && <span className="jb-foe__ink" aria-hidden />}
         <div className="jb-foe__hp" role="meter" aria-label={hpLabel} aria-valuemin={0} aria-valuemax={max} aria-valuenow={hp}>
           <Skull className="size-4 shrink-0 text-[#e8dcc4]" aria-hidden />
           <span className="jb-foe__bar">
@@ -77,6 +112,11 @@ export function JbStage({ foe, hp, max, hpLabel, beat, combo }: { foe: string; h
           <span key={`d${beat.key}`} className="jb-dmg" aria-hidden>
             −{beat.damage}
           </span>
+        )}
+        {down && (
+          <p className="jb-felled" role="status">
+            {boss ? "The Silent Book falls!" : "Felled!"}
+          </p>
         )}
       </div>
     </div>

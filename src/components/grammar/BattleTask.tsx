@@ -31,10 +31,13 @@ const B = {
   tryAgain: "Fizzle. Fix it and attack again:",
   lost: "Blocked. A sentence that works:",
   comboOffer: "Combo: swap two nouns in the sentence and attack again (+{n}).",
+  comboOfferDown: "Combo: swap two nouns in the sentence and attack again.",
   comboHit: "Free-order combo! Same meaning, new order (+{n}).",
+  comboHitDown: "Free-order combo! Same meaning, new order.",
   comboMiss: "That order isn't a clean sentence, so no combo. Your hit still counts.",
   comboNeedsOrder: "Swap two nouns first.",
-  next: "Next guardian",
+  next: "Next sentence",
+  nextFoe: "Next foe",
   finish: "See the result",
 } as const;
 
@@ -75,6 +78,7 @@ export function BattleTask({
   onHit,
   onNext,
   last,
+  foeDown,
   index,
 }: {
   mission: MissionDef;
@@ -87,6 +91,8 @@ export function BattleTask({
   onHit: (damage: number, kind: "hit" | "combo") => void;
   onNext: (firstTry: boolean) => void;
   last: boolean;
+  /** The foe is at 0 HP: Next brings out the next one, and a combo has nothing left to hit. */
+  foeDown: boolean;
 }) {
   const t = useQuizText();
   const G = t.grammar;
@@ -153,7 +159,7 @@ export function BattleTask({
     setSelected(null);
     // Only a clean sentence: moving the topic out of first place is allowed, but it isn't a combo.
     if (r.verdict === "correct") {
-      setComboNote(fmt(B.comboHit, { n: ORDER_COMBO }));
+      setComboNote(foeDown ? B.comboHitDown : fmt(B.comboHit, { n: ORDER_COMBO }));
       onHit(ORDER_COMBO, "combo");
     } else setComboNote(B.comboMiss);
   };
@@ -266,7 +272,7 @@ export function BattleTask({
                 className="jb-pill mt-2 w-full justify-center"
               >
                 <Swords className="size-4" aria-hidden />
-                {fmt(B.comboOffer, { n: ORDER_COMBO })}
+                {foeDown ? B.comboOfferDown : fmt(B.comboOffer, { n: ORDER_COMBO })}
               </button>
             )}
             {comboNote && <p className="mt-2 text-sm text-[var(--gold)]">{comboNote}</p>}
@@ -352,7 +358,7 @@ export function BattleTask({
         {done ? (
           <button type="button" onClick={() => onNext(tries === 1 && !!result?.pass)} className="jb-attack" style={{ backgroundImage: `url(${art("ui-attack")})` }} autoFocus>
             <ChevronsRight className="size-7" aria-hidden />
-            <span className="jb-attack__label">{last ? B.finish : B.next}</span>
+            <span className="jb-attack__label">{last ? B.finish : foeDown ? B.nextFoe : B.next}</span>
           </button>
         ) : (
           <button type="button" onClick={() => void attack()} disabled={!canAttack} className="jb-attack" style={{ backgroundImage: `url(${art("ui-attack")})` }}>

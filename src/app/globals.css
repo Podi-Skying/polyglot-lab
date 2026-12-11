@@ -1470,7 +1470,7 @@ html[data-fx="reduced"] .qh__cat--oops { animation: none !important; }
 .jb-screen--grid > * { flex-shrink: 0; }
 .jb-card--verb .jb-jp { font-size: clamp(0.8rem, 3.6vw, 1rem); white-space: nowrap; }
 .jb-screen--center { display: flex; align-items: center; justify-content: center; padding: 1.25rem; }
-.jb-top { grid-area: top; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.jb-top { grid-area: top; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .jb-stage { grid-area: stage; position: relative; display: flex; align-items: flex-end; justify-content: space-between; min-height: 12.5rem; padding: 0 4%; }
 .jb-mission { grid-area: mission; }
 .jb-feedback { grid-area: feedback; display: flex; flex-direction: column; justify-content: flex-end; }
@@ -1573,8 +1573,47 @@ html[data-fx="reduced"] .qh__cat--oops { animation: none !important; }
 .jb-hero, .jb-foe { position: relative; display: flex; flex-direction: column; align-items: center; }
 .jb-hero img { width: clamp(7.5rem, 17vw, 14rem); aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 14px 10px rgba(0, 0, 0, 0.45)); }
 .jb-foe img { width: clamp(9rem, 22vw, 18rem); aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 0 14px rgba(190, 160, 255, 0.45)) drop-shadow(0 14px 10px rgba(0, 0, 0, 0.45)); }
-.jb-foe { animation: jb-foe-in 380ms ease-out both; }
-@keyframes jb-foe-in { from { opacity: 0; transform: translateX(14px) scale(0.94); } }
+/* Each foe steps out of the mist on the right (docs/CARD_BATTLE_MECHANICS.md 三-5). */
+.jb-foe { animation: jb-foe-in 600ms ease-out both; }
+@keyframes jb-foe-in { from { opacity: 0; transform: translateX(42px) scale(0.94); filter: blur(8px); } }
+.jb-foe--boss img { width: clamp(11rem, 26vw, 21rem); }
+/* A hit: a 90 ms hit stop on a white flash, then the shove. */
+.jb-foe__struck { animation: jb-struck 560ms ease-out both; }
+@keyframes jb-struck {
+  0%, 16% { transform: none; filter: brightness(2.4) saturate(0.2); }
+  34% { transform: translateX(12px) rotate(1.5deg); filter: brightness(1.3); }
+  100% { transform: none; filter: none; }
+}
+/* The fall: the same hit stop and shove, then the ink melts down into a pool and is gone. */
+.jb-foe__fall { transform-origin: 50% 92%; animation: jb-fall 1150ms ease-in both; }
+@keyframes jb-fall {
+  0%, 8% { transform: none; filter: brightness(2.4) saturate(0.2); opacity: 1; }
+  20% { transform: translateX(12px) rotate(2deg); filter: brightness(1.3); opacity: 1; }
+  36% { transform: none; filter: none; opacity: 1; }
+  100% { transform: translateY(12%) scale(1.15, 0.12); filter: blur(5px) brightness(0.4); opacity: 0; }
+}
+.jb-foe__ink {
+  position: absolute; bottom: 1.4rem; left: 50%; width: 70%; height: 1.6rem; translate: -50% 0; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(14, 8, 26, 0.9), rgba(40, 22, 70, 0.55) 60%, transparent);
+  animation: jb-ink 1700ms ease-out both;
+}
+@keyframes jb-ink { 0%, 30% { opacity: 0; transform: scaleX(0.3); } 60% { opacity: 1; transform: scaleX(1.1); } 100% { opacity: 0.35; transform: scaleX(1); } }
+.jb-foe.is-down .jb-foe__hp { opacity: 0; transition: opacity 300ms ease 450ms; }
+.jb-felled {
+  position: absolute; top: 30%; left: 50%; translate: -50% 0; white-space: nowrap; font: 700 1.5rem/1 var(--font-jb), serif; color: #ffe0a0;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9), 0 0 18px rgba(255, 200, 120, 0.5); animation: jb-felled 1600ms ease-out 500ms both; pointer-events: none;
+}
+@keyframes jb-felled { from { opacity: 0; transform: translateY(10px) scale(0.9); } 30% { opacity: 1; transform: none; } 80% { opacity: 1; } to { opacity: 0.85; transform: translateY(-6px); } }
+/* The wave in the top bar: one mark per foe, struck through once fallen. */
+.jb-wave { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: 0.3rem; }
+.jb-wave__mark {
+  display: inline-flex; width: 1.4rem; height: 1.4rem; align-items: center; justify-content: center; border-radius: 999px;
+  background: rgba(10, 6, 20, 0.6); color: #cbbfa8; box-shadow: 0 0 0 1px rgba(217, 178, 106, 0.45); transition: opacity 300ms, box-shadow 300ms;
+}
+.jb-wave__mark--boss { width: 1.7rem; height: 1.7rem; }
+.jb-wave__mark.is-out { color: #ffe0a0; box-shadow: 0 0 0 1.5px #d9b26a, 0 0 10px rgba(255, 210, 130, 0.5); }
+.jb-wave__mark.is-down { opacity: 0.35; position: relative; }
+.jb-wave__mark.is-down::after { content: ""; position: absolute; inset: 45% 10% auto; height: 1.5px; background: #e2565c; rotate: -35deg; }
 .jb-foe__hp { display: flex; align-items: center; gap: 0.4rem; margin-top: -0.6rem; font-size: 0.8rem; color: var(--jb-ink); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
 .jb-foe__bar { position: relative; width: clamp(6rem, 12vw, 9rem); height: 0.55rem; border-radius: 999px; background: rgba(10, 6, 20, 0.8); box-shadow: 0 0 0 1px rgba(217, 178, 106, 0.55); overflow: hidden; }
 .jb-foe__bar > span { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #b8323f, #e2565c); transition: width 420ms ease-out; }
@@ -1584,8 +1623,16 @@ html[data-fx="reduced"] .qh__cat--oops { animation: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
   .jb-mote { display: none; }
-  .jb-foe, .jb-dmg, .jb-tile--wrong { animation: none; }
+  .jb-foe, .jb-dmg, .jb-tile--wrong, .jb-foe__struck { animation: none; }
+  /* No shove or melt: the fallen foe and its pool fade out instead. */
+  .jb-foe__fall { animation: jb-fade 300ms ease-out both; }
+  .jb-felled { animation: none; }
+  .jb-foe__ink { animation: none; opacity: 0.35; }
   .jb-card, .jb-attack, .jb-tile { transition: none; }
 }
 html[data-fx="reduced"] .jb-mote { display: none; }
 html[data-fx="reduced"] .jb-foe, html[data-fx="reduced"] .jb-dmg { animation: none; }
+html[data-fx="reduced"] .jb-foe__struck, html[data-fx="reduced"] .jb-felled { animation: none; }
+html[data-fx="reduced"] .jb-foe__fall { animation: jb-fade 300ms ease-out both; }
+html[data-fx="reduced"] .jb-foe__ink { animation: none; opacity: 0.35; }
+@keyframes jb-fade { to { opacity: 0; } }

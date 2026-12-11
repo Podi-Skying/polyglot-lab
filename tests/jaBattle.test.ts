@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assemble, battleMissions, BATTLE_ROUND, damageFor, dealHand, guardianHp, HIT, isNewOrder } from "@/lib/japanese/battle";
+import { advanceFoe, assemble, BATTLE_FOES, BATTLE_LIMIT, battleMissions, damageFor, dealHand, firstFoe, HIT, isNewOrder, strike, waveCleared } from "@/lib/japanese/battle";
 import { canonical, checkSentence, verbSurface } from "@/lib/japanese/sentence";
 import { MISSIONS, missionById } from "@/data/japanese";
 
@@ -45,11 +45,39 @@ describe("particle card battle", () => {
     expect(damageFor(true, 1)).toBe(HIT);
     expect(damageFor(true, 2)).toBeLessThan(HIT);
     expect(damageFor(false, 1)).toBe(0);
-    expect(guardianHp(BATTLE_ROUND)).toBe(HIT * (BATTLE_ROUND - 1));
     const ms = battleMissions(["engine", "particles"], () => 0.3);
-    expect(ms).toHaveLength(BATTLE_ROUND);
-    expect(new Set(ms.map((m) => m.id)).size).toBe(BATTLE_ROUND);
-    expect(ms.filter((m) => m.chapter === "particles").length).toBeGreaterThanOrEqual(3);
-    expect(battleMissions(["engine"], () => 0.3)).toHaveLength(4);
+    expect(ms).toHaveLength(BATTLE_LIMIT);
+    expect(new Set(ms.map((m) => m.id)).size).toBe(BATTLE_LIMIT);
+    expect(ms.filter((m) => m.chapter === "particles").length).toBeGreaterThanOrEqual(Math.ceil(BATTLE_LIMIT / 2));
+    // Only the first chapter open: its missions repeat, never twice in a row.
+    const small = battleMissions(["engine"], () => 0.3);
+    expect(small).toHaveLength(BATTLE_LIMIT);
+    expect(small.every((m, i) => i === 0 || m.id !== small[i - 1].id)).toBe(true);
+    expect(battleMissions([], () => 0.3)).toHaveLength(0);
+  });
+
+  it("each foe falls before the next steps out; the book comes last", () => {
+    expect(BATTLE_FOES.at(-1)!.boss).toBe(true);
+    expect(BATTLE_FOES.filter((f) => f.boss)).toHaveLength(1);
+    // Five clean hits clear the wave, well inside the sentence limit.
+    expect(BATTLE_FOES.reduce((n, f) => n + Math.ceil(f.max / HIT), 0)).toBeLessThan(BATTLE_LIMIT);
+    let s = firstFoe();
+    // A hit on the second try only wounds: the same creature stays.
+    s = advanceFoe(strike(s, damageFor(true, 2)));
+    expect(s).toEqual({ at: 0, hp: BATTLE_FOES[0].max - damageFor(true, 2) });
+    // A miss leaves it standing too.
+    expect(advanceFoe(strike(s, 0))).toEqual(s);
+    s = strike(s, HIT);
+    expect(s.hp).toBe(0);
+    // Damage past 0 does nothing more.
+    expect(strike(s, HIT).hp).toBe(0);
+    s = advanceFoe(s);
+    expect(s).toEqual({ at: 1, hp: BATTLE_FOES[1].max });
+    for (let i = 1; i < BATTLE_FOES.length; i++) {
+      while (s.hp > 0) s = strike(s, HIT);
+      expect(waveCleared(s)).toBe(false);
+      s = advanceFoe(s);
+    }
+    expect(waveCleared(s)).toBe(true);
   });
 });
