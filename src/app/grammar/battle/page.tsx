@@ -10,8 +10,8 @@ import { getDB } from "@/lib/db";
 import { sfx } from "@/lib/sfx";
 import { useQuizText } from "@/components/grammar/useQuizText";
 import { RealmFrame, realmPrimary, realmSecondary } from "@/components/game/ui";
-import { CatExplorer } from "@/components/game/Art";
-import { BossHpBar, CombatStage, ComboBadge, type Beat } from "@/components/battle/CombatHud";
+import { art } from "@/components/game/Art";
+import { BossHpBar, CombatStage, ComboBadge, type Beat, type StageCast } from "@/components/battle/CombatHud";
 import { useGrammarData } from "@/components/grammar/useGrammarData";
 import { BattleTask } from "@/components/grammar/BattleTask";
 import type { AnswerRecord } from "@/components/grammar/MissionTask";
@@ -160,7 +160,8 @@ export default function GrammarBattlePage() {
     return (
       <RealmFrame>
         <div className="realm-rise mx-auto max-w-lg text-center" lang="en">
-          <CatExplorer pose={hp <= 0 ? "victory" : "rest"} className="mx-auto h-40 w-36" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={art(hp <= 0 ? "hero-victory" : "hero-idle")} alt="" aria-hidden draggable={false} className="mx-auto size-40 object-contain" />
           <h1 className="mt-2 text-2xl font-semibold">{hp <= 0 ? T.won : T.survived}</h1>
           <p className="mt-2 text-muted">{fmt(T.summary, { c: firsts, n, d: dealt })}</p>
           {combos > 0 && <p className="mt-1 text-sm text-[var(--gold)]">{fmt(T.combos, { n: combos })}</p>}
@@ -189,7 +190,7 @@ export default function GrammarBattlePage() {
           </span>
         </div>
         <BossHpBar hp={hp} max={battle.hp} label={T.hp} />
-        <CombatStage beat={beat} bossHp={hp / battle.hp} overlay={<ComboBadge combo={streak} multiplier={1} />} />
+        <CombatStage beat={beat} bossHp={hp / battle.hp} overlay={<ComboBadge combo={streak} multiplier={1} />} cast={castFor(index, n)} />
         <StudyTimerBar activeMs={timer.activeMs} status={timer.status} onPause={timer.pause} />
         <section key={`${battleKey}-${index}`} className="realm-rise mt-3 rune-panel rounded-3xl p-5 sm:p-6">
           <BattleTask mission={battle.missions[index]} reading={reading} canSpeak={canSpeak} onAnswer={onAnswer} onHit={onHit} onNext={onNext} last={index + 1 >= n} />
@@ -204,4 +205,11 @@ function learningJa(attempts: CardAttempt[]): Set<string> {
   const by = new Map<string, CardAttempt[]>();
   for (const a of attempts) (by.get(a.cardId) ?? by.set(a.cardId, []).get(a.cardId)!).push(a);
   return new Set([...by].filter(([, rows]) => masteryFor(rows).level < 7).map(([id]) => jaKeyOf(id)!).filter(Boolean));
+}
+
+/** The ink creatures take turns on the early missions; the Silent Book itself guards the last one. */
+const INK_FOES = ["enemy-blot", "enemy-knot", "enemy-moth"];
+const SHIORI = { idle: "hero-idle", attack: "hero-attack", hurt: "hero-hurt" };
+function castFor(index: number, n: number): StageCast {
+  return { hero: SHIORI, foe: index + 1 >= n ? "boss-silent-book" : INK_FOES[index % INK_FOES.length], arena: "bg-ja-battle" };
 }

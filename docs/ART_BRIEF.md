@@ -153,3 +153,15 @@ Blank playing card frame, portrait, rounded corners, thin simple inner line, a t
 - [ ] 色調符合：深藍、黑紫、琥珀燈光
 - [ ] 同一角色的各個姿勢，比例和配色一致
 - [ ] 尺寸正確，主體置中，四周留有空間（動畫位移時不會被切掉）
+
+## 八、進度（2026-12-11）
+
+- **已完成並接進 /grammar/battle**：
+  - 主角シオリ 4 張：hero-idle、hero-attack、hero-hurt、hero-victory。
+  - 墨影 3 隻：enemy-blot、enemy-knot、enemy-moth。
+  - Boss：boss-silent-book。
+  - 對戰背景：bg-ja-battle。
+- **用 ChatGPT 生成**。透明背景用黑底、白底各截一次，再算出 alpha。Boss 那張的棋盤格是畫進圖裡的，改用程式把它去掉。
+- **出場順序**：前面幾關輪流出現三隻墨影，最後一關由沉默之書守關。
+- **-hit 版本先不畫**：被打中的效果沿用現有的 CSS 動畫（震動、變暗）。
+- **還沒做**：bg-ja-rest、四張卡牌圖。卡牌目前用 CSS 畫，效果已經夠用。

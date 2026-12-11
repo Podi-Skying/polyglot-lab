@@ -10,6 +10,8 @@ import { BASE_PATH } from "@/lib/basePath";
  * compressed from the PNG sources that stay on Kai's machine). The seven sin bosses
  * (boss-<sin>, faces in sin-<sin>), cat-retest and gate-seven were generated for Kai with
  * Higgsfield from Kai's designs, in the style of the art above. The stage sigils are SVG.
+ * The Japanese battle cast (hero-*, enemy-*, boss-silent-book, bg-ja-battle) was generated for Kai
+ * with ChatGPT from docs/ART_BRIEF.md.
  */
 
 export const art = (name: string) => `${BASE_PATH}/art/${name}.webp`;
