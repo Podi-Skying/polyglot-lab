@@ -138,45 +138,26 @@ export function ComboBadge({ combo, multiplier }: { combo: number; multiplier: n
 }
 
 /** The two fighters, the floating numbers and whatever sits over the stage (the phase banner). */
-/**
- * Optional painted cast for a stage other than the English archive: the hero's three poses, the foe
- * (by art name) and the arena. Left out, the stage shows the cat explorer and the Forgotten Guardian.
- */
-export type StageCast = { hero: { idle: string; attack: string; hurt: string }; foe: string; arena: string; heroLabel?: string };
-
-export function CombatStage({ beat, bossHp, overlay, cast }: { beat: Beat; bossHp: number; overlay?: ReactNode; cast?: StageCast }) {
+export function CombatStage({ beat, bossHp, overlay }: { beat: Beat; bossHp: number; overlay?: ReactNode }) {
   const T = useCombatText();
   const attacking = beat?.kind === "attack";
   const enemy = beat?.kind === "enemy";
   // The attack and hurt poses swap in mid-beat, so fetch them before the first answer.
-  preload(art(cast ? cast.hero.attack : "cat-attack"), { as: "image" });
-  preload(art(cast ? cast.hero.hurt : "cat-hurt"), { as: "image" });
-  const h = Math.max(0, Math.min(1, bossHp));
+  preload(art("cat-attack"), { as: "image" });
+  preload(art("cat-hurt"), { as: "image" });
   return (
     <div className="relative mt-2 flex h-44 items-end justify-between px-2 pb-1 sm:h-52 sm:px-4">
       {/* The battleground: the moonlit ruined archive with its rune circle, dimmed behind the fighters. */}
       <div className="cb-arena" aria-hidden>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={art(cast?.arena ?? "arena-archive")} alt="" decoding="async" draggable={false} />
+        <img src={art("arena-archive")} alt="" decoding="async" draggable={false} />
       </div>
       <div key={`p${beat?.key ?? 0}`} className={`relative ${attacking ? "cb-lunge" : enemy ? "cb-hurt" : ""}`}>
-        {cast ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={art(attacking ? cast.hero.attack : enemy ? cast.hero.hurt : cast.hero.idle)} alt="" aria-hidden draggable={false} decoding="async" className="size-32 select-none object-contain sm:size-40" />
-        ) : (
-          <CatExplorer pose={attacking ? "attack" : enemy ? "hurt" : "explorer"} className="h-32 w-28 sm:h-40 sm:w-32" />
-        )}
+        <CatExplorer pose={attacking ? "attack" : enemy ? "hurt" : "explorer"} className="h-32 w-28 sm:h-40 sm:w-32" />
       </div>
       {overlay}
-      <div key={cast?.foe ?? "guardian"} className={cast ? "cb-foe" : undefined}>
       <div key={`b${beat?.key ?? 0}`} data-fx-boss className={`relative ${attacking ? "cb-struck" : enemy ? "cb-strike" : ""}`}>
-        {cast ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={art(cast.foe)} alt="" aria-hidden draggable={false} decoding="async" className="size-36 select-none object-contain sm:size-44" style={{ opacity: 0.55 + 0.45 * h, filter: `saturate(${0.5 + 0.5 * h})` }} />
-        ) : (
-          <GuardianArt hp={bossHp} className="size-40 sm:size-48" />
-        )}
-      </div>
+        <GuardianArt hp={bossHp} className="size-40 sm:size-48" />
       </div>
       {attacking && beat.damage > 0 && (
         <span key={`d${beat.key}`} className={`cb-dmg ${beat.multiplier > 1 ? "cb-dmg--crit" : ""}`} aria-hidden>

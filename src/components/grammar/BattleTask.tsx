@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { BookOpen, Clock, CupSoda, Film, Landmark, Languages, Lightbulb, Mail, Swords, TrainFront, User, Users, Utensils, X, type LucideIcon } from "lucide-react";
+import { useMemo, useState, type CSSProperties } from "react";
+import { BookOpen, ChevronsRight, Clock, CupSoda, Film, Landmark, Languages, Lightbulb, Mail, Search, Sparkles, Swords, TrainFront, User, Users, Utensils, X, type LucideIcon } from "lucide-react";
 import { fmt } from "@/i18n";
 import { SpeakButton } from "@/components/game/SayButton";
-import { realmGhost, realmSecondary } from "@/components/game/ui";
+import { art } from "@/components/game/Art";
+import { frame, JbPanel } from "./jaBattleUi";
 import { nounById, type MissionDef, type NounDef } from "@/data/japanese";
 import type { SwappedMission } from "@/lib/japanese/missionSwap";
 import { canonical, checkSentence, renderSentence, verbSurface, type CheckResult, type Part, type Particle, type VerbForm } from "@/lib/japanese/sentence";
@@ -52,6 +53,12 @@ const ICON: Record<NounDef["kind"], LucideIcon> = {
   timeAbs: Clock,
 };
 
+/** Nouns that have a painted picture (public/art/jb-icon-<id>.webp); the rest keep the line icon. */
+const JB_ICONS = new Set<string>([
+  "watashi", "tomodachi", "haha", "sensei", "kinou", "kyou", "ashita", "maiasa", "shichiji", "nichiyoubi", "gakkou", "toshokan",
+  "eki", "ie", "kouen", "sushi", "pan", "mizu", "koohii", "hon", "tegami", "eiga", "nihongo", "densha", "basu",
+]);
+
 const categoryOf = (r: CheckResult): MistakeCategory => (r.issues.find((i) => i.level !== "natural")?.code === "register" ? "natural_expression" : "grammar");
 const formKey = (f: VerbForm) => `${f.polarity}-${f.tense}-${f.politeness}`;
 
@@ -68,8 +75,11 @@ export function BattleTask({
   onHit,
   onNext,
   last,
+  index,
 }: {
   mission: MissionDef;
+  /** "1 / 5", shown on the mission scroll. */
+  index: string;
   reading: Reading;
   canSpeak: boolean;
   onAnswer: (r: AnswerRecord) => Promise<void>;
@@ -184,32 +194,89 @@ export function BattleTask({
   const canAttack = !!assembly && !busy && (building || phase === "combo");
   const done = phase === "hit" || phase === "lost" || phase === "comboDone";
 
+  const fanOf = (i: number, n: number) => ({ "--rot": `${(i - (n - 1) / 2) * 3.2}deg`, "--lift": `${Math.abs(i - (n - 1) / 2) ** 2 * 1.6}px` }) as CSSProperties;
+  const nouns = hand.nouns.filter((id) => !strip.parts.some((p) => p.noun === id));
+  const verbs = hand.verbs.filter((f) => !strip.verb || formKey(f) !== formKey(strip.verb));
+  const total = nouns.length + hand.particles.length + verbs.length;
+
   return (
-    <div>
-      {/* Mission. */}
-      <div className="pcb-mission">
-        <p className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-          <span>{B.mission}</span>
-          <span>{fmt(G.talkingTo, { who: G.listeners[mission.listener] })}</span>
+    <>
+      {/* Mission scroll, top left over the stage. */}
+      <JbPanel className="jb-mission">
+        <p className="flex flex-wrap items-baseline justify-between gap-2">
+          <span className="jb-title">
+            <span lang="ja">任務</span> {index}
+          </span>
+          <span className="text-xs text-[#cbbfa8]">{fmt(G.talkingTo, { who: G.listeners[mission.listener] })}</span>
         </p>
-        <p className="mt-1 text-lg leading-snug font-semibold">{mission.sayEn}</p>
+        <p className="mt-1.5 text-[1.05rem] leading-snug font-semibold">{mission.sayEn}</p>
         {!!(mission as SwappedMission).uses?.length && (
-          <p className="mt-1 text-xs text-[var(--gold)]/80">
+          <p className="mt-1 text-xs text-[var(--gold)]/85">
             your words: <span lang="ja">{(mission as SwappedMission).uses!.map((id) => nounById(id)?.surface).join("、")}</span>
           </p>
         )}
         {hint && building && (
-          <ul className="mt-2 space-y-0.5 text-sm text-text/85">
+          <ul className="mt-2 space-y-0.5 text-sm text-[#efe6d2]/90">
             {hintText(mission, t).map((h) => (
               <li key={h}>{h}</li>
             ))}
           </ul>
         )}
+        {building && !hint && tries === 0 && (
+          <button type="button" onClick={() => setHint(true)} className="jb-pill mt-2.5">
+            <Search className="size-4" aria-hidden />
+            <span lang="ja">ヒント</span>
+            <span className="text-xs opacity-70">Hint</span>
+          </button>
+        )}
+      </JbPanel>
+
+      {/* Feedback: one short line while building, the result card after. */}
+      <div className="jb-feedback" aria-live="polite">
+        {firstIssue && (
+          <JbPanel className="jb-note">
+            <p className="flex items-start gap-2 text-sm">
+              <Lightbulb className="mt-0.5 size-4 shrink-0 text-[var(--gold)]" aria-hidden />
+              <span>
+                <span className="text-[#cbbfa8]">{B.tryAgain}</span> {issueText(firstIssue, mission, t)}
+              </span>
+            </p>
+          </JbPanel>
+        )}
+        {!building && result && (
+          <JbPanel className="jb-note realm-rise">
+            <p className={`text-sm font-semibold ${result.pass ? "text-[#9fe3b0]" : "text-[#f2b8a8]"}`}>{result.pass ? B.hit : B.lost}</p>
+            <p className="jb-jp mt-1 flex items-center gap-2 text-xl" lang="ja">
+              {modelText}
+              {canSpeak && <SpeakButton text={modelText} lang="ja" label={G.speak} />}
+            </p>
+            {result.pass &&
+              result.issues.map((i, k) => (
+                <p key={k} className="mt-1 text-xs text-[#cbbfa8]">
+                  {issueText(i, mission, t)}
+                </p>
+              ))}
+            {phase === "hit" && played.filter((p) => p.particle !== "は").length >= 2 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPhase("combo");
+                  setComboNote(null);
+                }}
+                className="jb-pill mt-2 w-full justify-center"
+              >
+                <Swords className="size-4" aria-hidden />
+                {fmt(B.comboOffer, { n: ORDER_COMBO })}
+              </button>
+            )}
+            {comboNote && <p className="mt-2 text-sm text-[var(--gold)]">{comboNote}</p>}
+          </JbPanel>
+        )}
       </div>
 
-      {/* The sentence strip. */}
-      <div className={`pcb-strip mt-3 ${firstIssue || phase === "lost" ? "realm-hit" : ""}`} role="group" aria-label={B.strip}>
-        {strip.parts.length === 0 && !strip.verb && <p className="pcb-empty">{B.stripEmpty}</p>}
+      {/* The sentence scroll. */}
+      <div className={`jb-strip ${firstIssue || phase === "lost" ? "realm-hit" : ""}`} style={frame("ui-scroll")} role="group" aria-label={B.strip}>
+        {strip.parts.length === 0 && !strip.verb && <p className="jb-strip__empty">{B.stripEmpty}</p>}
         {strip.parts.map((p, i) => {
           const n = nounById(p.noun)!;
           return (
@@ -221,7 +288,7 @@ export function BattleTask({
                   onClick={() => tapPart(i)}
                   aria-pressed={selected === i}
                   aria-label={n.surface}
-                  className={`pcb-chip pcb-chip--noun ${selected === i ? "pcb-chip--selected" : ""} ${wrong.has(p.noun) ? "pcb-chip--wrong" : ""}`}
+                  className={`jb-tile jb-tile--noun ${selected === i ? "jb-tile--selected" : ""} ${wrong.has(p.noun) ? "jb-tile--wrong" : ""}`}
                 >
                   <Jp text={n.surface} kana={n.kana} reading={reading} />
                 </button>
@@ -232,7 +299,7 @@ export function BattleTask({
                 )}
               </span>
               {p.particle && (
-                <button type="button" disabled={!building} onClick={() => clearParticle(i)} className={`pcb-chip pcb-chip--particle ${wrong.has(p.noun) ? "pcb-chip--wrong" : ""}`} aria-label={fmt(B.removeParticle, { p: p.particle })}>
+                <button type="button" disabled={!building} onClick={() => clearParticle(i)} className={`jb-tile jb-tile--particle ${wrong.has(p.noun) ? "jb-tile--wrong" : ""}`} aria-label={fmt(B.removeParticle, { p: p.particle })}>
                   <Jp text={p.particle} reading={reading} particle />
                 </button>
               )}
@@ -240,112 +307,64 @@ export function BattleTask({
           );
         })}
         {strip.verb && (
-          <button type="button" disabled={!building} onClick={() => changed({ ...strip, verb: null })} className="pcb-chip pcb-chip--verb" aria-label={verbSurface({ verb: mission.verb, form: strip.verb }).surface}>
+          <button type="button" disabled={!building} onClick={() => changed({ ...strip, verb: null })} className="jb-tile jb-tile--verb" aria-label={verbSurface({ verb: mission.verb, form: strip.verb }).surface}>
             <VerbText verb={mission.verb} form={strip.verb} reading={reading} />
           </button>
         )}
       </div>
 
-      {/* Feedback: one short line. */}
-      <div aria-live="polite">
-        {firstIssue && (
-          <p className="pcb-hint mt-2">
-            <Lightbulb className="size-4 shrink-0 text-[var(--gold)]" aria-hidden />
-            <span>
-              <span className="text-muted">{B.tryAgain}</span> {issueText(firstIssue, mission, t)}
-            </span>
-          </p>
-        )}
-        {!building && result && (
-          <div className="realm-rise mt-3 space-y-2">
-            <p className={`rounded-xl px-4 py-2.5 text-sm font-medium ${result.pass ? "bg-[var(--success)]/15 text-[var(--success)]" : "bg-[var(--error)]/10"}`}>{result.pass ? B.hit : B.lost}</p>
-            <p className="flex items-center gap-2 rounded-xl bg-black/25 px-4 py-2.5 text-xl" lang="ja">
-              {modelText}
-              {canSpeak && <SpeakButton text={modelText} lang="ja" label={G.speak} />}
-            </p>
-            {result.pass &&
-              result.issues.map((i, k) => (
-                <p key={k} className="rounded-lg bg-white/5 px-3 py-2 text-sm text-muted">
-                  {issueText(i, mission, t)}
-                </p>
-              ))}
-            {phase === "hit" && played.filter((p) => p.particle !== "は").length >= 2 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setPhase("combo");
-                  setComboNote(null);
-                }}
-                className={`${realmSecondary} w-full`}
-              >
-                <Swords className="size-4" aria-hidden />
-                {fmt(B.comboOffer, { n: ORDER_COMBO })}
-              </button>
-            )}
-            {comboNote && <p className="rounded-xl bg-[var(--gold)]/10 px-4 py-2.5 text-sm">{comboNote}</p>}
-          </div>
-        )}
-      </div>
-
-      {/* The hand. */}
-      {building && (
-        <>
-          <p className="mt-4 flex items-center justify-between gap-2 text-xs text-muted">
-            <span>{B.hand}</span>
-            <span className="hidden sm:inline">{B.how}</span>
-          </p>
-          <div className="pcb-hand mt-1.5">
-            {hand.nouns
-              .filter((id) => !strip.parts.some((p) => p.noun === id))
-              .map((id) => {
-                const n = nounById(id)!;
-                const Icon = ICON[n.kind];
-                return (
-                  <button key={id} type="button" onClick={() => playNoun(id)} className="pcb-card pcb-card--noun" aria-label={`${n.surface} · ${n.meaningEn}`}>
-                    <Icon className="size-6 opacity-70" aria-hidden />
-                    <Jp text={n.surface} kana={n.kana} reading={reading} className="text-xl" />
-                    <span className="text-[0.7rem] opacity-70">{n.meaningEn}</span>
-                  </button>
-                );
-              })}
-            {hand.particles.map((p) => (
-              <button key={p} type="button" onClick={() => playParticle(p)} disabled={strip.parts.length === 0} className="pcb-card pcb-card--particle" aria-label={p}>
-                <Jp text={p} reading={reading} particle className="text-2xl" />
+      {/* The hand, fanned out like held cards. The English meaning is a tooltip: the picture comes first. */}
+      <div className="jb-hand" role="group" aria-label={B.hand}>
+        {building && (
+          <>
+            {nouns.map((id, k) => {
+              const n = nounById(id)!;
+              const Icon = ICON[n.kind];
+              return (
+                <button key={id} type="button" onClick={() => playNoun(id)} className="jb-card jb-card--noun" style={{ ...fanOf(k, total), backgroundImage: `url(${art("card-ja-noun")})` }} aria-label={`${n.surface} · ${n.meaningEn}`} title={n.meaningEn}>
+                  {JB_ICONS.has(id) ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={art(`jb-icon-${id}`)} alt="" aria-hidden draggable={false} className="jb-card__pic" />
+                  ) : (
+                    <Icon className="size-7 opacity-70" aria-hidden />
+                  )}
+                  <Jp text={n.surface} kana={n.kana} reading={reading} className="jb-jp text-lg" />
+                </button>
+              );
+            })}
+            {hand.particles.map((p, k) => (
+              <button key={p} type="button" onClick={() => playParticle(p)} disabled={strip.parts.length === 0} className="jb-card jb-card--particle" style={{ ...fanOf(nouns.length + k, total), backgroundImage: `url(${art("card-ja-particle")})` }} aria-label={p}>
+                <Jp text={p} reading={reading} particle className="jb-jp text-3xl" />
               </button>
             ))}
-            {hand.verbs
-              .filter((f) => !strip.verb || formKey(f) !== formKey(strip.verb))
-              .map((f) => (
-                <button key={formKey(f)} type="button" onClick={() => playVerb(f)} className="pcb-card pcb-card--verb" aria-label={verbSurface({ verb: mission.verb, form: f }).surface}>
-                  <Swords className="size-5 opacity-60" aria-hidden />
-                  <VerbText verb={mission.verb} form={f} reading={reading} className="text-lg" />
-                </button>
-              ))}
-          </div>
-          <p className="mt-1.5 text-xs text-muted sm:hidden">{B.how}</p>
-        </>
-      )}
-
-      {/* Bottom bar: Hint on the left, Attack at the bottom right. */}
-      <div className="mt-4 flex items-center justify-end gap-2">
-        {building && !hint && tries === 0 && (
-          <button type="button" onClick={() => setHint(true)} className={`${realmGhost} mr-auto`}>
-            <Lightbulb className="size-4" aria-hidden />
-            {B.hint}
-          </button>
+            {verbs.map((f, k) => (
+              <button key={formKey(f)} type="button" onClick={() => playVerb(f)} className="jb-card jb-card--verb" style={{ ...fanOf(nouns.length + hand.particles.length + k, total), backgroundImage: `url(${art("card-ja-verb")})` }} aria-label={verbSurface({ verb: mission.verb, form: f }).surface}>
+                <Sparkles className="size-5 opacity-60" aria-hidden />
+                <VerbText verb={mission.verb} form={f} reading={reading} className="jb-jp text-base" />
+              </button>
+            ))}
+          </>
         )}
+      </div>
+
+      {/* Attack: the gold badge at the bottom right (Next once the guardian has answered). */}
+      <div className="jb-attack-slot">
         {done ? (
-          <button type="button" onClick={() => onNext(tries === 1 && !!result?.pass)} className="pcb-attack" autoFocus>
-            {last ? B.finish : B.next}
+          <button type="button" onClick={() => onNext(tries === 1 && !!result?.pass)} className="jb-attack" style={{ backgroundImage: `url(${art("ui-attack")})` }} autoFocus>
+            <ChevronsRight className="size-7" aria-hidden />
+            <span className="jb-attack__label">{last ? B.finish : B.next}</span>
           </button>
         ) : (
-          <button type="button" onClick={() => void attack()} disabled={!canAttack} className="pcb-attack">
-            <Swords className="size-6" aria-hidden />
-            {B.attack}
+          <button type="button" onClick={() => void attack()} disabled={!canAttack} className="jb-attack" style={{ backgroundImage: `url(${art("ui-attack")})` }}>
+            <Swords className="size-7" aria-hidden />
+            <span className="jb-attack__label">
+              <span lang="ja" className="jb-jp">攻撃</span>
+              <span className="block text-[0.7rem] font-normal opacity-75">{B.attack}</span>
+            </span>
           </button>
         )}
       </div>
-    </div>
+    </>
   );
 }
 

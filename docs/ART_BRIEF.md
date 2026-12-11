@@ -164,7 +164,13 @@ Blank playing card frame, portrait, rounded corners, thin simple inner line, a t
 - **用 ChatGPT 生成**。透明背景用黑底、白底各截一次，再算出 alpha。Boss 那張的棋盤格是畫進圖裡的，改用程式把它去掉。
 - **出場順序**：前面幾關輪流出現三隻墨影，最後一關由沉默之書守關。
 - **-hit 版本先不畫**：被打中的效果沿用現有的 CSS 動畫（震動、變暗）。
-- **還沒做**：bg-ja-rest、四張卡牌圖。卡牌目前用 CSS 畫，效果已經夠用。
+- **還沒做**：bg-ja-rest。
+- **介面美術（2026-12-11，Kai 選 A+B）**：原本第六節說「卡牌、框用 CSS 做」，這次改成圖片，因為純 CSS 看起來太制式（分析見 `docs/GAME_UI_ANALYSIS.md`）。
+  - `ui-frame`：金框面板，640×640，用 9-slice（CSS border-image）拉伸，中間半透明。
+  - `ui-scroll`：句子卷軸，1200×149，也是 9-slice，兩端的花飾不拉伸。
+  - `card-ja-noun`、`card-ja-particle`、`card-ja-verb`、`card-ja-back`：卡框，360×480；文字和圖都用程式疊上去，卡框本身不含字。
+  - `ui-attack`：圓形攻擊徽章，400×400，中間留空放「攻撃」。
+  - `jb-icon-<名詞 id>`：25 個名詞的小插畫，160×160。兩張圖鑑表生成後用程式切開。私＝小燈籠（呼應シオリ）。圖裡沒有任何文字或數字。
 
 ## 九、シオリ三視圖（2026-12-11）
 

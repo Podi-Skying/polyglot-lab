@@ -3,21 +3,21 @@
 import { Loading } from "@/components/ui/Loading";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { X } from "lucide-react";
+import { Swords, X } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { fmt } from "@/i18n";
+import { fmt, useI18n } from "@/i18n";
 import { getDB } from "@/lib/db";
 import { sfx } from "@/lib/sfx";
 import { useQuizText } from "@/components/grammar/useQuizText";
-import { RealmFrame, realmPrimary, realmSecondary } from "@/components/game/ui";
+import { RealmFrame, realmPrimary } from "@/components/game/ui";
 import { art } from "@/components/game/Art";
-import { BossHpBar, CombatStage, ComboBadge, type Beat, type StageCast } from "@/components/battle/CombatHud";
+import type { Beat } from "@/components/battle/CombatHud";
+import { JbHelp, JbPanel, JbScreen, JbStage, JbTimer } from "@/components/grammar/jaBattleUi";
 import { useGrammarData } from "@/components/grammar/useGrammarData";
 import { BattleTask } from "@/components/grammar/BattleTask";
 import type { AnswerRecord } from "@/components/grammar/MissionTask";
 import { ReadingToggles, useJaReading } from "@/components/grammar/useJaReading";
 import { useJaVoice } from "@/components/grammar/useJaVoice";
-import { StudyTimerBar } from "@/components/learning/StudyTimerBar";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
 import { IDLE_AFTER_MS } from "@/lib/evidence/timer";
 import { recordGrammarAnswer, saveGrammarMistake } from "@/lib/db/grammar";
@@ -62,6 +62,7 @@ export default function GrammarBattlePage() {
   const wordAttempts = useLiveQuery(() => getDB().cardAttempts.where("cardId").startsWith(`theme-${JA_VOCAB_THEME}-`).toArray(), []);
   const { canSpeak } = useJaVoice();
   const [reading, setReading] = useJaReading();
+  const timerNote = useI18n().t.learn.evidence.timerNote;
 
   const [battle, setBattle] = useState<{ missions: MissionDef[]; hp: number } | null>(null);
   const [started, setStarted] = useState(false);
@@ -137,66 +138,77 @@ export default function GrammarBattlePage() {
   const n = battle.missions.length;
   const over = hp <= 0 || index >= n;
 
+  const help = <JbHelp title={T.title} rules={T.rules} />;
+
   if (!started)
     return (
-      <RealmFrame backdrop={false}>
-        <div className="realm-rise mx-auto max-w-xl rune-panel rounded-3xl p-5 sm:p-6" lang="en">
-          <h1 className="font-display text-2xl">{T.title}</h1>
-          <p className="mt-2 text-sm text-text/85">{T.intro}</p>
-          <ul className="mt-4 space-y-1.5 text-sm">
+      <JbScreen grid={false}>
+        <JbPanel as="section" className="jb-dialog realm-rise">
+          <h1 className="jb-heading">
+            <span lang="ja" className="jb-jp">助詞バトル</span>
+            <span className="block text-base font-normal text-[#cbbfa8]">{T.title}</span>
+          </h1>
+          <p className="mt-3 text-sm text-[#efe6d2]/90">{T.intro}</p>
+          <ul className="jb-rules mt-3">
             {T.rules.map((r) => (
-              <li key={r} className="rounded-lg bg-black/25 px-3 py-2">{r}</li>
+              <li key={r}>{r}</li>
             ))}
           </ul>
-          <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-            <button type="button" className={`${realmPrimary} flex-1`} onClick={() => setStarted(true)}>{T.start}</button>
-            <Link href="/grammar/" className={realmSecondary}>{T.back}</Link>
+          <div className="mt-5 flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
+            <Link href="/grammar/" className="jb-pill">
+              {T.back}
+            </Link>
+            <button type="button" className="jb-attack jb-attack--inline" style={{ backgroundImage: `url(${art("ui-attack")})` }} onClick={() => setStarted(true)}>
+              <Swords className="size-6" aria-hidden />
+              <span className="jb-attack__label">{T.start}</span>
+            </button>
           </div>
-        </div>
-      </RealmFrame>
+        </JbPanel>
+      </JbScreen>
     );
 
   if (over)
     return (
-      <RealmFrame>
-        <div className="realm-rise mx-auto max-w-lg text-center" lang="en">
+      <JbScreen grid={false}>
+        <JbPanel as="section" className="jb-dialog realm-rise text-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={art(hp <= 0 ? "hero-victory" : "hero-idle")} alt="" aria-hidden draggable={false} className="mx-auto size-40 object-contain" />
-          <h1 className="mt-2 text-2xl font-semibold">{hp <= 0 ? T.won : T.survived}</h1>
-          <p className="mt-2 text-muted">{fmt(T.summary, { c: firsts, n, d: dealt })}</p>
+          <img src={art(hp <= 0 ? "hero-victory" : "hero-idle")} alt="" aria-hidden draggable={false} className="mx-auto -mt-2 size-36 object-contain" />
+          <h1 className="jb-heading mt-1">{hp <= 0 ? T.won : T.survived}</h1>
+          <p className="mt-2 text-[#efe6d2]/90">{fmt(T.summary, { c: firsts, n, d: dealt })}</p>
           {combos > 0 && <p className="mt-1 text-sm text-[var(--gold)]">{fmt(T.combos, { n: combos })}</p>}
-          <p className="mt-3 text-sm text-muted">{T.keep}</p>
-          <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
-            <button type="button" className={realmPrimary} onClick={() => setBattleKey((k) => k + 1)}>{T.again}</button>
-            <Link href="/grammar/" className={realmSecondary}>{T.back}</Link>
+          <p className="mt-3 text-sm text-[#cbbfa8]">{T.keep}</p>
+          <div className="mt-5 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
+            <Link href="/grammar/" className="jb-pill">
+              {T.back}
+            </Link>
+            <button type="button" className="jb-attack jb-attack--inline" style={{ backgroundImage: `url(${art("ui-attack")})` }} onClick={() => setBattleKey((k) => k + 1)}>
+              <Swords className="size-6" aria-hidden />
+              <span className="jb-attack__label">{T.again}</span>
+            </button>
           </div>
-        </div>
-      </RealmFrame>
+        </JbPanel>
+      </JbScreen>
     );
 
   return (
-    <RealmFrame backdrop={false}>
-      <div className="mx-auto max-w-2xl" lang="en">
-        <div className="mb-3 flex items-center justify-between gap-3 text-sm text-muted">
-          <span className="flex items-center gap-1">
-            <Link href="/grammar/" aria-label={T.leave} title={T.leave} className="-ml-2 inline-flex size-11 items-center justify-center rounded-full hover:bg-white/5 hover:text-text">
-              <X className="size-5" aria-hidden />
-            </Link>
-            {T.title}
-          </span>
-          <span className="flex items-center gap-3">
-            <ReadingToggles reading={reading} onChange={setReading} kanaLabel={G.furigana} romajiLabel={G.romaji} />
-            <span className="tabular-nums">{fmt(T.of, { i: index + 1, n })}</span>
-          </span>
-        </div>
-        <BossHpBar hp={hp} max={battle.hp} label={T.hp} />
-        <CombatStage beat={beat} bossHp={hp / battle.hp} overlay={<ComboBadge combo={streak} multiplier={1} />} cast={castFor(index, n)} />
-        <StudyTimerBar activeMs={timer.activeMs} status={timer.status} onPause={timer.pause} />
-        <section key={`${battleKey}-${index}`} className="realm-rise mt-3 rune-panel rounded-3xl p-5 sm:p-6">
-          <BattleTask mission={battle.missions[index]} reading={reading} canSpeak={canSpeak} onAnswer={onAnswer} onHit={onHit} onNext={onNext} last={index + 1 >= n} />
-        </section>
-      </div>
-    </RealmFrame>
+    <JbScreen>
+      <header className="jb-top">
+        <span className="jb-plate">
+          <Link href="/grammar/" aria-label={T.leave} title={T.leave} className="jb-chip jb-chip--icon">
+            <X className="size-5" aria-hidden />
+          </Link>
+          <span lang="ja" className="jb-jp hidden whitespace-nowrap min-[420px]:inline">助詞バトル</span>
+          <span className="hidden text-xs text-[#cbbfa8] lg:inline">{T.title}</span>
+        </span>
+        <span className="flex items-center gap-2">
+          <ReadingToggles reading={reading} onChange={setReading} kanaLabel={G.furigana} romajiLabel={G.romaji} />
+          <JbTimer activeMs={timer.activeMs} status={timer.status} onPause={timer.pause} note={timerNote} />
+          {help}
+        </span>
+      </header>
+      <JbStage foe={foeFor(index, n)} hp={hp} max={battle.hp} hpLabel={T.hp} beat={beat?.kind === "attack" ? beat : null} combo={streak} />
+      <BattleTask key={`${battleKey}-${index}`} mission={battle.missions[index]} index={fmt(T.of, { i: index + 1, n })} reading={reading} canSpeak={canSpeak} onAnswer={onAnswer} onHit={onHit} onNext={onNext} last={index + 1 >= n} />
+    </JbScreen>
   );
 }
 
@@ -209,7 +221,4 @@ function learningJa(attempts: CardAttempt[]): Set<string> {
 
 /** The ink creatures take turns on the early missions; the Silent Book itself guards the last one. */
 const INK_FOES = ["enemy-blot", "enemy-knot", "enemy-moth"];
-const SHIORI = { idle: "hero-idle", attack: "hero-attack", hurt: "hero-hurt" };
-function castFor(index: number, n: number): StageCast {
-  return { hero: SHIORI, foe: index + 1 >= n ? "boss-silent-book" : INK_FOES[index % INK_FOES.length], arena: "bg-ja-battle" };
-}
+const foeFor = (index: number, n: number) => (index + 1 >= n ? "boss-silent-book" : INK_FOES[index % INK_FOES.length]);
