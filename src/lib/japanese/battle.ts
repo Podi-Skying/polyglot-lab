@@ -256,3 +256,28 @@ export function discardPlayed(p: Piles, played: Part[]): Piles {
   const left = without(p.hand, hand);
   return { ...p, hand, discard: [...p.discard, ...left] };
 }
+
+/* ---------------------------------------------------------------------------------------------------------
+ * Intent (docs/CARD_BATTLE_MECHANICS.md 三-3): each foe shows what its sentence turns on before you build it,
+ * a category, never the answer. Lanterns (三-4): Shiori has three; a sentence missed twice puts one out.
+ * The Silent Book's move: it blots out the pictures on the noun cards, so its sentences are read from the words.
+ * --------------------------------------------------------------------------------------------------------- */
+
+export type Intent = "with" | "toward" | "place" | "link" | "past" | "not" | "object" | "subject" | "topic";
+
+/** The one thing a sentence turns on, rarest first: と, に／へ, で, の, then the verb form, then を, が, は. */
+export function intentOf(m: MissionDef): Intent {
+  const model = canonical(m);
+  const has = (p: string) => model.parts.some((x) => x.particle === p);
+  if (has("と")) return "with";
+  if (has("に") || has("へ")) return "toward";
+  if (has("で")) return "place";
+  if (has("の")) return "link";
+  if (model.form.tense === "past") return "past";
+  if (model.form.polarity === "negative") return "not";
+  if (has("を")) return "object";
+  if (has("が")) return "subject";
+  return "topic";
+}
+
+export const LANTERNS = 3;

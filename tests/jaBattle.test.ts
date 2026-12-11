@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advanceFoe, assemble, buildDeck, cardsFor, dealFor, discardPlayed, HAND_SIZE, without, BATTLE_FOES, BATTLE_LIMIT, battleMissions, damageFor, dealHand, firstFoe, HIT, isNewOrder, strike, waveCleared } from "@/lib/japanese/battle";
+import { intentOf, advanceFoe, assemble, buildDeck, cardsFor, dealFor, discardPlayed, HAND_SIZE, without, BATTLE_FOES, BATTLE_LIMIT, battleMissions, damageFor, dealHand, firstFoe, HIT, isNewOrder, strike, waveCleared } from "@/lib/japanese/battle";
 import { canonical, checkSentence, verbSurface } from "@/lib/japanese/sentence";
 import { MISSIONS, missionById } from "@/data/japanese";
 
@@ -100,6 +100,19 @@ describe("particle card battle", () => {
         piles = discardPlayed(piles, canonical(m).parts);
         expect(piles.hand).toEqual(without(before, cardsFor(m)));
       }
+    }
+  });
+
+  it("every foe shows an intent that matches its sentence", () => {
+    for (const m of MISSIONS) {
+      const i = intentOf(m);
+      const model = canonical(m);
+      const ps = model.parts.map((p) => p.particle);
+      if (i === "with") expect(ps).toContain("と");
+      if (i === "toward") expect(ps.some((p) => p === "に" || p === "へ")).toBe(true);
+      if (i === "place") expect(ps).toContain("で");
+      if (i === "past") expect(model.form.tense).toBe("past");
+      if (i === "object") expect(ps).toContain("を");
     }
   });
 });

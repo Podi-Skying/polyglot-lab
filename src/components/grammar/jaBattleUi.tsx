@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, type CSSProperties, type ReactNode } from "react";
-import { BookOpen, CircleHelp, Hourglass, Pause, Play, Skull, X } from "lucide-react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { Ban, BookOpen, CircleHelp, Crosshair, Droplet, Flame, History, Hourglass, Link2, MapPin, MessageCircle, Navigation, Pause, Play, Skull, UserRound, Users, X, type LucideIcon } from "lucide-react";
 import { Shippori_Mincho } from "next/font/google";
 import { art } from "@/components/game/Art";
 import type { TimerStatus } from "@/lib/evidence/timer";
+import type { Intent } from "@/lib/japanese/battle";
 
 /*
  * The particle battle's game screen (2026-12-11 redesign, docs/GAME_UI_ANALYSIS.md): one painted scene
@@ -42,7 +43,32 @@ export function JbPanel({ children, className = "", as: Tag = "div" }: { childre
   );
 }
 
-const HERO = { idle: "hero-idle", attack: "hero-attack", victory: "hero-victory" };
+const HERO = { idle: "hero-idle", attack: "hero-attack", hurt: "hero-hurt", victory: "hero-victory" };
+
+/** What a foe's sentence turns on, shown over its head before you build (a category, never the answer). */
+const INTENT: Record<Intent | "ink", { Icon: LucideIcon; label: string }> = {
+  with: { Icon: Users, label: "With someone" },
+  toward: { Icon: Navigation, label: "To a place or person" },
+  place: { Icon: MapPin, label: "Where it happens" },
+  link: { Icon: Link2, label: "Whose" },
+  past: { Icon: History, label: "Already happened" },
+  not: { Icon: Ban, label: "Doesn't happen" },
+  object: { Icon: Crosshair, label: "What it acts on" },
+  subject: { Icon: UserRound, label: "Who does it" },
+  topic: { Icon: MessageCircle, label: "What it's about" },
+  ink: { Icon: Droplet, label: "Ink: the pictures are blotted out" },
+};
+
+/** Shiori's lanterns in the top bar: a sentence missed twice puts one out. */
+export function JbLanterns({ lit, total, label }: { lit: number; total: number; label: string }) {
+  return (
+    <p className="jb-lanterns" aria-label={`${label}: ${lit} / ${total}`} title={label}>
+      {Array.from({ length: total }, (_, i) => (
+        <Flame key={i} className={`size-4 ${i < lit ? "is-lit" : ""}`} aria-hidden />
+      ))}
+    </p>
+  );
+}
 
 /** The wave as a row of marks: one per foe, the fallen ones struck through, the one that is out lit. */
 export function JbWave({ label, felled, foes }: { label: string; felled: number; foes: readonly { boss: boolean }[] }) {
@@ -68,7 +94,9 @@ export function JbStage({
   max,
   hpLabel,
   beat,
+  hurt,
   combo,
+  intents,
 }: {
   foe: string;
   boss: boolean;
@@ -76,15 +104,27 @@ export function JbStage({
   max: number;
   hpLabel: string;
   beat: { key: number; damage: number } | null;
+  /** Bumped when a foe strikes back (a sentence missed twice): Shiori flinches and a lantern goes out. */
+  hurt: number;
   combo: number;
+  /** What the foe's sentence turns on (and the book's ink move), shown over its head. */
+  intents: (Intent | "ink")[];
 }) {
   const attacking = !!beat;
   const h = Math.max(0, Math.min(1, hp / max));
   const down = hp <= 0;
-  const hero = down && boss ? HERO.victory : attacking ? HERO.attack : HERO.idle;
+  const [seenHurt, setSeenHurt] = useState(hurt);
+  const flinch = hurt !== seenHurt;
+  // The flinch pose holds for a moment (no animation end to wait for when motion is reduced).
+  useEffect(() => {
+    if (!flinch) return;
+    const t = setTimeout(() => setSeenHurt(hurt), 900);
+    return () => clearTimeout(t);
+  }, [flinch, hurt]);
+  const hero = down && boss ? HERO.victory : attacking ? HERO.attack : flinch ? HERO.hurt : HERO.idle;
   return (
     <div className="jb-stage" aria-hidden={false}>
-      <div key={`p${beat?.key ?? 0}`} className={`jb-hero ${attacking ? "cb-lunge" : ""}`}>
+      <div key={`p${beat?.key ?? 0}-${hurt}`} className={`jb-hero ${attacking ? "cb-lunge" : flinch ? "cb-hurt" : ""}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={art(hero)} alt="" aria-hidden draggable={false} decoding="async" />
         {combo >= 2 && (
@@ -94,6 +134,19 @@ export function JbStage({
         )}
       </div>
       <div key={foe} className={`jb-foe ${boss ? "jb-foe--boss" : ""} ${down ? "is-down" : ""}`}>
+        {!down && (
+          <p className="jb-intent">
+            {intents.map((i) => {
+              const { Icon, label } = INTENT[i];
+              return (
+                <span key={i} className={`jb-intent__chip ${i === "ink" ? "jb-intent__chip--ink" : ""}`} title={label}>
+                  <Icon className="size-4" aria-hidden />
+                  <span>{label}</span>
+                </span>
+              );
+            })}
+          </p>
+        )}
         <div key={`b${beat?.key ?? 0}`} className={down ? "jb-foe__fall" : attacking ? "jb-foe__struck" : ""}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={art(foe)} alt="" aria-hidden draggable={false} decoding="async" style={{ opacity: down ? undefined : 0.6 + 0.4 * h }} />

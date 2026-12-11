@@ -1620,13 +1620,27 @@ html[data-fx="reduced"] .qh__cat--oops { animation: none !important; }
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9), 0 0 18px rgba(255, 200, 120, 0.5); animation: jb-felled 1600ms ease-out 500ms both; pointer-events: none;
 }
 @keyframes jb-felled { from { opacity: 0; transform: translateY(10px) scale(0.9); } 30% { opacity: 1; transform: none; } 80% { opacity: 1; } to { opacity: 0.85; transform: translateY(-6px); } }
+/* Intent: what the foe's sentence turns on, over its head. The book's ink move is a darker chip. */
+.jb-intent { position: absolute; top: 8%; left: 50%; translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 0.25rem; z-index: 1; animation: jb-intent-in 400ms ease-out 450ms both; }
+@keyframes jb-intent-in { from { opacity: 0; transform: translateY(6px); } }
+.jb-intent__chip {
+  display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; padding: 0.2rem 0.65rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+  background: rgba(20, 12, 36, 0.82); color: #ffe0a0; box-shadow: 0 0 0 1px rgba(217, 178, 106, 0.7), 0 4px 10px rgba(0, 0, 0, 0.5);
+}
+.jb-intent__chip--ink { color: #e8dcf8; background: rgba(8, 4, 16, 0.9); box-shadow: 0 0 0 1px rgba(160, 130, 220, 0.7), 0 4px 10px rgba(0, 0, 0, 0.5); }
+/* The book's ink over a noun card's picture. */
+.jb-card__blot { width: 58%; aspect-ratio: 1; border-radius: 46% 54% 40% 60% / 52% 44% 56% 48%; background: radial-gradient(circle at 40% 38%, #2a1d3e, #0d0816 70%); box-shadow: 6px 8px 0 -3px #0d0816, -5px 6px 0 -4px #1a1028; }
+/* Shiori's lanterns in the top bar. */
+.jb-lanterns { display: inline-flex; align-items: center; gap: 0.1rem; margin-left: 0.4rem; padding: 0.15rem 0.4rem; border-radius: 999px; background: rgba(10, 6, 20, 0.55); color: rgba(203, 191, 168, 0.35); }
+.jb-lanterns svg { width: 1.25rem; height: 1.25rem; }
+.jb-lanterns .is-lit { color: #ffc46b; fill: rgba(255, 196, 107, 0.45); filter: drop-shadow(0 0 4px rgba(255, 190, 100, 0.8)); }
 /* The wave in the top bar: one mark per foe, struck through once fallen. */
 .jb-wave { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: 0.3rem; }
 .jb-wave__mark {
-  display: inline-flex; width: 1.4rem; height: 1.4rem; align-items: center; justify-content: center; border-radius: 999px;
+  display: inline-flex; width: 1.6rem; height: 1.6rem; align-items: center; justify-content: center; border-radius: 999px;
   background: rgba(10, 6, 20, 0.6); color: #cbbfa8; box-shadow: 0 0 0 1px rgba(217, 178, 106, 0.45); transition: opacity 300ms, box-shadow 300ms;
 }
-.jb-wave__mark--boss { width: 1.7rem; height: 1.7rem; }
+.jb-wave__mark--boss { width: 1.9rem; height: 1.9rem; }
 .jb-wave__mark.is-out { color: #ffe0a0; box-shadow: 0 0 0 1.5px #d9b26a, 0 0 10px rgba(255, 210, 130, 0.5); }
 .jb-wave__mark.is-down { opacity: 0.35; position: relative; }
 .jb-wave__mark.is-down::after { content: ""; position: absolute; inset: 45% 10% auto; height: 1.5px; background: #e2565c; rotate: -35deg; }
@@ -1645,6 +1659,7 @@ html[data-fx="reduced"] .qh__cat--oops { animation: none !important; }
   .jb-felled { animation: none; }
   .jb-foe__ink { animation: none; opacity: 0.35; }
   .jb-card--drawn { animation: none; }
+  .jb-intent { animation: none; }
   .jb-card, .jb-attack, .jb-tile { transition: none; }
 }
 html[data-fx="reduced"] .jb-mote { display: none; }

@@ -83,6 +83,8 @@ export function BattleTask({
   foeDown,
   held,
   fresh,
+  inked,
+  onBlocked,
   piles,
   index,
 }: {
@@ -105,6 +107,10 @@ export function BattleTask({
   fresh: CardKey[];
   /** How many cards are left in the deck and the discard pile. */
   piles: { draw: number; discard: number };
+  /** The Silent Book has blotted out the pictures: noun cards show only the word. */
+  inked: boolean;
+  /** The sentence was missed twice: the foe strikes back. */
+  onBlocked: () => void;
 }) {
   const t = useQuizText();
   const G = t.grammar;
@@ -205,7 +211,10 @@ export function BattleTask({
       setPlayed(strip.parts);
       setPhase("hit");
       onHit(damageFor(true, n), "hit");
-    } else if (n >= 2) setPhase("lost");
+    } else if (n >= 2) {
+      setPhase("lost");
+      onBlocked();
+    }
     setBusy(false);
   };
 
@@ -357,7 +366,9 @@ export function BattleTask({
               const Icon = ICON[n.kind];
               return (
                 <button key={key} type="button" onClick={() => playNoun(id)} className={`jb-card jb-card--noun ${drawn ? "jb-card--drawn" : ""}`} style={{ ...fanOf(k, total), "--i": k, backgroundImage: `url(${art("card-ja-noun")})` } as CSSProperties} aria-label={`${n.surface} · ${n.meaningEn}`} title={n.meaningEn}>
-                  {JB_ICONS.has(id) ? (
+                  {inked ? (
+                    <span className="jb-card__blot" aria-hidden />
+                  ) : JB_ICONS.has(id) ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={art(`jb-icon-${id}`)} alt="" aria-hidden draggable={false} className="jb-card__pic" />
                   ) : (
