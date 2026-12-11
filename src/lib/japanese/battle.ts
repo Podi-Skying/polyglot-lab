@@ -141,3 +141,118 @@ export function battleMissions(open: ChapterDef["id"][], random: () => number = 
   }
   return out;
 }
+
+/* ---------------------------------------------------------------------------------------------------------
+ * The deck (docs/CARD_BATTLE_MECHANICS.md 三-2): noun and particle cards live in one deck for the whole battle.
+ * The hand holds HAND_SIZE of them and carries over from foe to foe; the cards a sentence used go to the
+ * discard pile and the hand refills from the deck (the discard pile is shuffled back when the deck runs out).
+ * Verb cards come with each foe (its verb in the right form and wrong ones) and leave with it.
+ * Every sentence stays solvable: the cards the model answer needs are drawn first, from the deck or, if they
+ * are all in the discard pile, from there, so the learner always sees one sentence that works.
+ * --------------------------------------------------------------------------------------------------------- */
+
+/** A card in the deck: "n:<noun id>" or "p:<particle>". */
+export type CardKey = `n:${string}` | `p:${Particle}`;
+export const HAND_SIZE = 7;
+
+export interface Piles {
+  draw: CardKey[];
+  hand: CardKey[];
+  discard: CardKey[];
+}
+
+const nKey = (id: string): CardKey => `n:${id}`;
+const pKey = (p: Particle): CardKey => `p:${p}`;
+export const nounOf = (k: CardKey) => (k.startsWith("n:") ? k.slice(2) : null);
+export const particleOf = (k: CardKey) => (k.startsWith("p:") ? (k.slice(2) as Particle) : null);
+
+/** The cards a mission's model answer uses (one per noun, one per particle it wears). */
+export function cardsFor(m: MissionDef): CardKey[] {
+  return canonical(m).parts.flatMap((p) => [nKey(p.noun), ...(p.particle ? [pKey(p.particle as Particle)] : [])]);
+}
+
+/** Takes one of each key out of a list (a multiset difference). */
+export function without(list: CardKey[], take: CardKey[]): CardKey[] {
+  const out = [...list];
+  for (const k of take) {
+    const i = out.indexOf(k);
+    if (i >= 0) out.splice(i, 1);
+  }
+  return out;
+}
+
+const shuffleWith = <T,>(xs: T[], random: () => number) => {
+  const out = [...xs];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+};
+
+/**
+ * The battle's deck: every noun the missions use or offer as a distractor, plus 私; and the particles of the
+ * open chapters, は and を three times, the rest twice (several sentences in a row use them).
+ */
+export function buildDeck(missions: MissionDef[], open: ChapterDef["id"][], random: () => number = Math.random): Piles {
+  const nouns = new Set<string>(["watashi"]);
+  for (const m of missions) {
+    for (const id of [...Object.values(m.roles), ...m.distractors]) if (nounById(id)) nouns.add(id);
+  }
+  const particles = new Set<Particle>();
+  for (const c of open) for (const p of CHAPTER_PARTICLES[c] ?? []) if (p) particles.add(p as Particle);
+  for (const m of missions) for (const p of canonical(m).parts) if (p.particle) particles.add(p.particle as Particle);
+  const deck: CardKey[] = [...nouns].map(nKey);
+  for (const p of particles) for (let i = 0; i < (p === "は" || p === "を" ? 3 : 2); i++) deck.push(pKey(p));
+  return { draw: shuffleWith(deck, random), hand: [], discard: [] };
+}
+
+/** Draws one card from the top of the deck, shuffling the discard pile back in when the deck is empty. */
+function drawOne(p: Piles, random: () => number): Piles {
+  let { draw, discard } = p;
+  if (!draw.length) {
+    draw = shuffleWith(discard, random);
+    discard = [];
+  }
+  if (!draw.length) return p;
+  return { draw: draw.slice(1), hand: [...p.hand, draw[0]], discard };
+}
+
+/**
+ * The hand for the next foe: first the cards its sentence needs that aren't in hand (found in the deck, or
+ * the discard pile), then refill to HAND_SIZE from the top of the deck. If the needed cards push the hand
+ * past HAND_SIZE, the oldest cards the sentence doesn't need fade back into the discard pile.
+ */
+export function dealFor(p: Piles, m: MissionDef, random: () => number = Math.random): Piles {
+  const need = cardsFor(m);
+  let piles: Piles = { draw: [...p.draw], hand: [...p.hand], discard: [...p.discard] };
+  for (const k of without(need, piles.hand)) {
+    const inDraw = piles.draw.indexOf(k);
+    if (inDraw >= 0) {
+      piles = { ...piles, draw: piles.draw.filter((_, i) => i !== inDraw), hand: [...piles.hand, k] };
+      continue;
+    }
+    const inDiscard = piles.discard.indexOf(k);
+    if (inDiscard >= 0) piles = { ...piles, discard: piles.discard.filter((_, i) => i !== inDiscard), hand: [...piles.hand, k] };
+    else piles = { ...piles, hand: [...piles.hand, k] }; // a card the deck never had (a swapped-in word): it joins the hand
+  }
+  while (piles.hand.length < HAND_SIZE) {
+    const next = drawOne(piles, random);
+    if (next.hand.length === piles.hand.length) break;
+    piles = next;
+  }
+  if (piles.hand.length > HAND_SIZE) {
+    const spare = without(piles.hand, need);
+    const drop = spare.slice(0, piles.hand.length - HAND_SIZE);
+    piles = { ...piles, hand: without(piles.hand, drop), discard: [...piles.discard, ...drop] };
+  }
+  return piles;
+}
+
+/** After a sentence (hit or not): the cards in it go to the discard pile; the rest of the hand stays. */
+export function discardPlayed(p: Piles, played: Part[]): Piles {
+  const used = played.flatMap((x) => [nKey(x.noun), ...(x.particle ? [pKey(x.particle as Particle)] : [])]);
+  const hand = without(p.hand, used);
+  const left = without(p.hand, hand);
+  return { ...p, hand, discard: [...p.discard, ...left] };
+}

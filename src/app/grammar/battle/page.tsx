@@ -22,11 +22,12 @@ import { useStudyTimer } from "@/hooks/useStudyTimer";
 import { IDLE_AFTER_MS } from "@/lib/evidence/timer";
 import { recordGrammarAnswer, saveGrammarMistake } from "@/lib/db/grammar";
 import { chapterStates } from "@/lib/japanese/progress";
-import { advanceFoe, BATTLE_FOES, battleMissions, firstFoe, strike, waveCleared, type FoeState } from "@/lib/japanese/battle";
+import { advanceFoe, BATTLE_FOES, battleMissions, buildDeck, dealFor, discardPlayed, firstFoe, strike, waveCleared, without, type CardKey, type FoeState, type Piles } from "@/lib/japanese/battle";
 import { swapMission } from "@/lib/japanese/missionSwap";
 import { masteryFor } from "@/lib/cards/mastery";
 import { JA_VOCAB_THEME, jaKeyOf } from "@/data/japaneseVocab";
 import type { MissionDef } from "@/data/japanese";
+import type { Part } from "@/lib/japanese/sentence";
 import type { CardAttempt } from "@/types";
 
 /** Inside the battle: Japanese and English only (quiz rule). */
@@ -37,7 +38,8 @@ const T = {
     "Tap a noun card, then a particle card to pin it on: 本 + を.",
     "The nouns can go in any order; the particles carry the meaning.",
     "Finish with one verb card. Each verb card is one form: choose the one that fits.",
-    "Some cards don't belong. Leave them in your hand.",
+    "Some cards don't belong. Leave them in your hand: it carries over to the next foe.",
+    "Each card is used once. After a sentence its cards go to the discard pile and you draw back up to 7.",
     "Wrong? One short hint, then attack again.",
     "A clean hit fells an ink creature. A hit on the second try only wounds it: it stays for another sentence.",
     "Each foe must fall before the next one steps out. The Silent Book takes two clean hits.",
@@ -69,6 +71,8 @@ export default function GrammarBattlePage() {
   const timerNote = useI18n().t.learn.evidence.timerNote;
 
   const [battle, setBattle] = useState<{ missions: MissionDef[] } | null>(null);
+  const [piles, setPiles] = useState<Piles>({ draw: [], hand: [], discard: [] });
+  const [fresh, setFresh] = useState<CardKey[]>([]);
   const [started, setStarted] = useState(false);
   const [index, setIndex] = useState(0);
   const [foe, setFoe] = useState<FoeState>(firstFoe);
@@ -89,6 +93,9 @@ export default function GrammarBattlePage() {
     const words = learningJa(wordAttempts);
     const missions = battleMissions(open.length ? open : ["engine"]).map((m) => swapMission(m, words));
     setBattle({ missions });
+    const dealt = missions.length ? dealFor(buildDeck(missions, open.length ? open : ["engine"]), missions[0]) : { draw: [], hand: [], discard: [] };
+    setPiles(dealt);
+    setFresh(dealt.hand);
     setFoe(firstFoe());
     setIndex(0);
     setDealt(0);
@@ -133,8 +140,14 @@ export default function GrammarBattlePage() {
     setDealt((d) => d + landed);
     setBeat({ kind: "attack", key: ++beatKey.current, damage: landed, multiplier: kind === "combo" ? 1.5 : 1 });
   };
-  const onNext = (firstTry: boolean) => {
+  const onNext = (firstTry: boolean, played: Part[]) => {
     if (firstTry) setFirsts((f) => f + 1);
+    // The sentence's cards go to the discard pile; the rest of the hand stays, and the next foe's cards are drawn.
+    const after = discardPlayed(piles, played);
+    const upcoming = battle.missions[index + 1];
+    const dealt = upcoming ? dealFor(after, upcoming) : after;
+    setPiles(dealt);
+    setFresh(without(dealt.hand, after.hand));
     setIndex((i) => i + 1);
     setFoe(advanceFoe);
     setBeat(null);
@@ -229,6 +242,9 @@ export default function GrammarBattlePage() {
         onHit={onHit}
         onNext={onNext}
         foeDown={down}
+        held={piles.hand}
+        fresh={fresh}
+        piles={{ draw: piles.draw.length, discard: piles.discard.length }}
         last={(down && out.boss) || index + 1 >= n}
       />
     </JbScreen>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advanceFoe, assemble, BATTLE_FOES, BATTLE_LIMIT, battleMissions, damageFor, dealHand, firstFoe, HIT, isNewOrder, strike, waveCleared } from "@/lib/japanese/battle";
+import { advanceFoe, assemble, buildDeck, cardsFor, dealFor, discardPlayed, HAND_SIZE, without, BATTLE_FOES, BATTLE_LIMIT, battleMissions, damageFor, dealHand, firstFoe, HIT, isNewOrder, strike, waveCleared } from "@/lib/japanese/battle";
 import { canonical, checkSentence, verbSurface } from "@/lib/japanese/sentence";
 import { MISSIONS, missionById } from "@/data/japanese";
 
@@ -79,5 +79,27 @@ describe("particle card battle", () => {
       s = advanceFoe(s);
     }
     expect(waveCleared(s)).toBe(true);
+  });
+
+  it("the deck: every sentence can be built from the hand, the hand carries over, played cards are discarded", () => {
+    let seed = 7;
+    const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (const open of [["engine"], ["engine", "particles"], ["engine", "particles", "talk"]] as const) {
+      const missions = battleMissions([...open], random);
+      let piles = buildDeck(missions, [...open], random);
+      const total = piles.draw.length;
+      for (const m of missions) {
+        piles = dealFor(piles, m, random);
+        // Solvable: every card the model answer needs is in hand.
+        expect(without(cardsFor(m), piles.hand)).toEqual([]);
+        expect(piles.hand.length).toBeGreaterThanOrEqual(Math.min(HAND_SIZE, cardsFor(m).length));
+        expect(piles.hand.length).toBeLessThanOrEqual(Math.max(HAND_SIZE, cardsFor(m).length));
+        // No card is lost or copied (a swapped-in word may join from outside the deck).
+        expect(piles.draw.length + piles.hand.length + piles.discard.length).toBeGreaterThanOrEqual(total);
+        const before = piles.hand;
+        piles = discardPlayed(piles, canonical(m).parts);
+        expect(piles.hand).toEqual(without(before, cardsFor(m)));
+      }
+    }
   });
 });

@@ -9,7 +9,7 @@ import { frame, JbPanel } from "./jaBattleUi";
 import { nounById, type MissionDef, type NounDef } from "@/data/japanese";
 import type { SwappedMission } from "@/lib/japanese/missionSwap";
 import { canonical, checkSentence, renderSentence, verbSurface, type CheckResult, type Part, type Particle, type VerbForm } from "@/lib/japanese/sentence";
-import { assemble, damageFor, dealHand, isNewOrder, ORDER_COMBO, type Strip } from "@/lib/japanese/battle";
+import { assemble, damageFor, dealHand, isNewOrder, nounOf, ORDER_COMBO, particleOf, without, type CardKey, type Strip } from "@/lib/japanese/battle";
 import type { MistakeCategory } from "@/types";
 import type { AnswerRecord } from "./MissionTask";
 import { Jp, type Reading } from "./Jp";
@@ -23,6 +23,8 @@ const B = {
   stripEmpty: "Tap cards below to build the sentence",
   how: "Tap a noun, then a particle to pin it on. Tap two nouns in the sentence to swap them.",
   hand: "Your hand",
+  deck: "Deck: {n} cards",
+  discard: "Discard pile: {n} cards",
   attack: "Attack",
   hint: "Hint",
   removeCard: "Take back {w}",
@@ -79,6 +81,9 @@ export function BattleTask({
   onNext,
   last,
   foeDown,
+  held,
+  fresh,
+  piles,
   index,
 }: {
   mission: MissionDef;
@@ -89,14 +94,21 @@ export function BattleTask({
   onAnswer: (r: AnswerRecord) => Promise<void>;
   /** Damage dealt (a hit, or the order combo). */
   onHit: (damage: number, kind: "hit" | "combo") => void;
-  onNext: (firstTry: boolean) => void;
+  /** Done with this foe's sentence: whether it was right the first time, and the cards it used (to discard). */
+  onNext: (firstTry: boolean, played: Part[]) => void;
   last: boolean;
   /** The foe is at 0 HP: Next brings out the next one, and a combo has nothing left to hit. */
   foeDown: boolean;
+  /** The noun and particle cards in hand (they carry over between foes). */
+  held: CardKey[];
+  /** The cards just drawn for this foe (they slide in). */
+  fresh: CardKey[];
+  /** How many cards are left in the deck and the discard pile. */
+  piles: { draw: number; discard: number };
 }) {
   const t = useQuizText();
   const G = t.grammar;
-  const hand = useMemo(() => dealHand(mission), [mission]);
+  const verbHand = useMemo(() => dealHand(mission).verbs, [mission]);
   const [strip, setStrip] = useState<Strip>({ parts: [], verb: null });
   const [selected, setSelected] = useState<number | null>(null);
   const [hint, setHint] = useState(false);
@@ -201,9 +213,19 @@ export function BattleTask({
   const done = phase === "hit" || phase === "lost" || phase === "comboDone";
 
   const fanOf = (i: number, n: number) => ({ "--rot": `${(i - (n - 1) / 2) * 3.2}deg`, "--lift": `${Math.abs(i - (n - 1) / 2) ** 2 * 1.6}px` }) as CSSProperties;
-  const nouns = hand.nouns.filter((id) => !strip.parts.some((p) => p.noun === id));
-  const verbs = hand.verbs.filter((f) => !strip.verb || formKey(f) !== formKey(strip.verb));
-  const total = nouns.length + hand.particles.length + verbs.length;
+  // The cards still in hand: the held ones minus those on the strip (one card per noun, one per particle pinned).
+  const onStrip = strip.parts.flatMap((p) => [`n:${p.noun}`, ...(p.particle ? [`p:${p.particle}`] : [])] as CardKey[]);
+  const left = without(held, onStrip);
+  const freshLeft = [...fresh];
+  const cards = left.map((k, i) => {
+    const j = freshLeft.indexOf(k);
+    if (j >= 0) freshLeft.splice(j, 1);
+    return { k, key: `${k}-${left.slice(0, i).filter((x) => x === k).length}`, drawn: j >= 0 };
+  });
+  const nouns = cards.filter((c) => nounOf(c.k));
+  const particles = cards.filter((c) => particleOf(c.k));
+  const verbs = verbHand.filter((f) => !strip.verb || formKey(f) !== formKey(strip.verb));
+  const total = nouns.length + particles.length + verbs.length;
 
   return (
     <>
@@ -321,13 +343,20 @@ export function BattleTask({
 
       {/* The hand, fanned out like held cards. The English meaning is a tooltip: the picture comes first. */}
       <div className="jb-hand" role="group" aria-label={B.hand}>
+        <span className="jb-pile jb-pile--draw" style={{ backgroundImage: `url(${art("card-ja-back")})` }} title={fmt(B.deck, { n: piles.draw })} aria-label={fmt(B.deck, { n: piles.draw })}>
+          <span className="jb-pile__n">{piles.draw}</span>
+        </span>
+        <span className="jb-pile jb-pile--discard" title={fmt(B.discard, { n: piles.discard })} aria-label={fmt(B.discard, { n: piles.discard })}>
+          <span className="jb-pile__n">{piles.discard}</span>
+        </span>
         {building && (
           <>
-            {nouns.map((id, k) => {
+            {nouns.map(({ k: card, key, drawn }, k) => {
+              const id = nounOf(card)!;
               const n = nounById(id)!;
               const Icon = ICON[n.kind];
               return (
-                <button key={id} type="button" onClick={() => playNoun(id)} className="jb-card jb-card--noun" style={{ ...fanOf(k, total), backgroundImage: `url(${art("card-ja-noun")})` }} aria-label={`${n.surface} · ${n.meaningEn}`} title={n.meaningEn}>
+                <button key={key} type="button" onClick={() => playNoun(id)} className={`jb-card jb-card--noun ${drawn ? "jb-card--drawn" : ""}`} style={{ ...fanOf(k, total), "--i": k, backgroundImage: `url(${art("card-ja-noun")})` } as CSSProperties} aria-label={`${n.surface} · ${n.meaningEn}`} title={n.meaningEn}>
                   {JB_ICONS.has(id) ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={art(`jb-icon-${id}`)} alt="" aria-hidden draggable={false} className="jb-card__pic" />
@@ -338,13 +367,16 @@ export function BattleTask({
                 </button>
               );
             })}
-            {hand.particles.map((p, k) => (
-              <button key={p} type="button" onClick={() => playParticle(p)} disabled={strip.parts.length === 0} className="jb-card jb-card--particle" style={{ ...fanOf(nouns.length + k, total), backgroundImage: `url(${art("card-ja-particle")})` }} aria-label={p}>
-                <Jp text={p} reading={reading} particle className="jb-jp text-3xl" />
-              </button>
-            ))}
+            {particles.map(({ k: card, key, drawn }, k) => {
+              const p = particleOf(card)!;
+              return (
+                <button key={key} type="button" onClick={() => playParticle(p)} disabled={strip.parts.length === 0} className={`jb-card jb-card--particle ${drawn ? "jb-card--drawn" : ""}`} style={{ ...fanOf(nouns.length + k, total), "--i": nouns.length + k, backgroundImage: `url(${art("card-ja-particle")})` } as CSSProperties} aria-label={p}>
+                  <Jp text={p} reading={reading} particle className="jb-jp text-3xl" />
+                </button>
+              );
+            })}
             {verbs.map((f, k) => (
-              <button key={formKey(f)} type="button" onClick={() => playVerb(f)} className="jb-card jb-card--verb" style={{ ...fanOf(nouns.length + hand.particles.length + k, total), backgroundImage: `url(${art("card-ja-verb")})` }} aria-label={verbSurface({ verb: mission.verb, form: f }).surface}>
+              <button key={formKey(f)} type="button" onClick={() => playVerb(f)} className="jb-card jb-card--verb" style={{ ...fanOf(nouns.length + particles.length + k, total), backgroundImage: `url(${art("card-ja-verb")})` }} aria-label={verbSurface({ verb: mission.verb, form: f }).surface}>
                 <Sparkles className="size-5 opacity-60" aria-hidden />
                 <VerbText verb={mission.verb} form={f} reading={reading} className="jb-jp text-base" />
               </button>
@@ -356,7 +388,7 @@ export function BattleTask({
       {/* Attack: the gold badge at the bottom right (Next once the guardian has answered). */}
       <div className="jb-attack-slot">
         {done ? (
-          <button type="button" onClick={() => onNext(tries === 1 && !!result?.pass)} className="jb-attack" style={{ backgroundImage: `url(${art("ui-attack")})` }} autoFocus>
+          <button type="button" onClick={() => onNext(tries === 1 && !!result?.pass, strip.parts)} className="jb-attack" style={{ backgroundImage: `url(${art("ui-attack")})` }} autoFocus>
             <ChevronsRight className="size-7" aria-hidden />
             <span className="jb-attack__label">{last ? B.finish : foeDown ? B.nextFoe : B.next}</span>
           </button>
