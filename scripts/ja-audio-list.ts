@@ -7,6 +7,8 @@ import { GRAMMAR_POINTS, MISSIONS, VERBS } from "@/data/japanese";
 import { canonical, renderSentence } from "@/lib/japanese/sentence";
 import { FORGE_FORMS, conjugate, specFromKey } from "@/lib/japanese/verbs";
 import { audioKey } from "@/lib/japanese/audio";
+import { STORIES } from "@/data/stories";
+import { lineSpoken, lineText, parseLine } from "@/lib/japanese/story";
 
 const lines = new Map<string, string>();
 const PHONETIC: Record<string, string> = { は: "わ", へ: "え", を: "お" };
@@ -25,4 +27,10 @@ for (const v of VERBS) {
     lines.set(c.surface, c.kana);
   }
 }
+// Picture stories: every scene line and recall question (read-aloud buttons).
+for (const st of STORIES)
+  for (const l of [...st.scenes.flatMap((sc) => sc.lines.map(([ja]) => ja)), ...st.recall.map((r) => r.qJa)]) {
+    const t = parseLine(l);
+    lines.set(lineText(t), lineSpoken(t));
+  }
 console.log(JSON.stringify([...lines].map(([text, kana]) => ({ text, kana, file: audioKey(text) })), null, 1));
