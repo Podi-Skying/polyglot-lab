@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type CSSProperties } from "react";
-import { BookOpen, ChevronsRight, Clock, CupSoda, Film, Landmark, Languages, Lightbulb, Mail, Search, Shirt, Snowflake, Sparkles, Swords, TrainFront, User, Users, Utensils, X, type LucideIcon } from "lucide-react";
+import { BookOpen, ChevronsRight, CircleDot, Package, PawPrint, Clock, CupSoda, Film, Landmark, Languages, Lightbulb, Mail, Search, Shirt, Snowflake, Sparkles, Swords, TrainFront, User, Users, Utensils, X, type LucideIcon } from "lucide-react";
 import { fmt } from "@/i18n";
 import { SpeakButton } from "@/components/game/SayButton";
 import { art } from "@/components/game/Art";
@@ -59,6 +59,9 @@ const ICON: Record<NounDef["kind"], LucideIcon> = {
   wear: Shirt,
   statue: Sparkles,
   weather: Snowflake,
+  animal: PawPrint,
+  thing: Package,
+  hole: CircleDot,
 };
 
 /** Nouns that have a painted picture (public/art/jb-icon-<id>.webp); the rest keep the line icon. */
