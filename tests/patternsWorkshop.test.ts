@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import { PolyglotDB } from "@/lib/db";
@@ -74,6 +75,7 @@ describe("picture level (level 1)", () => {
     }
     const pics = PATTERNS.flatMap((p) => kidPairs(p).map((e) => e.kid!.pic));
     expect(new Set(pics).size).toBe(pics.length);
+    expect(pics.filter((pic) => !existsSync(`public/art/${pic}.webp`))).toEqual([]);
   });
 
   it("asks each picture question with exactly one family word among three", () => {
