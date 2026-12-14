@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { allTables, getDB, onLocalChange, readTombstones, SCHEMA_VERSION, setApplyingSync, writeTombstones } from "@/lib/db";
 import { exportBackup } from "@/lib/storage/backup";
 import { onLocalProgressChange, readLocalProgress, writeLocalProgress } from "@/lib/storage/localProgress";
-import { downloadSnapshot, fetchAccount, getToken, signOutGoogle, syncAvailable, uploadSnapshot, type GoogleAccount } from "./google";
+import { downloadSnapshot, fetchAccount, getToken, signOutGoogle, syncAvailable, takeRedirectResult, uploadSnapshot, type GoogleAccount } from "./google";
 import { mergeLocal, mergeTables, mergeTombstones, type Row, type Tables, type Tombstones } from "./merge";
 
 /**
@@ -202,5 +202,9 @@ export function startAutoSync() {
       void syncNow();
     }
   });
-  if (state.account) void syncNow();
+  // Back from Google's sign-in page: sync with the new token (and learn who signed in), or say why not.
+  const back = takeRedirectResult();
+  if (back === "ok") void syncNow(true).catch(() => {});
+  else if (back) set({ phase: "error", error: back });
+  else if (state.account) void syncNow();
 }

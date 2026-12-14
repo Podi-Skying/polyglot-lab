@@ -1,14 +1,23 @@
 "use client";
 
+import { BASE_PATH } from "@/lib/basePath";
+
 /**
- * Google sign-in for syncing, with no server of our own: Google Identity Services gives the browser a
- * short-lived access token for the learner's own Google Drive "app data" folder (a hidden folder only
- * this app can see), and the learning data is kept there as one file. Nothing goes to any other server.
+ * Google sign-in for syncing, with no server of our own: Google gives the browser a short-lived access
+ * token for the learner's own Google Drive "app data" folder (a hidden folder only this app can see), and
+ * the learning data is kept there as one file. Nothing goes to any other server.
+ *
+ * Sign-in is a full-page redirect (OAuth 2.0 implicit flow), not a popup (Kai, 2026-12-14): on an iPhone
+ * home-screen app the popup opened in another browser, so the site saw "popup_closed" and Google showed
+ * "400 malformed". Now the page itself goes to Google and Google sends it back to /settings/ with the token
+ * in the address (#access_token=...). The token lasts about an hour; after that, a tap on Sync now signs
+ * in again (Google skips the account chooser when it still knows the learner).
  */
 
 /**
  * The OAuth client of this site. A client ID is public by design (it is sent to every browser); only
- * the origins listed in Google Cloud can use it. NEXT_PUBLIC_GOOGLE_CLIENT_ID overrides it at build time.
+ * the origins and redirect addresses listed in Google Cloud can use it. NEXT_PUBLIC_GOOGLE_CLIENT_ID
+ * overrides it at build time.
  */
 const DEFAULT_CLIENT_ID = "108117255303-mocosdsueuj4umq9qknin28gi76bdvkm.apps.googleusercontent.com";
 export const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || DEFAULT_CLIENT_ID;
@@ -24,85 +33,122 @@ export interface GoogleAccount {
   picture?: string;
 }
 
-interface TokenResponse {
-  access_token?: string;
-  expires_in?: number;
-  /** The scopes actually granted: Google lets the learner untick some of them on its consent screen. */
-  scope?: string;
-  error?: string;
-}
-interface TokenClient {
-  requestAccessToken: (o?: { prompt?: string; login_hint?: string }) => void;
-  callback: (r: TokenResponse) => void;
-}
-interface GoogleOAuth2 {
-  initTokenClient: (o: { client_id: string; scope: string; callback: (r: TokenResponse) => void; error_callback?: (e: { type: string }) => void }) => TokenClient;
-  revoke: (token: string, done?: () => void) => void;
-}
-declare global {
-  interface Window {
-    google?: { accounts?: { oauth2?: GoogleOAuth2 } };
-  }
-}
-
-let scriptPromise: Promise<GoogleOAuth2> | null = null;
-function loadGis(): Promise<GoogleOAuth2> {
-  if (window.google?.accounts?.oauth2) return Promise.resolve(window.google.accounts.oauth2);
-  scriptPromise ??= new Promise((resolve, reject) => {
-    const s = document.createElement("script");
-    s.src = "https://accounts.google.com/gsi/client";
-    s.async = true;
-    s.onload = () => (window.google?.accounts?.oauth2 ? resolve(window.google.accounts.oauth2) : reject(new Error("gis")));
-    s.onerror = () => {
-      scriptPromise = null;
-      reject(new Error("gis"));
-    };
-    document.head.appendChild(s);
-  });
-  return scriptPromise;
-}
-
-let token: { value: string; until: number } | null = null;
-/** The Drive box was left unticked (or Drive refused the token's scopes): ask again with the consent screen. */
-let askConsent = false;
-
 /** The error a sync shows when the token can't open the app's Drive folder (lib/sync/sync, AccountCard). */
 export const DRIVE_SCOPE_MISSING = "drive-scope";
+/** No usable token and no tap to sign in with: the sync waits for the learner (lib/sync/sync shows "tap Sync now"). */
+export const NEEDS_INTERACTION = "interaction_required";
+
+const TOKEN_KEY = "pl-google-token";
+const STATE_KEY = "pl-google-oauth-state";
+/** The Drive box was left unticked (or Drive refused the token's scopes): ask again with the consent screen. */
+const CONSENT_KEY = "pl-google-ask-consent";
+
+/** Where Google sends the learner back. It must be listed as an authorised redirect URI in Google Cloud. */
+export const redirectUri = () => `${window.location.origin}${BASE_PATH}/settings/`;
+
+type Token = { value: string; until: number };
+let token: Token | null = null;
+
+const store = {
+  get: (k: string) => {
+    try {
+      return localStorage.getItem(k);
+    } catch {
+      return null;
+    }
+  },
+  set: (k: string, v: string | null) => {
+    try {
+      if (v === null) localStorage.removeItem(k);
+      else localStorage.setItem(k, v);
+    } catch {
+      // storage blocked
+    }
+  },
+};
+
+function savedToken(): Token | null {
+  if (token) return token;
+  try {
+    const t = JSON.parse(store.get(TOKEN_KEY) ?? "null") as Token | null;
+    if (t?.value && t.until > Date.now()) token = t;
+  } catch {
+    // not JSON
+  }
+  return token;
+}
+function setToken(t: Token | null) {
+  token = t;
+  store.set(TOKEN_KEY, t ? JSON.stringify(t) : null);
+}
 
 /**
- * An access token. `interactive` shows Google's sign-in or account chooser (call it inside a tap);
- * otherwise it tries silently and fails if Google needs the learner to choose.
+ * Reads Google's answer when it sends the learner back to this page. Returns null when the address holds
+ * no answer, "ok" when a token arrived, or the reason it didn't (access_denied, DRIVE_SCOPE_MISSING...).
+ */
+export function takeRedirectResult(): string | null {
+  if (typeof window === "undefined") return null;
+  const hash = window.location.hash;
+  if (!/[#&](access_token|error)=/.test(hash)) return null;
+  const p = new URLSearchParams(hash.slice(1));
+  const expected = store.get(STATE_KEY);
+  store.set(STATE_KEY, null);
+  // The token must not stay in the address bar or the history.
+  window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+  if (!expected || p.get("state") !== expected) return "state-mismatch";
+  const error = p.get("error");
+  if (error) return error;
+  const value = p.get("access_token");
+  if (!value) return "denied";
+  // Signed in, but without the Drive box ticked: every Drive call would answer 403.
+  const scope = p.get("scope");
+  if (scope !== null && !scope.split(/[ +]/).includes(DRIVE_SCOPE)) {
+    store.set(CONSENT_KEY, "1");
+    return DRIVE_SCOPE_MISSING;
+  }
+  store.set(CONSENT_KEY, null);
+  setToken({ value, until: Date.now() + Number(p.get("expires_in") ?? 3600) * 1000 });
+  return "ok";
+}
+
+/** Google's sign-in page for this site, as a full-page address. */
+export function signInUrl(state: string, hint?: string): string {
+  const askConsent = store.get(CONSENT_KEY) === "1";
+  const q = new URLSearchParams({
+    client_id: GOOGLE_CLIENT_ID,
+    redirect_uri: redirectUri(),
+    response_type: "token",
+    scope: SCOPES,
+    include_granted_scopes: "true",
+    state,
+  });
+  if (askConsent) q.set("prompt", "consent");
+  else if (!hint) q.set("prompt", "select_account");
+  if (hint) q.set("login_hint", hint);
+  return `https://accounts.google.com/o/oauth2/v2/auth?${q}`;
+}
+
+/**
+ * An access token. Without one, `interactive` (call it inside a tap) leaves for Google's sign-in page and
+ * the promise never settles, since the page is going away; otherwise it fails with NEEDS_INTERACTION.
  */
 export async function getToken(interactive: boolean, hint?: string): Promise<string> {
-  if (token && token.until > Date.now() + 60_000) return token.value;
-  const oauth = await loadGis();
-  return new Promise((resolve, reject) => {
-    const client = oauth.initTokenClient({
-      client_id: GOOGLE_CLIENT_ID,
-      scope: SCOPES,
-      callback: (r) => {
-        if (!r.access_token) return reject(new Error(r.error ?? "denied"));
-        // Signed in, but without the Drive box ticked: every Drive call would answer 403.
-        if (r.scope !== undefined && !r.scope.split(" ").includes(DRIVE_SCOPE)) {
-          askConsent = true;
-          return reject(new Error(DRIVE_SCOPE_MISSING));
-        }
-        askConsent = false;
-        token = { value: r.access_token, until: Date.now() + (r.expires_in ?? 3600) * 1000 };
-        resolve(r.access_token);
-      },
-      error_callback: (e) => reject(new Error(e.type)),
-    });
-    client.requestAccessToken({ prompt: interactive ? (askConsent ? "consent" : hint ? "" : "select_account") : "none", login_hint: hint });
-  });
+  const t = savedToken();
+  if (t && t.until > Date.now() + 60_000) return t.value;
+  if (!interactive) throw new Error(NEEDS_INTERACTION);
+  const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+  store.set(STATE_KEY, state);
+  window.location.assign(signInUrl(state, hint));
+  return new Promise<string>(() => {});
 }
 
 export async function signOutGoogle() {
-  const t = token?.value;
-  token = null;
+  const t = savedToken()?.value;
+  setToken(null);
+  store.set(CONSENT_KEY, null);
   if (!t) return;
   try {
-    (await loadGis()).revoke(t);
+    await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(t)}`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" } });
   } catch {
     // offline: the token simply expires
   }
@@ -110,7 +156,7 @@ export async function signOutGoogle() {
 
 async function api(path: string, init: RequestInit & { token: string }) {
   const res = await fetch(path, { ...init, headers: { Authorization: `Bearer ${init.token}`, ...(init.headers ?? {}) } });
-  if (res.status === 401) token = null;
+  if (res.status === 401) setToken(null);
   if (!res.ok) {
     // Google's reason, so the message can say what to do: ACCESS_TOKEN_SCOPE_INSUFFICIENT (the Drive box
     // unticked), SERVICE_DISABLED / accessNotConfigured (Drive API off in Google Cloud), rateLimitExceeded…
@@ -123,8 +169,8 @@ async function api(path: string, init: RequestInit & { token: string }) {
       // not JSON
     }
     if (/SCOPE_INSUFFICIENT|insufficientPermissions|insufficientScopes/i.test(reason)) {
-      token = null;
-      askConsent = true;
+      setToken(null);
+      store.set(CONSENT_KEY, "1");
       throw new Error(DRIVE_SCOPE_MISSING);
     }
     throw new Error(`drive ${res.status}${reason ? ` ${reason}` : ""}`);

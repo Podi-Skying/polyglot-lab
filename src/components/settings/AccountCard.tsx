@@ -25,6 +25,8 @@ const TEXT = {
     notSet: "Google 登入尚未啟用：網站還沒設定 Google 用戶端 ID。",
     noDrive: "Google 沒有給這個網站雲端硬碟的權限，所以無法同步。按「立即同步」，在 Google 的畫面上勾選跟「Google 雲端硬碟」有關的那一項（查看、建立及刪除它自己的設定資料），再按繼續。",
     driveOff: "這個網站的 Google Cloud 專案還沒啟用 Google Drive API（剛啟用的話要等幾分鐘才生效）。資料仍安全地留在這台裝置上。",
+    cancelled: "在 Google 的畫面上取消了登入。想同步時，再按一次登入就好。",
+    stale: "這次登入沒有完成（可能隔太久或開在別的分頁）。請再按一次登入。",
   },
   en: {
     title: "Account and sync",
@@ -43,6 +45,8 @@ const TEXT = {
     notSet: "Google sign-in isn't switched on yet: the site has no Google client ID set.",
     noDrive: "Google didn't give this site access to your Drive, so it can't sync. Tap Sync now and, on Google's screen, tick the Google Drive box (“see, create and delete its own configuration data”), then continue.",
     driveOff: "The Google Drive API isn't switched on for this site's Google Cloud project yet (once switched on, it can take a few minutes). Your data is safe on this device.",
+    cancelled: "Sign-in was cancelled on Google's page. Tap sign in again whenever you want to sync.",
+    stale: "That sign-in didn't finish (it may have taken too long or opened in another tab). Please sign in again.",
   },
 } as const;
 
@@ -66,7 +70,8 @@ export function AccountCard() {
   const time = s.lastAt ? new Date(s.lastAt).toLocaleString(locale === "en" ? "en-GB" : "zh-TW", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
 
   // What went wrong, in words the learner can act on.
-  const problem = (e = "") => (e === DRIVE_SCOPE_MISSING ? T.noDrive : /SERVICE_DISABLED|accessNotConfigured/i.test(e) ? T.driveOff : fmt(T.failed, { e }));
+  const problem = (e = "") =>
+    e === DRIVE_SCOPE_MISSING ? T.noDrive : /SERVICE_DISABLED|accessNotConfigured/i.test(e) ? T.driveOff : e === "access_denied" ? T.cancelled : e === "state-mismatch" ? T.stale : fmt(T.failed, { e });
 
   const run = async (f: () => Promise<void>) => {
     setBusy(true);
