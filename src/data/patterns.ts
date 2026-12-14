@@ -1,0 +1,281 @@
+/**
+ * Pattern Workshop data (Kai, 2026-12-14: "always look for patterns; languages have patterns"). Design:
+ * docs/PATTERN_SYSTEM.md, principle P16 in docs/LEARNING_PRINCIPLES.md.
+ *
+ * One rule turns a word you already know into a word you don't. Only real patterns go in here: every
+ * cognate pair follows the standard etymologies (Wiktionary etymology sections, Online Etymology
+ * Dictionary). Pairs that only look alike, or only share a meaning, are kept apart in FALSE_FRIENDS so the
+ * workshop can teach where a rule stops working.
+ *
+ * Written for Polyglot Lab. Everything a quiz shows is English; `zh` is for the teaching page only.
+ */
+
+/** The layers of docs/PATTERN_SYSTEM.md section 4 that this file covers. */
+export type PatternLayer = "sound-spelling" | "word-building" | "word-family";
+
+export interface PatternExample {
+  /** The word you know (or the parts you start from), shown on the worked example. */
+  from: string;
+  /** The word the rule leads to. */
+  to: string;
+  /** What `to` means, in plain English. */
+  gloss: string;
+  /** A sentence with one ___; exactly one of answer/distractors fits. */
+  clue: string;
+  answer: string;
+  distractors: [string, string];
+}
+
+export interface Pattern {
+  id: string;
+  layer: PatternLayer;
+  /** Short English name, e.g. "Latin p → English f". */
+  title: string;
+  /** The rule in one English line. */
+  rule: string;
+  zh: { title: string; rule: string };
+  /** The first two are the worked examples; the rest are guessed with the rule. */
+  examples: PatternExample[];
+}
+
+type Row = [from: string, to: string, gloss: string, clue: string, answer: string, distractors: [string, string]];
+
+const rows = (list: Row[]): PatternExample[] =>
+  list.map(([from, to, gloss, clue, answer, distractors]) => ({ from, to, gloss, clue, answer, distractors }));
+
+export const PATTERNS: Pattern[] = [
+  // ---- word families: everyday English word ↔ Latin/Greek academic word (Grimm's law) ----
+  {
+    id: "grimm-p-f",
+    layer: "word-family",
+    title: "Latin p → English f",
+    rule: "Where a Latin or Greek word has p, the everyday English word from the same root has f.",
+    zh: { title: "拉丁 p → 英文 f", rule: "拉丁、希臘字的 p，在同一個祖先的英文日常字裡變成 f。" },
+    examples: rows([
+      ["foot", "pedal", "a lever you push with your foot", "You push a bicycle pedal with your ___.", "foot", ["hand", "head"]],
+      ["father", "paternal", "of or like a father", "Your paternal grandmother is your ___'s mother.", "father", ["mother", "sister"]],
+      ["fish", "piscivore", "an animal that eats fish", "A piscivore is an animal that eats ___.", "fish", ["grass", "leaves"]],
+      ["few", "paucity", "a very small amount of something", "A paucity of jobs means there are very ___ jobs.", "few", ["many", "good"]],
+      ["full", "plenary", "attended by every member", "A plenary session is one where the ___ group meets together.", "full", ["half", "small"]],
+      ["fire", "pyromaniac", "someone with a strong urge to start fires", "A pyromaniac is someone with a strong urge to start ___s.", "fire", ["river", "cloud"]],
+      ["first", "prime", "first in importance", "The prime minister is the ___ minister, above all the others.", "first", ["last", "second"]],
+    ]),
+  },
+  {
+    id: "grimm-t-th",
+    layer: "word-family",
+    title: "Latin t → English th",
+    rule: "Where a Latin or Greek word has t, the everyday English word from the same root has th.",
+    zh: { title: "拉丁 t → 英文 th", rule: "拉丁、希臘字的 t，在英文日常字裡變成 th。" },
+    examples: rows([
+      ["three", "trilogy", "one story told in three books or films", "A trilogy is one story told in ___ books.", "three", ["two", "four"]],
+      ["thin", "tenuous", "very thin or weak", "A tenuous link is weak, like a very ___ thread.", "thin", ["thick", "strong"]],
+      ["third", "tertiary", "third in order", "Tertiary education comes ___, after primary and secondary school.", "third", ["first", "second"]],
+    ]),
+  },
+  {
+    id: "grimm-k-h",
+    layer: "word-family",
+    title: "Latin c (k) → English h",
+    rule: "Where a Latin or Greek word has a hard c or k, the everyday English word from the same root has h.",
+    zh: { title: "拉丁 c（k）→ 英文 h", rule: "拉丁、希臘字的 c、k，在英文日常字裡變成 h。" },
+    examples: rows([
+      ["heart", "cardiac", "of the heart", "A cardiac surgeon operates on the ___.", "heart", ["knee", "tooth"]],
+      ["hundred", "century", "a period of a hundred years", "A century is a period of one ___ years.", "hundred", ["thousand", "ten"]],
+      ["hound", "canine", "of dogs", "Canine means 'of dogs'; a ___ is a hunting dog.", "hound", ["horse", "hawk"]],
+      ["horn", "unicorn", "an animal with one horn", "A unicorn has one ___ on its head.", "horn", ["wing", "tail"]],
+      ["head", "capital", "a large letter, or the head city of a country", "A capital letter stands at the ___ of a sentence.", "head", ["end", "middle"]],
+    ]),
+  },
+  {
+    id: "grimm-d-t",
+    layer: "word-family",
+    title: "Latin d → English t",
+    rule: "Where a Latin or Greek word has d, the everyday English word from the same root has t.",
+    zh: { title: "拉丁 d → 英文 t", rule: "拉丁、希臘字的 d，在英文日常字裡變成 t。" },
+    examples: rows([
+      ["ten", "decimal", "counting in groups of ten", "The decimal system counts in groups of ___.", "ten", ["two", "twelve"]],
+      ["tooth", "dentist", "a doctor for your teeth", "A dentist looks after every ___ in your mouth.", "tooth", ["ear", "eye"]],
+      ["two", "dual", "having two parts", "A dual-language book has ___ languages in it.", "two", ["three", "ten"]],
+      ["eat", "edible", "safe to eat", "Edible mushrooms are safe to ___.", "eat", ["touch", "smell"]],
+      ["sit", "sedentary", "sitting a lot and not moving much", "A sedentary job means you ___ at a desk most of the day.", "sit", ["run", "dance"]],
+      ["tame", "indomitable", "impossible to tame or defeat", "An indomitable spirit is one that nobody can ___.", "tame", ["see", "hear"]],
+    ]),
+  },
+  {
+    id: "grimm-g-k",
+    layer: "word-family",
+    title: "Latin g → English k",
+    rule: "Where a Latin or Greek word has g, the everyday English word from the same root has k (or a hard c).",
+    zh: { title: "拉丁 g → 英文 k", rule: "拉丁、希臘字的 g，在英文日常字裡變成 k（或硬音 c）。" },
+    examples: rows([
+      ["know", "cognitive", "about knowing and thinking", "Cognitive skills help you think, learn and ___ things.", "know", ["eat", "carry"]],
+      ["cold", "glacier", "a huge, slow river of ice", "A glacier is a slow river of ice in a very ___ place.", "cold", ["hot", "dry"]],
+      ["knee", "genuflect", "to bend one knee to the ground", "To genuflect is to bend one ___ to the ground.", "knee", ["elbow", "finger"]],
+      ["kin", "genealogy", "the study of a family's history", "Genealogy is the study of your family, your ___.", "kin", ["neighbours", "teachers"]],
+      ["corn", "granary", "a building that stores grain", "A granary is a building that stores grain, or ___.", "corn", ["water", "cars"]],
+      ["acre", "agriculture", "farming the land", "Agriculture is farming the fields; an ___ is a measure of field.", "acre", ["hour", "inch"]],
+    ]),
+  },
+  {
+    id: "grimm-f-b",
+    layer: "word-family",
+    title: "Latin f → English b",
+    rule: "Where a Latin word has f, the everyday English word from the same root often has b.",
+    zh: { title: "拉丁 f → 英文 b", rule: "拉丁字的 f，在英文日常字裡常常是 b。" },
+    examples: rows([
+      ["brother", "fraternal", "like brothers", "Fraternal twins are a boy and his twin ___ who do not look the same.", "brother", ["mother", "teacher"]],
+      ["break", "fracture", "a break in a bone", "A fracture is a ___ in a bone.", "break", ["smile", "song"]],
+      ["bloom", "floral", "made of flowers", "A floral dress has a pattern of flowers in full ___.", "bloom", ["snow", "rain"]],
+      ["bear", "fertile", "able to bear a lot of fruit or young", "Fertile land can ___ a lot of fruit.", "bear", ["eat", "sell"]],
+    ]),
+  },
+  {
+    id: "latin-v-w",
+    layer: "word-family",
+    title: "Latin v → English w",
+    rule: "Latin v was said like w, and the everyday English word from the same root still has w.",
+    zh: { title: "拉丁 v → 英文 w", rule: "拉丁的 v 古時候唸 w，同一個祖先的英文日常字還是 w。" },
+    examples: rows([
+      ["new", "novel", "new and different", "A novel idea is a ___ idea that nobody has had before.", "new", ["old", "boring"]],
+      ["wind", "ventilate", "to let fresh air move through", "To ventilate a room, let the ___ blow through it.", "wind", ["sun", "light"]],
+      ["will", "volunteer", "someone who helps of their own free will", "A volunteer works of their own free ___, without pay.", "will", ["food", "name"]],
+      ["word", "verbal", "using spoken words", "A verbal agreement is made with spoken ___s, not on paper.", "word", ["colour", "number"]],
+      ["witness", "evidence", "facts that show something is true", "In court, a ___ gives evidence about what they saw.", "witness", ["baker", "pilot"]],
+      ["way", "via", "by way of, passing through", "We flew to Tokyo via Seoul, on the ___ there.", "way", ["day", "top"]],
+      ["wine", "vineyard", "a farm of grape plants", "A vineyard grows grapes for making ___.", "wine", ["bread", "cheese"]],
+    ]),
+  },
+
+  // ---- word families inside English: the vowel changes ----
+  {
+    id: "vowel-ablaut",
+    layer: "word-family",
+    title: "Vowel change: sing, sang, song",
+    rule: "One English root changes its vowel to make the past tense or a related noun.",
+    zh: { title: "換元音：sing、sang、song", rule: "同一個英文字根換元音，就變成過去式或相關的名詞。" },
+    examples: rows([
+      ["sing", "song", "something you sing", "The bird sang a beautiful ___.", "song", ["sing", "sung"]],
+      ["sit", "seat", "a place to sit", "Please take a ___ by the window.", "seat", ["sit", "sat"]],
+      ["ride", "road", "a way you ride along", "We rode our bikes along the ___ to the village.", "road", ["ride", "rid"]],
+      ["bind", "bond", "something that ties people together", "A strong ___ ties the two friends together.", "bond", ["bind", "bend"]],
+    ]),
+  },
+  {
+    id: "vowel-umlaut",
+    layer: "word-family",
+    title: "Vowel change: full → fill, food → feed",
+    rule: "An old i-sound changed the vowel, so a verb or noun from the same root has a different vowel.",
+    zh: { title: "換元音：full → fill、food → feed", rule: "古英文的 i 音改變了元音，所以同一個字根的動詞或名詞，元音不一樣。" },
+    examples: rows([
+      ["full", "fill", "to make full", "Please ___ the glass to the top.", "fill", ["fall", "feel"]],
+      ["food", "feed", "to give food to", "Don't forget to ___ the cat.", "feed", ["find", "fade"]],
+      ["blood", "bleed", "to lose blood", "If you cut your finger, it will ___.", "bleed", ["blend", "breed"]],
+      ["tale", "tell", "to say a tale", "Grandpa likes to ___ old stories.", "tell", ["tall", "toll"]],
+      ["strong", "strength", "how strong something is", "Lifting weights builds your ___.", "strength", ["strongness", "strongth"]],
+      ["long", "length", "how long something is", "What is the ___ of the river?", "length", ["longness", "longth"]],
+    ]),
+  },
+
+  // ---- sound and spelling: the long vowel turns short (Great Vowel Shift pairs) ----
+  {
+    id: "vowel-shortening",
+    layer: "sound-spelling",
+    title: "Long vowel → short vowel",
+    rule: "When a word grows longer, the long vowel often turns short: crime → criminal, wise → wisdom.",
+    zh: { title: "長元音 → 短元音", rule: "字加長（加字尾）的時候，長元音常常變短：crime → criminal、wise → wisdom。拼法不變，聲音變了。" },
+    examples: rows([
+      ["crime", "criminal", "a person who commits a crime", "The police caught the ___ at the station.", "criminal", ["crimer", "crimenal"]],
+      ["wise", "wisdom", "being wise", "In many stories the old owl is full of ___.", "wisdom", ["wisedom", "wisdum"]],
+      ["five", "fifth", "number five in order", "Our class is on the ___ floor.", "fifth", ["fiveth", "fivth"]],
+      ["wide", "width", "how wide something is", "Measure the ___ of the door.", "width", ["wideth", "widthe"]],
+      ["deep", "depth", "how deep something is", "The ___ of the lake is ten metres.", "depth", ["deepth", "depthe"]],
+      ["nation", "national", "of a whole nation", "The ___ flag flies over the school.", "national", ["nationl", "natinal"]],
+      ["please", "pleasant", "nice, pleasing", "We had a ___ walk in the park.", "pleasant", ["pleasent", "pleasunt"]],
+    ]),
+  },
+
+  // ---- word building: Latin rules for academic words ----
+  {
+    id: "latin-assimilation",
+    layer: "word-building",
+    title: "Prefix copies the next letter",
+    rule: "The last letter of a prefix often turns into the first letter of the root: in + legal → illegal.",
+    zh: { title: "字首被同化", rule: "字首最後一個字母，常常變成後面字根的第一個字母：in + legal → illegal。" },
+    examples: rows([
+      ["in + legal", "illegal", "not legal", "Parking here is not allowed; it is ___.", "illegal", ["inlegal", "unlegal"]],
+      ["in + mortal", "immortal", "never dying", "In the story, the dragon can never die: it is ___.", "immortal", ["inmortal", "unmortal"]],
+      ["in + regular", "irregular", "not following the usual rule", "'Go, went, gone' is an ___ verb.", "irregular", ["inregular", "unregular"]],
+      ["con + lect", "collect", "to bring together", "She likes to ___ old stamps.", "collect", ["conlect", "colect"]],
+      ["ad + tract", "attract", "to pull toward", "Bright flowers ___ bees.", "attract", ["adtract", "atract"]],
+      ["sub + port", "support", "to hold up from below", "My friends ___ me when I am sad.", "support", ["subport", "suport"]],
+      ["ob + pose", "oppose", "to be against", "Many people ___ the plan to cut down the forest.", "oppose", ["obpose", "opose"]],
+      ["con + rect", "correct", "right, without mistakes", "Well done, your answer is ___.", "correct", ["conrect", "corect"]],
+    ]),
+  },
+  {
+    id: "latin-d-s",
+    layer: "word-building",
+    title: "d or t → s in the noun",
+    rule: "Verbs ending in -de, -mit or -ceed change to s in the noun: decide → decision, permit → permission.",
+    zh: { title: "名詞裡 d、t 變 s", rule: "-de、-mit、-ceed 結尾的動詞，變名詞時 d、t 變成 s：decide → decision、permit → permission。" },
+    examples: rows([
+      ["decide", "decision", "a choice you make", "We need to make a ___ today.", "decision", ["decidtion", "decition"]],
+      ["permit", "permission", "being allowed to do something", "You need ___ to leave the room.", "permission", ["permition", "permittion"]],
+      ["divide", "division", "splitting into parts", "Long ___ is hard at first.", "division", ["dividion", "divition"]],
+      ["explode", "explosion", "a loud burst", "We heard a loud ___ from the mine.", "explosion", ["explodion", "explotion"]],
+      ["persuade", "persuasion", "making someone agree", "It took a lot of ___ to get him to try the soup.", "persuasion", ["persuadion", "persuation"]],
+      ["include", "inclusion", "being included", "The school cares about the ___ of every child.", "inclusion", ["includion", "inclution"]],
+      ["admit", "admission", "being let in", "___ to the museum is free on Sundays.", "Admission", ["Admition", "Admittion"]],
+      ["succeed", "success", "a good result", "The school play was a great ___.", "success", ["succeedness", "succes"]],
+    ]),
+  },
+  {
+    id: "latin-b-p",
+    layer: "word-building",
+    title: "b or v → p before t",
+    rule: "Before -tion, b and v turn into p: describe → description, receive → reception.",
+    zh: { title: "t 前面 b、v 變 p", rule: "接 -tion 的時候，b、v 變成 p：describe → description、receive → reception。" },
+    examples: rows([
+      ["describe", "description", "words that tell what something is like", "Write a short ___ of your bedroom.", "description", ["describtion", "descrition"]],
+      ["receive", "reception", "the desk where guests are received", "Please wait at the hotel ___.", "reception", ["receivtion", "recetion"]],
+      ["absorb", "absorption", "taking something in", "The ___ of water by the sponge was fast.", "absorption", ["absorbtion", "absortion"]],
+      ["prescribe", "prescription", "a doctor's note for medicine", "The doctor gave me a ___ for the cough.", "prescription", ["prescribtion", "prescrition"]],
+      ["subscribe", "subscription", "paying to receive something regularly", "My ___ to the magazine ends in May.", "subscription", ["subscribtion", "subscrition"]],
+    ]),
+  },
+];
+
+/**
+ * Pairs a learner may link by mistake. "lookalike": they only look or sound alike. "meaning-only": they
+ * share a meaning but come from different roots, so a sound rule cannot get you from one to the other.
+ * Many of these come from popular word-root courses; the workshop uses them to show where the rules stop.
+ */
+export interface FalseFriend {
+  a: string;
+  b: string;
+  kind: "lookalike" | "meaning-only";
+  /** What each word really goes with, in plain English. */
+  truth: string;
+  zh: string;
+}
+
+export const FALSE_FRIENDS: FalseFriend[] = [
+  { a: "rest", b: "rust", kind: "lookalike", truth: "Rust is related to red: rust is the red on old iron.", zh: "rust 和 red 同源：鏽是紅色的。和 rest 無關。" },
+  { a: "big", b: "bag", kind: "lookalike", truth: "No known link: both words have unclear, separate origins.", zh: "兩個字來源都不確定，沒有已知的關係。" },
+  { a: "glue", b: "clue", kind: "lookalike", truth: "Clue was once 'clew', a ball of thread that shows the way; glue comes from Latin gluten.", zh: "clue 原本是 clew（線團，帶路用）；glue 來自拉丁 gluten。" },
+  { a: "sun", b: "summer", kind: "lookalike", truth: "Sun goes with solar; summer comes from an old word for a season.", zh: "sun 和 solar 同源；summer 來自另一個表示季節的字。" },
+  { a: "see", b: "video", kind: "lookalike", truth: "Video goes with wit, wise and witness; see has a different root.", zh: "video 和 wit、wise、witness 同源；see 是另一個字根。" },
+  { a: "solar", b: "solo", kind: "lookalike", truth: "Solar comes from the Latin for sun; solo comes from the Latin for alone.", zh: "solar 是「太陽」，solo 是「單獨」，兩個不同的拉丁字。" },
+  { a: "fine", b: "benefit", kind: "lookalike", truth: "Fine goes with final and finish (the end); bene- goes with bonus (good).", zh: "fine 和 final、finish 同源（終點）；bene- 和 bonus 同源（好）。" },
+  { a: "pen", b: "finance", kind: "lookalike", truth: "Pen comes from the Latin for feather; finance goes with finish (settling a debt).", zh: "pen 來自拉丁「羽毛」；finance 和 finish 同源（把帳結清）。" },
+  { a: "time", b: "simultaneous", kind: "lookalike", truth: "Simultaneous is simul (at the same time) + -taneous; time goes with tide.", zh: "simultaneous 是 simul（同時）加字尾 -taneous；time 和 tide 同源。" },
+  { a: "corn", b: "horn", kind: "lookalike", truth: "Corn (grain) goes with grain; horn goes with the corn in unicorn (Latin for horn).", zh: "corn（穀物）和 grain 同源；horn 和 unicorn 的 corn（拉丁「角」）同源。" },
+  { a: "moon", b: "lunar", kind: "meaning-only", truth: "Same meaning, different roots: moon goes with month; lunar goes with light and lucid.", zh: "意思一樣，字根不同：moon 和 month 同源；lunar 和 light、lucid 同源。" },
+  { a: "mouth", b: "oral", kind: "meaning-only", truth: "Same meaning, different roots: oral comes from the Latin for mouth.", zh: "意思一樣，字根不同：oral 來自拉丁的「嘴」。" },
+  { a: "hand", b: "manual", kind: "meaning-only", truth: "Same meaning, different roots: manual comes from the Latin for hand.", zh: "意思一樣，字根不同：manual 來自拉丁的「手」。" },
+  { a: "king", b: "regal", kind: "meaning-only", truth: "Same meaning, different roots: king goes with kin; regal comes from the Latin for king.", zh: "意思一樣，字根不同：king 和 kin 同源；regal 來自拉丁的「國王」。" },
+  { a: "house", b: "domestic", kind: "meaning-only", truth: "Same meaning, different roots: domestic comes from the Latin for house.", zh: "意思一樣，字根不同：domestic 來自拉丁的「房子」。" },
+];
+
+export const patternById = (id: string) => PATTERNS.find((p) => p.id === id);
