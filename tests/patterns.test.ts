@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FALSE_FRIENDS, PATTERNS, patternById } from "@/data/patterns";
+import { FALSE_FRIENDS, PATTERNS, PATTERN_ZH, filledClue, patternById, patternCardId } from "@/data/patterns";
 
 const CJK = /[぀-ヿ㐀-鿿]/;
 const norm = (s: string) => s.toLowerCase().trim();
@@ -52,5 +52,22 @@ describe("pattern workshop content", () => {
   it("never lists a false friend as a real pair", () => {
     const real = new Set(PATTERNS.flatMap((p) => p.examples.map((e) => [norm(e.from), norm(e.to)].sort().join("|"))));
     for (const f of FALSE_FRIENDS) expect(real.has([f.a, f.b].sort().join("|")), `${f.a}/${f.b}`).toBe(false);
+  });
+});
+
+describe("pattern cards", () => {
+  it("has a Chinese meaning for every new word and no spare ones", () => {
+    const words = PATTERNS.flatMap((p) => p.examples.map((e) => e.to));
+    for (const w of words) expect(PATTERN_ZH[w], w).toBeTruthy();
+    expect(Object.keys(PATTERN_ZH).sort()).toEqual([...new Set(words)].sort());
+  });
+
+  it("keeps the new word in the card's example sentence, so training can cut it out", () => {
+    for (const p of PATTERNS) for (const e of p.examples) expect(filledClue(e).toLowerCase(), e.clue).toContain(e.to.toLowerCase());
+  });
+
+  it("gives every card a unique id", () => {
+    const ids = PATTERNS.flatMap((p) => p.examples.map((e) => patternCardId(p, e)));
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });

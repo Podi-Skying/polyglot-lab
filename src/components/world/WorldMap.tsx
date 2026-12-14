@@ -23,6 +23,7 @@ import { dueEnglishGrammar, egLearned } from "@/lib/english/grammar";
 import { useArchiveInfo, useArchiveText } from "@/components/game/ArchiveLandmark";
 import { Mailbox } from "@/components/world/Mailbox";
 import { useSchemaText } from "@/components/schemas/text";
+import { usePatternText } from "@/components/patterns/text";
 import { useReadingText } from "@/components/reading/text";
 import { loadReading } from "@/lib/reading";
 
@@ -155,6 +156,7 @@ export function WorldMap() {
   const G = t.learn.game;
   const HG = useHallText();
   const SW = useSchemaText();
+  const PW = usePatternText();
   const RD = useReadingText();
   const A = useArchiveText();
   const archive = useArchiveInfo();
@@ -260,6 +262,9 @@ export function WorldMap() {
           </Link>
           <Link href="/schemas/" className={nodeLink}>
             {SW.title} ›
+          </Link>
+          <Link href="/patterns/" className={nodeLink}>
+            {PW.title} ›
           </Link>
           <Link href="/core/" className={nodeLink}>
             {M.core} ›

@@ -279,3 +279,29 @@ export const FALSE_FRIENDS: FalseFriend[] = [
 ];
 
 export const patternById = (id: string) => PATTERNS.find((p) => p.id === id);
+
+/** The card book's Chinese meaning of each example's new word (never shown in a quiz), keyed by `to`. */
+export const PATTERN_ZH: Record<string, string> = {
+  pedal: "踏板", paternal: "父親的、父系的", piscivore: "食魚動物", paucity: "缺乏、極少", plenary: "全體出席的", pyromaniac: "縱火狂", prime: "首要的",
+  trilogy: "三部曲", tenuous: "薄弱的、站不住的", tertiary: "第三的（高等教育）",
+  cardiac: "心臟的", century: "世紀、一百年", canine: "犬的；犬齒", unicorn: "獨角獸", capital: "大寫的；首都",
+  decimal: "十進位的；小數", dentist: "牙醫", dual: "雙重的", edible: "可食用的", sedentary: "久坐的、少動的", indomitable: "不屈不撓的",
+  cognitive: "認知的", glacier: "冰河", genuflect: "單膝下跪", genealogy: "家譜、系譜學", granary: "穀倉", agriculture: "農業",
+  fraternal: "兄弟的；異卵的", fracture: "骨折、裂縫", floral: "花的、花卉圖案的", fertile: "肥沃的；能生育的",
+  novel: "新穎的", ventilate: "使通風", volunteer: "志工、自願者", verbal: "口頭的、言語的", evidence: "證據", via: "經由", vineyard: "葡萄園",
+  song: "歌", seat: "座位", road: "路", bond: "聯繫、羈絆",
+  fill: "裝滿", feed: "餵", bleed: "流血", tell: "講述", strength: "力量", length: "長度",
+  criminal: "罪犯", wisdom: "智慧", fifth: "第五", width: "寬度", depth: "深度", national: "國家的、全國的", pleasant: "令人愉快的",
+  illegal: "違法的", immortal: "不死的", irregular: "不規則的", collect: "收集", attract: "吸引", support: "支持", oppose: "反對", correct: "正確的",
+  decision: "決定", permission: "許可", division: "除法；分割", explosion: "爆炸", persuasion: "說服", inclusion: "包容、納入", admission: "入場；承認", success: "成功",
+  description: "描述", reception: "接待處；接收", absorption: "吸收", prescription: "處方", subscription: "訂閱",
+};
+
+/** Card id for an example's new word. */
+export const patternCardId = (p: Pattern, e: PatternExample) => `pattern-${p.id}-${e.to.toLowerCase().replace(/[^a-z]+/g, "-")}`;
+export const patternTheme = (p: Pattern) => `pattern-${p.id}`;
+/** Worked examples shown before any guessing, and new words per session (cognitive load, P3). */
+export const PATTERN_WORKED = 2;
+export const PATTERN_PER_SESSION = 4;
+/** The example sentence a card keeps: the clue with its blank filled. */
+export const filledClue = (e: PatternExample) => e.clue.replace("___", e.answer);
