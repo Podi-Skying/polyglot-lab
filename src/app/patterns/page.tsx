@@ -12,7 +12,7 @@ import { usePatternText } from "@/components/patterns/text";
 import { getDB } from "@/lib/db";
 import { masteryMap } from "@/lib/cards/mastery";
 import { loadPatternProgress, patternState, patternStats, type PatternProgress } from "@/lib/patterns";
-import { PATTERNS, type PatternLayer } from "@/data/patterns";
+import { PATTERNS, kidPairs, type PatternLayer } from "@/data/patterns";
 
 const LAYERS: PatternLayer[] = ["word-family", "word-building", "sound-spelling"];
 
@@ -94,7 +94,8 @@ export default function PatternsPage() {
             <ul className="mt-3 grid gap-3 sm:grid-cols-2">
               {states
                 .filter((s) => s.pattern.layer === layer)
-                .map(({ pattern, cards: held, started, complete, mastered, atLevel }) => (
+                .sort((a, b) => Number(!!b.pattern.kid) - Number(!!a.pattern.kid))
+                .map(({ pattern, cards: held, started, complete, mastered, atLevel, kidDone, twoDone, twoHave }) => (
                   <li key={pattern.id} className="flex flex-col rounded-3xl border border-white/10 bg-black/25 p-4 backdrop-blur-sm">
                     <h3 className="flex flex-wrap items-center gap-2 font-display text-xl tracking-wide" lang="en">
                       {pattern.title}
@@ -105,8 +106,8 @@ export default function PatternsPage() {
                       )}
                     </h3>
                     <p className="mt-1 text-sm text-text/85" lang="en">
-                      {pattern.examples
-                        .slice(0, 2)
+                      {(kidPairs(pattern).length ? kidPairs(pattern) : pattern.examples)
+                        .slice(0, 3)
                         .map((e) => `${e.from} → ${e.to}`)
                         .join(" · ")}
                     </p>
@@ -116,11 +117,21 @@ export default function PatternsPage() {
                       {started && <> · {fmt(P.atLevel, { n: atLevel })}</>}
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      {!complete && (
-                        <Link href={`/patterns/play/?id=${pattern.id}`} className={started ? realmSecondary : realmPrimary}>
-                          {started ? P.continue : P.start}
+                      {pattern.kid && (
+                        <Link href={`/patterns/kid/?id=${pattern.id}`} className={kidDone ? realmSecondary : realmPrimary}>
+                          {kidDone ? P.level1Done : P.level1}
                         </Link>
                       )}
+                      {!twoDone &&
+                        (kidDone ? (
+                          <Link href={`/patterns/play/?id=${pattern.id}`} className={pattern.kid ? realmPrimary : twoHave ? realmSecondary : realmPrimary}>
+                            {pattern.kid ? P.level2 : twoHave ? P.continue : P.start}
+                          </Link>
+                        ) : (
+                          <span className="inline-flex min-h-11 items-center rounded-full border border-white/10 px-4 text-xs text-muted">
+                            {P.level2} · {P.level2Locked}
+                          </span>
+                        ))}
                       {started && (
                         <Link href={`/train/?ids=${held.map((c) => c.id).join(",")}`} className={complete ? realmPrimary : realmSecondary}>
                           {P.review}

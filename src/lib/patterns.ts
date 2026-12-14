@@ -4,12 +4,15 @@ import { nowIso } from "@/lib/dates";
 import { localProgressChanged } from "@/lib/storage/localProgress";
 import {
   FALSE_FRIENDS,
+  PATTERNS,
   PATTERN_PER_SESSION,
   PATTERN_WORKED,
   PATTERN_ZH,
   filledClue,
   patternCardId,
   patternTheme,
+  kidPairs,
+  levelTwo,
   type Pattern,
   type PatternExample,
 } from "@/data/patterns";
@@ -100,9 +103,10 @@ const ffId = (a: string, b: string) => `ff-${[a, b].map((w) => w.toLowerCase()).
  * the first one not yet answered (cycling once all are), so each session shows a different one.
  */
 export function planPatternSession(pattern: Pattern, cards: Vocabulary[], progress: PatternProgress, flip = Math.random() < 0.5): PatternSession {
-  const fresh = pattern.examples.filter((e) => !cardFor(pattern, e, cards));
-  const first = fresh.length === pattern.examples.length;
-  const worked = first ? pattern.examples.slice(0, PATTERN_WORKED) : [];
+  const list = levelTwo(pattern);
+  const fresh = list.filter((e) => !cardFor(pattern, e, cards));
+  const first = fresh.length === list.length;
+  const worked = first ? list.slice(0, PATTERN_WORKED) : [];
   const predict = fresh.filter((e) => !worked.includes(e)).slice(0, PATTERN_PER_SESSION - worked.length);
 
   const asked = new Set(progress.guesses.map((g) => g.id));
@@ -163,11 +167,62 @@ export const MASTERED_LEVEL = 4;
 export function patternState(pattern: Pattern, cards: Vocabulary[], levelOf: (id: string) => number | undefined) {
   const held = pattern.examples.map((e) => cardFor(pattern, e, cards)).filter((c): c is Vocabulary => !!c);
   const levels = held.map((c) => levelOf(c.id) ?? 1);
+  const has = (e: PatternExample) => !!cardFor(pattern, e, cards);
+  const kids = kidPairs(pattern);
+  const two = levelTwo(pattern);
   return {
     cards: held,
     started: held.length > 0,
     complete: held.length === pattern.examples.length,
     mastered: held.length === pattern.examples.length && levels.every((l) => l >= MASTERED_LEVEL),
     atLevel: levels.filter((l) => l >= MASTERED_LEVEL).length,
+    /** Level 1 (pictures): every pair is a card. A pattern with no level 1 counts it as done. */
+    kidDone: kids.every(has),
+    kidHave: kids.filter(has).length,
+    twoDone: two.every(has),
+    twoHave: two.filter(has).length,
   };
+}
+
+/** Level 1's "real family or look-alike?" round: two false friends a child can picture, and one real pair. */
+export const KID_FALSE_FRIENDS = ["rest|rust", "sun|summer", "glue|clue", "big|bag"];
+
+/** Picture words with a second real relative among the other rules' known words: never a wrong option. */
+const ALSO_FAMILY: Record<string, string[]> = { centipede: ["hundred"], tripod: ["foot"] };
+
+export interface KidSession {
+  pairs: PatternExample[];
+  /** For each pair, three known words to choose from: its own and two from other rules. */
+  options: string[][];
+  family: FamilyQuestion[];
+}
+
+/** One picture-level session: all of the pattern's picture pairs (two or three), then two family questions. */
+export function planKidSession(pattern: Pattern, progress: PatternProgress, rand: () => number = Math.random): KidSession {
+  const pairs = kidPairs(pattern);
+  const pool = [...new Set(PATTERNS.filter((p) => p.id !== pattern.id).flatMap((p) => kidPairs(p).map((e) => e.from.toLowerCase())))];
+  const pick = <T,>(xs: T[]) => xs[Math.floor(rand() * xs.length)]!;
+  const shuffle = <T,>(xs: T[]) => {
+    const a = [...xs];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [a[i], a[j]] = [a[j]!, a[i]!];
+    }
+    return a;
+  };
+  const own = new Set(pairs.map((e) => e.from.toLowerCase()));
+  const options = pairs.map((e) => {
+    const also = new Set(ALSO_FAMILY[e.to.toLowerCase()] ?? []);
+    const others = shuffle(pool.filter((w) => !own.has(w) && !also.has(w))).slice(0, 2);
+    return shuffle([e.from.toLowerCase(), ...others]);
+  });
+  const asked = new Set(progress.guesses.map((g) => g.id));
+  const friends = KID_FALSE_FRIENDS.map((k) => FALSE_FRIENDS.find((f) => `${f.a}|${f.b}` === k)!);
+  const friend = friends.find((f) => !asked.has(ffId(f.a, f.b))) ?? pick(friends);
+  const real = pick(pairs);
+  const family: FamilyQuestion[] = shuffle([
+    { id: ffId(real.from, real.to), a: real.from, b: real.to, answer: "family", truth: real.kid!.say },
+    { id: ffId(friend.a, friend.b), a: friend.a, b: friend.b, answer: "lookalike", truth: friend.zh },
+  ]);
+  return { pairs, options, family };
 }

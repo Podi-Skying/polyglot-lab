@@ -24,6 +24,27 @@ export interface PatternExample {
   clue: string;
   answer: string;
   distractors: [string, string];
+  /** Level 1 (picture level, for children): the picture and the spoken explanation. */
+  kid?: KidPair;
+}
+
+/** A sound the mouth picture can show (components/patterns/Mouth). */
+export type MouthSound = "p" | "b" | "f" | "v" | "w" | "t" | "d" | "th" | "k" | "g" | "h" | "oo" | "ee" | "i" | "o" | "ow";
+
+export interface KidPair {
+  /** public/art/<pic>.webp: one picture of the new word. */
+  pic: string;
+  /** What the narrator says after the two words are read (Chinese teaching text; English words in it are read in English). */
+  say: string;
+}
+
+export interface KidRule {
+  /** The story that opens level 1. */
+  story: string;
+  /** The two mouth shapes to compare: the old sound and the new one. */
+  mouth: [MouthSound, MouthSound];
+  /** How to feel the difference in your own mouth. */
+  mouthSay: string;
 }
 
 export interface Pattern {
@@ -34,8 +55,10 @@ export interface Pattern {
   /** The rule in one English line. */
   rule: string;
   zh: { title: string; rule: string };
-  /** The first two are the worked examples; the rest are guessed with the rule. */
+  /** Level 2: the first two non-picture examples are the worked examples; the rest are guessed with the rule. */
   examples: PatternExample[];
+  /** Level 1 (picture level): the story and mouth picture. Patterns without it have no level 1. */
+  kid?: KidRule;
 }
 
 type Row = [from: string, to: string, gloss: string, clue: string, answer: string, distractors: [string, string]];
@@ -261,10 +284,10 @@ export interface FalseFriend {
 }
 
 export const FALSE_FRIENDS: FalseFriend[] = [
-  { a: "rest", b: "rust", kind: "lookalike", truth: "Rust is related to red: rust is the red on old iron.", zh: "rust 和 red 同源：鏽是紅色的。和 rest 無關。" },
-  { a: "big", b: "bag", kind: "lookalike", truth: "No known link: both words have unclear, separate origins.", zh: "兩個字來源都不確定，沒有已知的關係。" },
-  { a: "glue", b: "clue", kind: "lookalike", truth: "Clue was once 'clew', a ball of thread that shows the way; glue comes from Latin gluten.", zh: "clue 原本是 clew（線團，帶路用）；glue 來自拉丁 gluten。" },
-  { a: "sun", b: "summer", kind: "lookalike", truth: "Sun goes with solar; summer comes from an old word for a season.", zh: "sun 和 solar 同源；summer 來自另一個表示季節的字。" },
+  { a: "rest", b: "rust", kind: "lookalike", truth: "Rust is related to red: rust is the red on old iron.", zh: "rust（鏽）其實是 red（紅色）的親戚，因為鏽是紅色的。和 rest（休息）沒有關係。" },
+  { a: "big", b: "bag", kind: "lookalike", truth: "No known link: both words have unclear, separate origins.", zh: "big（大）和 bag（袋子）只是長得像，沒有人找到它們是親戚的證據。" },
+  { a: "glue", b: "clue", kind: "lookalike", truth: "Clue was once 'clew', a ball of thread that shows the way; glue comes from Latin gluten.", zh: "clue（線索）原本是一團線，拉著線就能找到路。glue（膠水）來自另一個古羅馬的字，它們不是親戚。" },
+  { a: "sun", b: "summer", kind: "lookalike", truth: "Sun goes with solar; summer comes from an old word for a season.", zh: "sun（太陽）的親戚是 solar（太陽的）。summer（夏天）來自另一個表示季節的字，它們不是親戚。" },
   { a: "see", b: "video", kind: "lookalike", truth: "Video goes with wit, wise and witness; see has a different root.", zh: "video 和 wit、wise、witness 同源；see 是另一個字根。" },
   { a: "solar", b: "solo", kind: "lookalike", truth: "Solar comes from the Latin for sun; solo comes from the Latin for alone.", zh: "solar 是「太陽」，solo 是「單獨」，兩個不同的拉丁字。" },
   { a: "fine", b: "benefit", kind: "lookalike", truth: "Fine goes with final and finish (the end); bene- goes with bonus (good).", zh: "fine 和 final、finish 同源（終點）；bene- 和 bonus 同源（好）。" },
@@ -305,3 +328,127 @@ export const PATTERN_WORKED = 2;
 export const PATTERN_PER_SESSION = 4;
 /** The example sentence a card keeps: the clue with its blank filled. */
 export const filledClue = (e: PatternExample) => e.clue.replace("___", e.answer);
+
+/* ------------------------------------------------------------------------------------------------ */
+/* Level 1: the picture level (Kai, 2026-12-14: "make it something a primary-school child understands"). */
+/* Each sound rule is explained with the mouth: the two sounds are made in the same place, only the air */
+/* or the voice changes, so over many years one slid into the other. Every pair is a real cognate and   */
+/* picturable. A pair already at level 2 is moved to level 1 by `to`; a new pair carries its own row.     */
+/* ------------------------------------------------------------------------------------------------ */
+
+const KID: Record<string, KidRule & { pairs: { to: string; say: string; row?: Row }[] }> = {
+  "grimm-p-f": {
+    story: "很久很久以前，有些字是一家人。後來他們搬到不同的地方住。住在英國的那一支，說話時把 p 慢慢說成了 f。所以英文的 foot，腳，它在古羅馬的親戚，開頭是 p！",
+    mouth: ["p", "f"],
+    mouthSay: "p 和 f 都用嘴唇。說 p，嘴唇先閉緊，再啪地打開。說 f，上排牙齒輕輕碰下嘴唇，讓氣呼地漏出來。把手放在嘴巴前面，說說看，感覺氣流不一樣。",
+    pairs: [
+      { to: "pedal", say: "用腳踩的東西，叫做 pedal，腳踏板。f 換成了 p！" },
+      { to: "centipede", say: "pede 就是 foot，腳。centipede 是有好多好多腳的蜈蚣！", row: ["foot", "centipede", "a small animal with very many legs", "A centipede walks on many tiny legs, each with its own ___.", "foot", ["wing", "fin"]] },
+      { to: "Pisces", say: "pisc 就是 fish，魚。雙魚座 Pisces，就是兩條魚。", row: ["fish", "Pisces", "the star sign of two fish", "Pisces, the star sign, is shown as a pair of swimming ___.", "fish", ["birds", "cats"]] },
+    ],
+  },
+  "grimm-t-th": {
+    story: "住在英國的那一支，也把 t 說成了 th。所以英文的 three，三，它在古羅馬和希臘的親戚是 tri。",
+    mouth: ["t", "th"],
+    mouthSay: "t 和 th 都用舌頭碰牙齒。說 t，舌尖頂住上排牙齒後面，再彈開。說 th，舌尖輕輕伸到上下牙齒中間，讓氣慢慢吹出來。照鏡子試試看！",
+    pairs: [
+      { to: "tricycle", say: "tri 就是 three，三。tricycle 是有三個輪子的三輪車。", row: ["three", "tricycle", "a bike with three wheels", "A tricycle is a bike with ___ wheels.", "three", ["two", "four"]] },
+      { to: "triangle", say: "有三個角的形狀，叫做 triangle，三角形。", row: ["three", "triangle", "a shape with three sides", "A triangle has ___ sides.", "three", ["four", "five"]] },
+      { to: "tripod", say: "有三隻腳的架子，叫做 tripod，三腳架。", row: ["three", "tripod", "a stand with three legs", "A camera tripod stands on ___ legs.", "three", ["two", "four"]] },
+    ],
+  },
+  "grimm-k-h": {
+    story: "住在英國的那一支，把 k 的聲音說成了 h。所以英文的 horn，角，它在古羅馬的親戚是 corn。",
+    mouth: ["k", "h"],
+    mouthSay: "k 和 h 都在嘴巴的最後面。說 k，舌頭後面先頂住，再一下子放開。說 h，什麼都不擋，讓氣從喉嚨直接哈出來，就像對著冰冷的手哈氣。",
+    pairs: [
+      { to: "unicorn", say: "corn 就是 horn，角。unicorn 是頭上有一隻角的獨角獸。" },
+      { to: "cent", say: "cent 就是 hundred，一百。一百個 cent，就是一塊錢。", row: ["hundred", "cent", "one of the hundred small coins in a dollar", "A dollar is made of one ___ cents.", "hundred", ["thousand", "million"]] },
+      { to: "captain", say: "cap 就是 head，頭。captain 是隊長、船長，一隊人的頭。", row: ["head", "captain", "the leader of a team or a ship", "The captain is the ___ of the team.", "head", ["foot", "tail"]] },
+    ],
+  },
+  "grimm-d-t": {
+    story: "住在英國的那一支，把 d 說成了 t。所以英文的 tooth，牙齒，它在古羅馬的親戚是 dent。",
+    mouth: ["d", "t"],
+    mouthSay: "d 和 t，嘴巴的位置一模一樣，舌尖都頂在上排牙齒後面。差別在喉嚨。手指輕輕摸著喉嚨，說 d，會感覺到震動。說 t，就不震動了。",
+    pairs: [
+      { to: "dentist", say: "dent 就是 tooth，牙齒。dentist 是幫你看牙齒的牙醫。" },
+      { to: "duet", say: "du 就是 two，二。duet 是兩個人一起唱的二重唱。", row: ["two", "duet", "a song for two singers", "A duet is a song for ___ singers.", "two", ["three", "ten"]] },
+      { to: "edible", say: "ed 就是 eat，吃。edible 的意思是可以吃的。" },
+    ],
+  },
+  "grimm-g-k": {
+    story: "住在英國的那一支，把 g 說成了 k。所以英文的 cold，冷，它在古羅馬的親戚，開頭是 g。",
+    mouth: ["g", "k"],
+    mouthSay: "g 和 k 也是同一個位置，都在嘴巴後面。手摸著喉嚨：說 g，喉嚨會震動。說 k，就不震動。",
+    pairs: [
+      { to: "glacier", say: "gla 就是 cold，冷。glacier 是又大又冷的冰河。" },
+      { to: "ignore", say: "gno 就是 know，知道。ignore 是假裝不知道，不理它。", row: ["know", "ignore", "to act as if you don't know or see something", "If you ignore a sign, you act as if you don't ___ it is there.", "know", ["eat", "build"]] },
+      { to: "grain", say: "grain 和 corn 是一家人，都是穀物。米和麥，都是 grain。", row: ["corn", "grain", "a small hard seed, like rice or wheat", "Rice, wheat and ___ are all kinds of grain.", "corn", ["milk", "salt"]] },
+    ],
+  },
+  "grimm-f-b": {
+    story: "也有反過來的：古羅馬人說 f 的地方，住在英國的那一支說成 b。所以英文的 bloom，開花，它的親戚是 flower，花。",
+    mouth: ["f", "b"],
+    mouthSay: "f 和 b 都用嘴唇。說 f，上排牙齒碰下嘴唇，讓氣漏出來。說 b，嘴唇閉起來再彈開，喉嚨還會震動。",
+    pairs: [
+      { to: "flower", say: "flo 就是 bloom，開花。flower 就是花。", row: ["bloom", "flower", "the coloured part of a plant", "In spring the trees ___ and are full of flowers.", "bloom", ["sleep", "melt"]] },
+      { to: "fraction", say: "frac 就是 break，打破。把披薩切開，一塊一塊的，就是 fraction，分數。", row: ["break", "fraction", "a part of a whole, like a half", "A fraction is what you get when you ___ a whole into parts.", "break", ["paint", "wash"]] },
+    ],
+  },
+  "latin-v-w": {
+    story: "古羅馬人寫 v，其實唸起來像 w！所以英文的 new，新的，它在古羅馬的親戚是 nova。",
+    mouth: ["w", "v"],
+    mouthSay: "w 和 v 都用嘴唇。說 w，嘴唇嘟成一個小圓圈。說 v，上排牙齒碰下嘴唇，喉嚨會震動。",
+    pairs: [
+      { to: "nova", say: "nova 就是 new，新的。nova 是突然變得好亮、像新的一樣的星星。", row: ["new", "nova", "a star that suddenly shines very bright, like a new star", "A nova looks like a ___ star in the night sky.", "new", ["old", "cold"]] },
+      { to: "verb", say: "verb 就是 word，字。verb 是表示動作的字，像 run 和 jump。", row: ["word", "verb", "an action word, like run or jump", "A verb is a ___ for an action, like run or jump.", "word", ["colour", "number"]] },
+      { to: "ventilator", say: "vent 就是 wind，風。ventilator 是讓空氣流動的通風扇。", row: ["wind", "ventilator", "a fan that moves air in and out of a room", "A ventilator moves air like a gentle ___.", "wind", ["rain", "stone"]] },
+    ],
+  },
+  "vowel-umlaut": {
+    story: "英文有些字，變成很多個的時候，不是加 s，而是換掉中間的聲音：一隻腳 foot，兩隻腳 feet。",
+    mouth: ["oo", "ee"],
+    mouthSay: "說 oo，嘴巴嘟起來。說 ee，嘴巴像微笑一樣往兩邊拉開。從 foot 到 feet，嘴巴從嘟嘴變成微笑！",
+    pairs: [
+      { to: "feet", say: "一隻 foot，兩隻 feet。不加 s，換聲音！", row: ["foot", "feet", "more than one foot", "I have two ___ and ten toes.", "feet", ["foots", "feets"]] },
+      { to: "teeth", say: "一顆 tooth，很多顆 teeth。", row: ["tooth", "teeth", "more than one tooth", "Brush your ___ every morning.", "teeth", ["tooths", "teeths"]] },
+      { to: "mice", say: "一隻 mouse，很多隻 mice。", row: ["mouse", "mice", "more than one mouse", "The cat chased three little ___.", "mice", ["mouses", "mices"]] },
+    ],
+  },
+  "vowel-ablaut": {
+    story: "同一個字換一個母音，就變成相關的新字：唱歌是 sing，唱出來的歌是 song。",
+    mouth: ["i", "o"],
+    mouthSay: "說 i，嘴巴扁扁的。說 o，嘴巴張得圓圓的。從 sing 到 song，嘴巴從扁變圓。",
+    pairs: [
+      { to: "song", say: "sing 是唱，唱出來的是 song，歌。" },
+      { to: "seat", say: "sit 是坐，坐的地方是 seat，座位。" },
+      { to: "road", say: "ride 是騎，騎車走的是 road，路。" },
+    ],
+  },
+};
+
+export const kidPic = (to: string) => `pattern-${to.toLowerCase().replace(/[^a-z]+/g, "-")}`;
+
+for (const [id, { pairs, ...rule }] of Object.entries(KID)) {
+  const pattern = PATTERNS.find((p) => p.id === id)!;
+  pattern.kid = rule;
+  for (const { to, say, row } of pairs) {
+    let e = pattern.examples.find((x) => x.to === to);
+    if (!e) {
+      e = rows([row!])[0]!;
+      pattern.examples.push(e);
+    }
+    e.kid = { pic: kidPic(to), say };
+  }
+}
+
+/** Level 1 (picture) pairs and level 2 (IELTS) examples of a pattern. */
+export const kidPairs = (p: Pattern) => p.examples.filter((e) => e.kid);
+export const levelTwo = (p: Pattern) => p.examples.filter((e) => !e.kid);
+
+Object.assign(PATTERN_ZH, {
+  centipede: "蜈蚣", Pisces: "雙魚座", tricycle: "三輪車", triangle: "三角形", tripod: "三腳架", cent: "分（一百分是一元）", captain: "隊長、船長",
+  duet: "二重唱", ignore: "不理會", grain: "穀物；顆粒", flower: "花", fraction: "分數；一部分", nova: "新星", verb: "動詞", ventilator: "通風扇",
+  feet: "腳（複數）", teeth: "牙齒（複數）", mice: "老鼠（複數）",
+});

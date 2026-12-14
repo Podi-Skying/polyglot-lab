@@ -1,8 +1,9 @@
 import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import { PolyglotDB } from "@/lib/db";
-import { FALSE_FRIENDS, PATTERN_PER_SESSION, patternById } from "@/data/patterns";
-import { addPatternCards, planPatternSession, patternStats, type PatternProgress } from "@/lib/patterns";
+import { FALSE_FRIENDS, PATTERNS, PATTERN_PER_SESSION, kidPairs, levelTwo, patternById } from "@/data/patterns";
+import { addPatternCards, planKidSession, planPatternSession, patternStats, type PatternProgress } from "@/lib/patterns";
+import { segments, zhPieces } from "@/components/patterns/narrate";
 import { definitionOf, trainingQuestion } from "@/lib/cards/training";
 import { needsLookup } from "@/lib/dictionary/enrich";
 import type { Vocabulary } from "@/types";
@@ -14,12 +15,12 @@ const none: PatternProgress = { guesses: [] };
 
 describe("pattern workshop sessions", () => {
   it("starts with two worked examples, keeps to four new words, then sorts a real pair and a false friend", () => {
-    const p = patternById("grimm-k-h")!;
+    const p = patternById("grimm-p-f")!;
     const s = planPatternSession(p, [], none, false);
     expect(s.first).toBe(true);
-    expect(s.worked.map((e) => e.to)).toEqual(["cardiac", "century"]);
+    expect(s.worked.map((e) => e.to)).toEqual(["paternal", "piscivore"]);
     expect(s.worked.length + s.predict.length).toBe(PATTERN_PER_SESSION);
-    expect(s.left).toBe(p.examples.length - PATTERN_PER_SESSION);
+    expect(s.left).toBe(levelTwo(p).length - PATTERN_PER_SESSION);
     expect(s.family.map((q) => q.answer)).toEqual(["family", FALSE_FRIENDS[0]!.kind]);
     // The real pair is one not met yet, so it is judged with the rule rather than remembered.
     expect([...s.worked, ...s.predict].map((e) => e.to)).not.toContain(s.family[0]!.b);
@@ -59,5 +60,47 @@ describe("pattern workshop sessions", () => {
     expect(needsLookup(card)).toBe(false);
     expect(definitionOf(card)).toBe("safe to eat");
     for (let k = 0; k < 30; k++) expect(JSON.stringify(trainingQuestion(card, undefined, cards, { rand }))).not.toMatch(CJK);
+  });
+});
+
+describe("picture level (level 1)", () => {
+  it("gives every sound rule two or three picture pairs, kept out of level 2", () => {
+    const withKid = PATTERNS.filter((p) => p.kid);
+    expect(withKid.map((p) => p.id)).toEqual(["grimm-p-f", "grimm-t-th", "grimm-k-h", "grimm-d-t", "grimm-g-k", "grimm-f-b", "latin-v-w", "vowel-ablaut", "vowel-umlaut"]);
+    for (const p of withKid) {
+      expect(kidPairs(p).length, p.id).toBeGreaterThanOrEqual(2);
+      expect(kidPairs(p).length, p.id).toBeLessThanOrEqual(3);
+      expect(levelTwo(p).some((e) => e.kid)).toBe(false);
+    }
+    const pics = PATTERNS.flatMap((p) => kidPairs(p).map((e) => e.kid!.pic));
+    expect(new Set(pics).size).toBe(pics.length);
+  });
+
+  it("asks each picture question with exactly one family word among three", () => {
+    for (let k = 0; k < 20; k++) {
+      for (const p of PATTERNS.filter((x) => x.kid)) {
+        const s = planKidSession(p, { guesses: [] });
+        s.pairs.forEach((e, i) => {
+          const opts = s.options[i]!;
+          expect(new Set(opts).size).toBe(3);
+          expect(opts).toContain(e.from.toLowerCase());
+          // A wrong option is never a second real relative (centipede also holds "hundred").
+          if (e.to === "centipede") expect(opts).not.toContain("hundred");
+          if (e.to === "tripod") expect(opts).not.toContain("foot");
+        });
+        expect(s.family.map((q) => q.answer).sort()).toEqual(["family", "lookalike"]);
+      }
+    }
+  });
+
+  it("cuts a narrator line into Chinese pieces and English words", () => {
+    expect(segments("pede 就是 foot，腳。")).toEqual([
+      { lang: "en", text: "pede" },
+      { lang: "zh", text: "就是" },
+      { lang: "en", text: "foot" },
+      { lang: "zh", text: "，腳。" },
+    ]);
+    expect(segments("foot。pedal。")).toEqual([{ lang: "en", text: "foot" }, { lang: "en", text: "pedal" }]);
+    expect(zhPieces(["答對了！", "答對了！"])).toEqual(["答對了！"]);
   });
 });
